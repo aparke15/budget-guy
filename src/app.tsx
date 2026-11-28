@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 
 import "./app.css";
+import { consumeAuthRedirectError } from "./app/auth-redirect";
 import { UpdatePrompt } from "./app/pwa/update-prompt";
 import { BottomNav } from "./app/shell/bottom-nav";
 import { MORE_NAV_ITEMS, NAV_ITEMS } from "./app/shell/nav-items";
@@ -11,13 +12,17 @@ import { SyncIndicator } from "./app/shell/sync-indicator";
 import { applyTheme, getPreferredTheme, persistThemePreference, type Theme } from "./app/theme";
 
 const TOAST_DURATION_MS = 3000;
+const ERROR_TOAST_DURATION_MS = 8000;
 
 type Toast = { tone: "success" | "error"; message: string };
 
 export default function App() {
   const [theme, setTheme] = useState<Theme>(() => getPreferredTheme());
   const [openSheet, setOpenSheet] = useState<"quick-add" | "more" | null>(null);
-  const [toast, setToast] = useState<Toast | null>(null);
+  const [toast, setToast] = useState<Toast | null>(() => {
+    const authError = consumeAuthRedirectError();
+    return authError ? { tone: "error", message: authError } : null;
+  });
 
   useEffect(() => {
     applyTheme(theme);
@@ -28,7 +33,10 @@ export default function App() {
       return;
     }
 
-    const timeout = window.setTimeout(() => setToast(null), TOAST_DURATION_MS);
+    const timeout = window.setTimeout(
+      () => setToast(null),
+      toast.tone === "error" ? ERROR_TOAST_DURATION_MS : TOAST_DURATION_MS
+    );
     return () => window.clearTimeout(timeout);
   }, [toast]);
 
