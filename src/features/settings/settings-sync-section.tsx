@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 
 import {
   getCurrentSession,
@@ -19,7 +19,7 @@ import {
   markLocalSnapshotSynced,
 } from "../../app/sync";
 import { getSupabaseAvailability } from "../../app/supabase";
-import type { SyncComparison } from "../../app/sync-types";
+import type { RemoteSnapshotMetadata, SyncComparison } from "../../app/sync-types";
 import type { PersistedState } from "../../types";
 
 type SettingsSyncSectionProps = {
@@ -35,10 +35,24 @@ function formatTimestamp(value?: string): string {
   return new Date(value).toLocaleString();
 }
 
+// Kinds where pushing would replace cloud data this device has not seen.
+const PUSH_OVERWRITES_CLOUD: SyncComparison["kind"][] = [
+  "first-sync",
+  "no-local-changes",
+  "diverged",
+];
+
+// Kinds where pulling would replace local data the cloud does not have.
+const PULL_OVERWRITES_LOCAL: SyncComparison["kind"][] = [
+  "first-sync",
+  "local-only",
+  "diverged",
+];
+
 function canBackupBeforePull(comparison: SyncComparison | null): boolean {
   return Boolean(
     comparison?.remote &&
-      ["remote-only", "no-local-changes", "diverged"].includes(comparison.kind)
+      ["first-sync", "no-local-changes", "diverged"].includes(comparison.kind)
   );
 }
 
@@ -52,7 +66,12 @@ export function SettingsSyncSection({
   const [userId, setUserId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-  const [remoteComparison, setRemoteComparison] = useState<SyncComparison | null>(null);
+  // null until the cloud has been checked; `metadata: null` means no cloud snapshot.
+  const [remoteState, setRemoteState] = useState<{
+    metadata: RemoteSnapshotMetadata | null;
+  } | null>(null);
+  // Bumped after sync metadata is written, so derived local info re-reads it.
+  const [syncMetadataVersion, setSyncMetadataVersion] = useState(0);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
   const [isSendingLink, setIsSendingLink] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -60,24 +79,43 @@ export function SettingsSyncSection({
   const [isPushing, setIsPushing] = useState(false);
   const [isPulling, setIsPulling] = useState(false);
   const [isBackingUp, setIsBackingUp] = useState(false);
-  const localSnapshotInfo = useMemo(() => getLocalSnapshotInfo(snapshot), [snapshot]);
+  const localSnapshotInfo = useMemo(
+    () => getLocalSnapshotInfo(snapshot),
+    // syncMetadataVersion: lastSynced* fields live outside the snapshot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [snapshot, syncMetadataVersion]
+  );
+  const remoteComparison = useMemo(
+    () =>
+      remoteState ? compareSnapshotMetadata(localSnapshotInfo, remoteState.metadata) : null,
+    [localSnapshotInfo, remoteState]
+  );
 
-  async function refreshRemoteState(nextUserId: string) {
+  async function refreshRemoteState(nextUserId: string): Promise<SyncComparison | null> {
     setIsRefreshing(true);
 
     const result = await fetchRemoteSnapshotMetadata(nextUserId);
+    setIsRefreshing(false);
 
     if (!result.success) {
       setErrorMessage(result.error);
-      setRemoteComparison(null);
-      setIsRefreshing(false);
-      return;
+      setRemoteState(null);
+      return null;
     }
 
-    setRemoteComparison(compareSnapshotMetadata(localSnapshotInfo, result.data));
+    const comparison = compareSnapshotMetadata(localSnapshotInfo, result.data);
+    setRemoteState({ metadata: result.data });
     setErrorMessage("");
-    setIsRefreshing(false);
+    return comparison;
   }
+
+  const onSessionUser = useEffectEvent((nextUserId: string | null) => {
+    if (nextUserId) {
+      void refreshRemoteState(nextUserId);
+    } else {
+      setRemoteState(null);
+    }
+  });
 
   useEffect(() => {
     let isActive = true;
@@ -100,7 +138,7 @@ export function SettingsSyncSection({
       setIsLoadingSession(false);
 
       if (sessionResult.user?.id) {
-        void refreshRemoteState(sessionResult.user.id);
+        onSessionUser(sessionResult.user.id);
       }
     }
 
@@ -115,33 +153,14 @@ export function SettingsSyncSection({
       setUserId(session?.user.id ?? null);
       setStatusMessage("");
       setErrorMessage("");
-
-      if (session?.user.id) {
-        void refreshRemoteState(session.user.id);
-      } else {
-        setRemoteComparison(null);
-      }
+      onSessionUser(session?.user.id ?? null);
     });
 
     return () => {
       isActive = false;
       unsubscribe();
     };
-  }, [localSnapshotInfo.snapshotHash]);
-
-  useEffect(() => {
-    if (!userId) {
-      return;
-    }
-
-    setRemoteComparison((current) => {
-      if (!current?.remote) {
-        return current;
-      }
-
-      return compareSnapshotMetadata(localSnapshotInfo, current.remote);
-    });
-  }, [localSnapshotInfo, userId]);
+  }, []);
 
   async function handleSendMagicLink() {
     setIsSendingLink(true);
@@ -168,7 +187,7 @@ export function SettingsSyncSection({
 
     if (result.success) {
       setStatusMessage("signed out. local-only mode is still active on this device.");
-      setRemoteComparison(null);
+      setRemoteState(null);
     } else {
       setErrorMessage(result.error);
     }
@@ -193,48 +212,70 @@ export function SettingsSyncSection({
     setIsBackingUp(false);
   }
 
-  async function handlePush() {
+  /**
+   * Pushes local data to the cloud. `knownComparison` must come from a fresh
+   * metadata read; without it, the cloud state is re-read first so the
+   * overwrite check and the conflict guard never use stale status.
+   */
+  async function handlePush(knownComparison?: SyncComparison) {
     if (!userId) {
       return;
     }
 
-    if (
-      remoteComparison &&
-      ["remote-only", "no-local-changes", "diverged"].includes(remoteComparison.kind)
-    ) {
-      const confirmed = window.confirm(
-        "pushing will overwrite the current cloud snapshot. continue?"
-      );
-
-      if (!confirmed) {
-        return;
-      }
-    }
-
-    setIsPushing(true);
     setStatusMessage("");
     setErrorMessage("");
 
-    const result = await uploadRemoteSnapshot(userId, snapshot);
+    const comparison = knownComparison ?? (await refreshRemoteState(userId));
+
+    if (!comparison) {
+      return;
+    }
+
+    if (comparison.kind === "identical") {
+      setStatusMessage("local and cloud snapshots already match.");
+      return;
+    }
+
+    if (
+      PUSH_OVERWRITES_CLOUD.includes(comparison.kind) &&
+      !window.confirm(
+        "pushing will overwrite the current cloud snapshot, including changes made on other devices. continue?"
+      )
+    ) {
+      return;
+    }
+
+    setIsPushing(true);
+
+    const result = await uploadRemoteSnapshot(userId, snapshot, {
+      expectedRemoteHash: comparison.remote?.snapshotHash ?? null,
+    });
+
+    setIsPushing(false);
 
     if (!result.success) {
+      if (result.code === "conflict") {
+        // Refresh first: a successful refresh clears the error message.
+        await refreshRemoteState(userId);
+      }
+
       setErrorMessage(result.error);
-      setIsPushing(false);
       return;
     }
 
     markLocalSnapshotSynced(snapshot, result.data.metadata);
-    setRemoteComparison(
-      compareSnapshotMetadata(getLocalSnapshotInfo(snapshot), result.data.metadata)
-    );
+    setSyncMetadataVersion((current) => current + 1);
+    setRemoteState({ metadata: result.data.metadata });
     setStatusMessage("local snapshot pushed to cloud.");
-    setIsPushing(false);
   }
 
   async function handlePull() {
     if (!userId) {
       return;
     }
+
+    setStatusMessage("");
+    setErrorMessage("");
 
     const result = await fetchRemoteSnapshot(userId);
 
@@ -248,25 +289,27 @@ export function SettingsSyncSection({
       return;
     }
 
-    const confirmed = window.confirm(
-      "pulling from cloud replaces this device's current local data. export a backup first if you want a restore point. continue?"
-    );
+    const comparison = compareSnapshotMetadata(localSnapshotInfo, result.data.metadata);
+    setRemoteState({ metadata: result.data.metadata });
 
-    if (!confirmed) {
+    if (comparison.kind === "identical") {
+      setStatusMessage("local and cloud snapshots already match.");
+      return;
+    }
+
+    if (
+      PULL_OVERWRITES_LOCAL.includes(comparison.kind) &&
+      !window.confirm(
+        "pulling from cloud replaces this device's current local data, including changes not yet pushed. export a backup first if you want a restore point. continue?"
+      )
+    ) {
       return;
     }
 
     setIsPulling(true);
-    setStatusMessage("");
-    setErrorMessage("");
     replacePersistedState(result.data.snapshot);
     markLocalSnapshotSynced(result.data.snapshot, result.data.metadata);
-    setRemoteComparison(
-      compareSnapshotMetadata(
-        getLocalSnapshotInfo(result.data.snapshot),
-        result.data.metadata
-      )
-    );
+    setSyncMetadataVersion((current) => current + 1);
     setStatusMessage("cloud snapshot pulled into local storage.");
     setIsPulling(false);
   }
@@ -276,33 +319,35 @@ export function SettingsSyncSection({
       return;
     }
 
-    const metadataResult = await fetchRemoteSnapshotMetadata(userId);
+    setStatusMessage("");
+    setErrorMessage("");
 
-    if (!metadataResult.success) {
-      setErrorMessage(metadataResult.error);
+    const comparison = await refreshRemoteState(userId);
+
+    if (!comparison) {
       return;
     }
 
-    const comparison = compareSnapshotMetadata(localSnapshotInfo, metadataResult.data);
-    setRemoteComparison(comparison);
-
-    if (comparison.kind === "identical") {
-      setStatusMessage("local and cloud snapshots already match.");
-      setErrorMessage("");
-      return;
+    switch (comparison.kind) {
+      case "identical":
+        setStatusMessage("local and cloud snapshots already match.");
+        return;
+      case "no-remote-snapshot":
+      case "local-only":
+        await handlePush(comparison);
+        return;
+      case "no-local-changes":
+        await handlePull();
+        return;
+      case "first-sync":
+        setErrorMessage(
+          "this device has not synced yet. choose pull to use the cloud copy, or push to replace it."
+        );
+        return;
+      case "diverged":
+        setErrorMessage("local and cloud diverged. choose push or pull explicitly.");
+        return;
     }
-
-    if (comparison.kind === "no-remote-snapshot" || comparison.kind === "local-only") {
-      await handlePush();
-      return;
-    }
-
-    if (comparison.kind === "remote-only" || comparison.kind === "no-local-changes") {
-      await handlePull();
-      return;
-    }
-
-    setErrorMessage("local and cloud diverged. choose push or pull explicitly.");
   }
 
   const comparisonSummary = remoteComparison

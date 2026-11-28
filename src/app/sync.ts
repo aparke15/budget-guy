@@ -115,8 +115,10 @@ export function getOrCreateLocalDeviceId(): string {
   return next;
 }
 
-export function buildSnapshotHash(snapshot: PersistedState): string {
-  const raw = JSON.stringify(snapshot);
+const LEGACY_SNAPSHOT_HASH_PREFIX = "fnv1a-";
+const SNAPSHOT_HASH_PREFIX = "fnv1a-c1-";
+
+function fnv1a(raw: string): string {
   let hash = 2166136261;
 
   for (let index = 0; index < raw.length; index += 1) {
@@ -124,7 +126,41 @@ export function buildSnapshotHash(snapshot: PersistedState): string {
     hash = Math.imul(hash, 16777619);
   }
 
-  return `fnv1a-${(hash >>> 0).toString(16).padStart(8, "0")}`;
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+// Serializes with object keys sorted so the hash does not depend on the order
+// properties were assigned in (factories, spreads, and zod parsing all differ).
+function stableStringify(value: unknown): string {
+  return JSON.stringify(value, (_key, current: unknown) => {
+    if (current && typeof current === "object" && !Array.isArray(current)) {
+      return Object.fromEntries(
+        Object.keys(current)
+          .sort()
+          .map((key) => [key, (current as Record<string, unknown>)[key]])
+      );
+    }
+
+    return current;
+  });
+}
+
+export function buildSnapshotHash(snapshot: PersistedState): string {
+  return `${SNAPSHOT_HASH_PREFIX}${fnv1a(stableStringify(snapshot))}`;
+}
+
+/**
+ * The pre-canonical hash (key-order sensitive). Only used to recognize hashes
+ * written by older builds, so upgrading does not look like a sync conflict.
+ */
+export function buildLegacySnapshotHash(snapshot: PersistedState): string {
+  return `${LEGACY_SNAPSHOT_HASH_PREFIX}${fnv1a(JSON.stringify(snapshot))}`;
+}
+
+function isLegacySnapshotHash(hash: string): boolean {
+  return (
+    hash.startsWith(LEGACY_SNAPSHOT_HASH_PREFIX) && !hash.startsWith(SNAPSHOT_HASH_PREFIX)
+  );
 }
 
 export function buildSnapshotMetadata(
@@ -142,19 +178,34 @@ export function buildSnapshotMetadata(
   };
 }
 
+function isSameStoredSnapshot(
+  stored: StoredLocalSnapshotInfo | null,
+  next: SnapshotMetadata
+): boolean {
+  return Boolean(
+    stored &&
+      stored.snapshotHash === next.snapshotHash &&
+      stored.schemaVersion === next.schemaVersion &&
+      stored.deviceId === next.deviceId
+  );
+}
+
+function toStoredLocalSnapshotInfo(info: LocalSnapshotInfo): StoredLocalSnapshotInfo {
+  const stored = { ...info };
+  delete stored.legacySnapshotHash;
+  return stored;
+}
+
 export function getLocalSnapshotInfo(snapshot: PersistedState): LocalSnapshotInfo {
   const deviceId = getOrCreateLocalDeviceId();
   const stored = readStoredLocalSnapshotInfo();
   const next = buildSnapshotMetadata(snapshot, { deviceId });
+  const legacySnapshotHash = buildLegacySnapshotHash(snapshot);
 
-  if (
-    stored &&
-    stored.snapshotHash === next.snapshotHash &&
-    stored.schemaVersion === next.schemaVersion &&
-    stored.deviceId === deviceId
-  ) {
+  if (stored && isSameStoredSnapshot(stored, next)) {
     return {
       ...next,
+      legacySnapshotHash,
       updatedAt: stored.updatedAt,
       lastSyncedHash: stored.lastSyncedHash,
       lastSyncedAt: stored.lastSyncedAt,
@@ -164,6 +215,7 @@ export function getLocalSnapshotInfo(snapshot: PersistedState): LocalSnapshotInf
 
   return {
     ...next,
+    legacySnapshotHash,
     lastSyncedHash: stored?.lastSyncedHash,
     lastSyncedAt: stored?.lastSyncedAt,
     lastSyncedDeviceId: stored?.lastSyncedDeviceId,
@@ -173,27 +225,37 @@ export function getLocalSnapshotInfo(snapshot: PersistedState): LocalSnapshotInf
 export function ensureLocalSnapshotInfo(snapshot: PersistedState): LocalSnapshotInfo {
   const snapshotInfo = getLocalSnapshotInfo(snapshot);
   const stored = readStoredLocalSnapshotInfo();
+  const nextStored = toStoredLocalSnapshotInfo(snapshotInfo);
 
-  if (JSON.stringify(stored) !== JSON.stringify(snapshotInfo)) {
-    writeStoredLocalSnapshotInfo(snapshotInfo);
+  if (JSON.stringify(stored) !== JSON.stringify(nextStored)) {
+    writeStoredLocalSnapshotInfo(nextStored);
   }
 
   return snapshotInfo;
 }
 
+/**
+ * Records that the local snapshot was saved. The change timestamp only moves
+ * when the data actually changed, so opening the app or no-op saves do not
+ * make this device look newer than it is.
+ */
 export function updateLocalSnapshotInfo(
   snapshot: PersistedState,
   updatedAt = new Date().toISOString()
 ): LocalSnapshotInfo {
-  const current = getLocalSnapshotInfo(snapshot);
+  const deviceId = getOrCreateLocalDeviceId();
+  const stored = readStoredLocalSnapshotInfo();
+  const metadata = buildSnapshotMetadata(snapshot, { deviceId, updatedAt });
+
+  if (stored && isSameStoredSnapshot(stored, metadata)) {
+    return stored;
+  }
+
   const next: LocalSnapshotInfo = {
-    ...buildSnapshotMetadata(snapshot, {
-      deviceId: current.deviceId,
-      updatedAt,
-    }),
-    lastSyncedHash: current.lastSyncedHash,
-    lastSyncedAt: current.lastSyncedAt,
-    lastSyncedDeviceId: current.lastSyncedDeviceId,
+    ...metadata,
+    lastSyncedHash: stored?.lastSyncedHash,
+    lastSyncedAt: stored?.lastSyncedAt,
+    lastSyncedDeviceId: stored?.lastSyncedDeviceId,
   };
 
   writeStoredLocalSnapshotInfo(next);
@@ -212,91 +274,55 @@ export function markLocalSnapshotSynced(
     lastSyncedDeviceId: remote.deviceId,
   };
 
-  writeStoredLocalSnapshotInfo(next);
+  writeStoredLocalSnapshotInfo(toStoredLocalSnapshotInfo(next));
   return next;
 }
 
+function localSnapshotMatches(local: LocalSnapshotInfo, hash: string): boolean {
+  if (hash === local.snapshotHash) {
+    return true;
+  }
+
+  return Boolean(
+    isLegacySnapshotHash(hash) &&
+      local.legacySnapshotHash &&
+      hash === local.legacySnapshotHash
+  );
+}
+
+/**
+ * Decides what sync can safely do, using hashes only. Timestamps are not
+ * trusted: device clocks differ and a fresh device (seed data, empty state)
+ * always looks "newer" than a cloud copy that has real data in it.
+ */
 export function compareSnapshotMetadata(
   local: LocalSnapshotInfo,
   remote: RemoteSnapshotMetadata | null
 ): SyncComparison {
   if (!remote) {
-    return {
-      kind: "no-remote-snapshot",
-      local,
-      remote: null,
-    };
+    return { kind: "no-remote-snapshot", local, remote: null };
   }
 
   if (
-    local.snapshotHash === remote.snapshotHash &&
+    localSnapshotMatches(local, remote.snapshotHash) &&
     local.schemaVersion === remote.schemaVersion
   ) {
-    return {
-      kind: "identical",
-      local,
-      remote,
-    };
+    return { kind: "identical", local, remote };
   }
 
-  if (local.lastSyncedHash) {
-    if (local.lastSyncedHash === remote.snapshotHash) {
-      return {
-        kind: "local-only",
-        local,
-        remote,
-      };
-    }
-
-    if (local.lastSyncedHash === local.snapshotHash) {
-      return {
-        kind: "no-local-changes",
-        local,
-        remote,
-      };
-    }
-
-    if (
-      local.lastSyncedHash !== local.snapshotHash &&
-      local.lastSyncedHash !== remote.snapshotHash
-    ) {
-      return {
-        kind: "diverged",
-        local,
-        remote,
-      };
-    }
+  if (!local.lastSyncedHash) {
+    return { kind: "first-sync", local, remote };
   }
 
-  if (local.updatedAt.localeCompare(remote.updatedAt) > 0) {
-    return {
-      kind: "local-only",
-      local,
-      remote,
-    };
+  if (local.lastSyncedHash === remote.snapshotHash) {
+    return { kind: "local-only", local, remote };
   }
 
-  if (remote.updatedAt.localeCompare(local.updatedAt) > 0) {
-    return {
-      kind: "remote-only",
-      local,
-      remote,
-    };
+  if (localSnapshotMatches(local, local.lastSyncedHash)) {
+    return { kind: "no-local-changes", local, remote };
   }
 
-  if (local.deviceId !== remote.deviceId) {
-    return {
-      kind: "diverged",
-      local,
-      remote,
-    };
-  }
-
-  return {
-    kind: "diverged",
-    local,
-    remote,
-  };
+  return { kind: "diverged", local, remote };
 }
 
 export function getSyncComparisonSummary(comparison: SyncComparison): string {
@@ -307,8 +333,8 @@ export function getSyncComparisonSummary(comparison: SyncComparison): string {
       return "cloud changed since this device last synced";
     case "local-only":
       return "this device has newer local changes";
-    case "remote-only":
-      return "the cloud snapshot is newer than this device";
+    case "first-sync":
+      return "this device has not synced yet. pull to use the cloud copy, or push to replace it";
     case "identical":
       return "local and cloud snapshots match";
     case "diverged":

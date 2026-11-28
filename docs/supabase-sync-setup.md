@@ -52,6 +52,8 @@ with check (auth.uid() = user_id);
 
 - Magic-link auth is optional and only used from settings.
 - Remote reads go through the same migration-aware persisted-state parse path used by local storage and backup import.
-- Push uploads a single latest-version snapshot row for the signed-in user.
+- Push uploads a single latest-version snapshot row for the signed-in user. The upload only succeeds if the cloud row still has the hash this device last saw (or, for a first push, if no row exists yet). Otherwise it is refused as a conflict, so two devices cannot silently overwrite each other.
+- Sync status is decided from snapshot hashes only, never from timestamps. A device that has never synced is reported as "first sync" and must choose push or pull explicitly; "sync now" will not push or pull for it.
 - Pull replaces local state through the existing `replacePersistedState` path after confirmation.
 - Sync metadata is stored locally outside the domain schema: device id, snapshot hash, snapshot timestamp, and last synced hash metadata.
+- Snapshot hashes are computed over a key-sorted serialization (prefix `fnv1a-c1-`). Hashes from older builds (plain `fnv1a-` prefix) are still recognized, so upgrading does not register as a conflict.

@@ -18,7 +18,17 @@ type RemoteStorageResult<T> =
   | {
       success: false;
       error: string;
+      /** "conflict": the cloud snapshot changed since it was last read. */
+      code?: "conflict";
     };
+
+const SNAPSHOT_COLUMNS =
+  "user_id, schema_version, snapshot, updated_at, device_id, snapshot_hash";
+
+const UNIQUE_VIOLATION_CODE = "23505";
+
+const CONFLICT_ERROR =
+  "the cloud snapshot changed since this device last checked. refresh status and try again.";
 
 const remoteSnapshotMetadataRowSchema = z.object({
   user_id: z.string().min(1),
@@ -161,7 +171,7 @@ export async function fetchRemoteSnapshot(
 
   const { data, error } = await resolved.data
     .from("user_snapshots")
-    .select("user_id, schema_version, snapshot, updated_at, device_id, snapshot_hash")
+    .select(SNAPSHOT_COLUMNS)
     .eq("user_id", userId)
     .maybeSingle();
 
@@ -182,9 +192,20 @@ export async function fetchRemoteSnapshot(
   return parseRemoteSnapshotRow(data);
 }
 
+export type UploadRemoteSnapshotOptions = {
+  /**
+   * The cloud snapshot hash this upload is meant to replace, or null when no
+   * cloud snapshot is expected to exist. The upload is refused with
+   * `code: "conflict"` if the cloud no longer matches, so two devices cannot
+   * silently overwrite each other.
+   */
+  expectedRemoteHash: string | null;
+};
+
 export async function uploadRemoteSnapshot(
   userId: string,
   snapshot: PersistedState,
+  options: UploadRemoteSnapshotOptions,
   client?: SupabaseClient
 ): Promise<RemoteStorageResult<RemoteSnapshotRecord>> {
   const resolved = resolveClient(client);
@@ -194,31 +215,41 @@ export async function uploadRemoteSnapshot(
   }
 
   const localSnapshotInfo = ensureLocalSnapshotInfo(snapshot);
-  const updatedAt = new Date().toISOString();
+  const row = {
+    user_id: userId,
+    schema_version: snapshot.version,
+    snapshot,
+    updated_at: new Date().toISOString(),
+    device_id: localSnapshotInfo.deviceId,
+    snapshot_hash: localSnapshotInfo.snapshotHash,
+  };
+  const table = resolved.data.from("user_snapshots");
 
-  const { data, error } = await resolved.data
-    .from("user_snapshots")
-    .upsert(
-      {
-        user_id: userId,
-        schema_version: snapshot.version,
-        snapshot,
-        updated_at: updatedAt,
-        device_id: localSnapshotInfo.deviceId,
-        snapshot_hash: localSnapshotInfo.snapshotHash,
-      },
-      {
-        onConflict: "user_id",
-      }
-    )
-    .select("user_id, schema_version, snapshot, updated_at, device_id, snapshot_hash")
-    .single();
+  if (options.expectedRemoteHash === null) {
+    const { data, error } = await table.insert(row).select(SNAPSHOT_COLUMNS).single();
+
+    if (error) {
+      return error.code === UNIQUE_VIOLATION_CODE
+        ? { success: false, error: CONFLICT_ERROR, code: "conflict" }
+        : { success: false, error: error.message };
+    }
+
+    return parseRemoteSnapshotRow(data);
+  }
+
+  const { data, error } = await table
+    .update(row)
+    .eq("user_id", userId)
+    .eq("snapshot_hash", options.expectedRemoteHash)
+    .select(SNAPSHOT_COLUMNS)
+    .maybeSingle();
 
   if (error) {
-    return {
-      success: false,
-      error: error.message,
-    };
+    return { success: false, error: error.message };
+  }
+
+  if (!data) {
+    return { success: false, error: CONFLICT_ERROR, code: "conflict" };
   }
 
   return parseRemoteSnapshotRow(data);

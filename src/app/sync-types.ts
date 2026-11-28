@@ -8,6 +8,8 @@ export type SnapshotMetadata = {
 };
 
 export type LocalSnapshotInfo = SnapshotMetadata & {
+  /** Hash in the pre-canonical format; never persisted. */
+  legacySnapshotHash?: string;
   lastSyncedHash?: string;
   lastSyncedAt?: string;
   lastSyncedDeviceId?: string;
@@ -26,7 +28,7 @@ export type SyncComparisonKind =
   | "no-remote-snapshot"
   | "no-local-changes"
   | "local-only"
-  | "remote-only"
+  | "first-sync"
   | "identical"
   | "diverged";
 
