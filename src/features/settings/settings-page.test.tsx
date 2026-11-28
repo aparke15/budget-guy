@@ -28,6 +28,7 @@ let storeState: MockStoreState;
 const authModule = vi.hoisted(() => ({
   getCurrentSession: vi.fn(),
   sendMagicLinkSignIn: vi.fn(),
+  verifyEmailOtp: vi.fn(),
   signOut: vi.fn(),
   subscribeToAuthStateChanges: vi.fn(),
 }));
@@ -98,6 +99,7 @@ describe("settings page backup import", () => {
       user: null,
     });
     authModule.sendMagicLinkSignIn.mockResolvedValue({ success: true });
+    authModule.verifyEmailOtp.mockResolvedValue({ success: true });
     authModule.signOut.mockResolvedValue({ success: true });
     authModule.subscribeToAuthStateChanges.mockReturnValue(() => {});
     remoteStorageModule.fetchRemoteSnapshotMetadata.mockResolvedValue({
@@ -241,10 +243,53 @@ describe("settings page backup import", () => {
         /signed out users keep the full local-first app experience/i
       )
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "send magic link" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "email me a sign-in code" })
+    ).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "backup local before pull" })
     ).toBeNull();
+  });
+
+  it("signs in with an emailed code typed into the app", async () => {
+    render(<SettingsPage />);
+
+    fireEvent.change(await screen.findByLabelText("email"), {
+      target: { value: " me@example.com " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "email me a sign-in code" }));
+
+    const codeInput = await screen.findByLabelText("sign-in code");
+    expect(authModule.sendMagicLinkSignIn).toHaveBeenCalledWith("me@example.com");
+    expect(screen.getByRole("button", { name: "sign in" })).toHaveProperty("disabled", true);
+
+    fireEvent.change(codeInput, { target: { value: "12-34 56" } });
+    fireEvent.click(screen.getByRole("button", { name: "sign in" }));
+
+    await vi.waitFor(() =>
+      expect(authModule.verifyEmailOtp).toHaveBeenCalledWith("me@example.com", "123456")
+    );
+  });
+
+  it("shows the error and keeps the code form when the code is wrong", async () => {
+    authModule.verifyEmailOtp.mockResolvedValue({
+      success: false,
+      error: "Token has expired or is invalid",
+    });
+
+    render(<SettingsPage />);
+
+    fireEvent.change(await screen.findByLabelText("email"), {
+      target: { value: "me@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "email me a sign-in code" }));
+    fireEvent.change(await screen.findByLabelText("sign-in code"), {
+      target: { value: "000000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "sign in" }));
+
+    expect(await screen.findByText("Token has expired or is invalid")).toBeTruthy();
+    expect(screen.getByLabelText("sign-in code")).toBeTruthy();
   });
 
   it("shows signed-in sync actions for an authenticated user", async () => {
@@ -420,5 +465,102 @@ describe("settings page backup import", () => {
     expect(
       screen.queryByRole("button", { name: "backup local before pull" })
     ).toBeNull();
+  });
+  describe("sync safety", () => {
+    const signedInSession = {
+      success: true,
+      session: { user: { id: "user-1", email: "user@example.com" } },
+      user: { id: "user-1", email: "user@example.com" },
+    };
+    const cloudMetadata = {
+      userId: "user-1",
+      schemaVersion: LATEST_PERSISTED_STATE_VERSION,
+      updatedAt: "2020-01-01T00:00:00.000Z",
+      deviceId: "device-pc",
+      snapshotHash: "fnv1a-c1-cloud",
+    };
+
+    beforeEach(() => {
+      const values = new Map<string, string>();
+      vi.stubGlobal("localStorage", {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, value),
+        removeItem: (key: string) => values.delete(key),
+      });
+      remoteStorageModule.uploadRemoteSnapshot.mockClear();
+      authModule.getCurrentSession.mockResolvedValue(signedInSession);
+      remoteStorageModule.fetchRemoteSnapshotMetadata.mockResolvedValue({
+        success: true,
+        data: cloudMetadata,
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("does not push from a never-synced device on sync now", async () => {
+      const confirmSpy = vi.spyOn(window, "confirm");
+
+      render(<SettingsPage />);
+
+      fireEvent.click(await screen.findByRole("button", { name: "sync now" }));
+
+      expect(
+        await screen.findByText(/this device has not synced yet. choose pull/i)
+      ).toBeTruthy();
+      expect(remoteStorageModule.uploadRemoteSnapshot).not.toHaveBeenCalled();
+      expect(confirmSpy).not.toHaveBeenCalled();
+    });
+
+    it("asks before an explicit push replaces cloud data, then guards on the cloud hash", async () => {
+      const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+      render(<SettingsPage />);
+
+      fireEvent.click(await screen.findByRole("button", { name: "push local to cloud" }));
+
+      expect(await screen.findByText("local snapshot pushed to cloud.")).toBeTruthy();
+      expect(confirmSpy).toHaveBeenCalledTimes(1);
+      expect(remoteStorageModule.uploadRemoteSnapshot).toHaveBeenCalledWith(
+        "user-1",
+        expect.anything(),
+        { expectedRemoteHash: "fnv1a-c1-cloud" }
+      );
+    });
+
+    it("does not upload when the push confirmation is cancelled", async () => {
+      const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+
+      render(<SettingsPage />);
+
+      fireEvent.click(await screen.findByRole("button", { name: "push local to cloud" }));
+      await vi.waitFor(() => expect(confirmSpy).toHaveBeenCalledTimes(1));
+
+      expect(remoteStorageModule.uploadRemoteSnapshot).not.toHaveBeenCalled();
+    });
+
+    it("shows a conflict and refreshes status instead of overwriting", async () => {
+      vi.spyOn(window, "confirm").mockReturnValue(true);
+      remoteStorageModule.uploadRemoteSnapshot.mockResolvedValue({
+        success: false,
+        error: "the cloud snapshot changed since this device last checked. refresh status and try again.",
+        code: "conflict",
+      });
+
+      render(<SettingsPage />);
+      await screen.findByText(/this device has not synced yet/i);
+      const metadataCallsBeforePush =
+        remoteStorageModule.fetchRemoteSnapshotMetadata.mock.calls.length;
+
+      fireEvent.click(screen.getByRole("button", { name: "push local to cloud" }));
+
+      expect(
+        await screen.findByText(/the cloud snapshot changed since this device last checked/i)
+      ).toBeTruthy();
+      expect(
+        remoteStorageModule.fetchRemoteSnapshotMetadata.mock.calls.length
+      ).toBeGreaterThanOrEqual(metadataCallsBeforePush + 2);
+    });
   });
 });

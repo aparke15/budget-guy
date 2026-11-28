@@ -64,6 +64,9 @@ function getAuthErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
+/**
+ * Emails a sign-in code (and link, depending on the Supabase email template).
+ */
 export async function sendMagicLinkSignIn(
   email: string,
   client?: SupabaseClient
@@ -82,6 +85,40 @@ export async function sendMagicLinkSignIn(
           emailRedirectTo: redirectTo,
         }
       : undefined,
+  });
+
+  if (error) {
+    return {
+      success: false,
+      error: error.message,
+    };
+  }
+
+  return {
+    success: true,
+  };
+}
+
+/**
+ * Completes sign-in with the one-time code from the sign-in email. Unlike the
+ * magic link, the code is typed into this app, so it works inside an installed
+ * home-screen app on iOS (whose storage is separate from Safari's).
+ */
+export async function verifyEmailOtp(
+  email: string,
+  token: string,
+  client?: SupabaseClient
+): Promise<AuthResult> {
+  const resolved = resolveClient(client);
+
+  if (!resolved.success) {
+    return resolved;
+  }
+
+  const { error } = await resolved.client.auth.verifyOtp({
+    email,
+    token,
+    type: "email",
   });
 
   if (error) {

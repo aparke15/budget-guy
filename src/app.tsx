@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 
 import "./app.css";
+import { UpdatePrompt } from "./app/pwa/update-prompt";
 import { applyTheme, getPreferredTheme, persistThemePreference, type Theme } from "./app/theme";
 
 const navItems: Array<{ to: string; label: string; end?: boolean }> = [
@@ -72,6 +73,8 @@ export default function App() {
       <main className="app-main">
         <Outlet />
       </main>
+
+      <UpdatePrompt />
     </div>
   );
 }
