@@ -84,7 +84,8 @@ function DataManagementSection(props: DataManagementSectionProps) {
           <h2 className="section-title">data management</h2>
           <p className="section-subtitle">
             export a full backup, import one to replace all current data, or reset
-            back to seed data.
+            back to demo data. with sync on, an import or reset also replaces the
+            data on your other devices.
           </p>
         </div>
       </div>
@@ -107,7 +108,9 @@ function DataManagementSection(props: DataManagementSectionProps) {
         <button
           type="button"
           onClick={() => {
-            if (window.confirm("reset all local data back to the demo seed?")) {
+            if (window.confirm(
+                "replace all data with the demo data? if you're signed in, this also replaces the data on your other devices."
+              )) {
               resetSeedData();
               setImportError("");
               setImportSuccess("seed data restored");

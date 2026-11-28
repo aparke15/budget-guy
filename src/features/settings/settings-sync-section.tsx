@@ -20,6 +20,13 @@ import {
   markLocalSnapshotSynced,
 } from "../../app/sync";
 import { getSupabaseAvailability } from "../../app/supabase";
+import {
+  isAutoSyncEnabled,
+  setAutoSyncEnabled,
+  syncNow,
+  useSyncStatus,
+  type AutoSyncState,
+} from "../../app/sync-engine";
 import type { RemoteSnapshotMetadata, SyncComparison } from "../../app/sync-types";
 import type { PersistedState } from "../../types";
 
@@ -49,6 +56,16 @@ const PULL_OVERWRITES_LOCAL: SyncComparison["kind"][] = [
   "local-only",
   "diverged",
 ];
+
+const AUTO_SYNC_LABELS: Record<AutoSyncState, string> = {
+  off: "off",
+  "signed-out": "waiting for sign-in",
+  idle: "on",
+  syncing: "syncing",
+  offline: "offline",
+  error: "will retry",
+  "needs-attention": "needs your choice",
+};
 
 function canBackupBeforePull(comparison: SyncComparison | null): boolean {
   return Boolean(
@@ -84,11 +101,15 @@ export function SettingsSyncSection({
   const [isPushing, setIsPushing] = useState(false);
   const [isPulling, setIsPulling] = useState(false);
   const [isBackingUp, setIsBackingUp] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [autoSyncEnabled, setAutoSyncEnabledState] = useState(isAutoSyncEnabled);
+  const syncStatus = useSyncStatus();
   const localSnapshotInfo = useMemo(
     () => getLocalSnapshotInfo(snapshot),
-    // syncMetadataVersion: lastSynced* fields live outside the snapshot.
+    // syncMetadataVersion / syncStatus.revision: lastSynced* fields live
+    // outside the snapshot and are rewritten by manual and automatic syncs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [snapshot, syncMetadataVersion]
+    [snapshot, syncMetadataVersion, syncStatus.revision]
   );
   const remoteComparison = useMemo(
     () =>
@@ -121,6 +142,23 @@ export function SettingsSyncSection({
       setRemoteState(null);
     }
   });
+
+  const onAutoSyncFinished = useEffectEvent(() => {
+    if (userId) {
+      void refreshRemoteState(userId);
+    }
+  });
+
+  // An automatic sync may have pushed, pulled, or merged: re-read cloud status.
+  useEffect(
+    () =>
+      useSyncStatus.subscribe((current, previous) => {
+        if (current.revision !== previous.revision) {
+          onAutoSyncFinished();
+        }
+      }),
+    []
+  );
 
   useEffect(() => {
     let isActive = true;
@@ -345,39 +383,24 @@ export function SettingsSyncSection({
   }
 
   async function handleSyncNow() {
-    if (!userId) {
-      return;
-    }
-
     setStatusMessage("");
     setErrorMessage("");
+    setIsSyncing(true);
 
-    const comparison = await refreshRemoteState(userId);
+    const outcome = await syncNow();
 
-    if (!comparison) {
-      return;
+    setIsSyncing(false);
+
+    if (outcome.state === "idle") {
+      setStatusMessage(`${outcome.message}.`);
+    } else {
+      setErrorMessage(outcome.message);
     }
+  }
 
-    switch (comparison.kind) {
-      case "identical":
-        setStatusMessage("local and cloud snapshots already match.");
-        return;
-      case "no-remote-snapshot":
-      case "local-only":
-        await handlePush(comparison);
-        return;
-      case "no-local-changes":
-        await handlePull();
-        return;
-      case "first-sync":
-        setErrorMessage(
-          "this device has not synced yet. choose pull to use the cloud copy, or push to replace it."
-        );
-        return;
-      case "diverged":
-        setErrorMessage("local and cloud diverged. choose push or pull explicitly.");
-        return;
-    }
+  function handleAutoSyncToggle(enabled: boolean) {
+    setAutoSyncEnabledState(enabled);
+    setAutoSyncEnabled(enabled);
   }
 
   const comparisonSummary = remoteComparison
@@ -391,8 +414,8 @@ export function SettingsSyncSection({
         <div className="section-title-group">
           <h2 className="section-title">cloud sync</h2>
           <p className="section-subtitle">
-            local storage remains primary. cloud sync is explicit, snapshot-based,
-            and optional.
+            your data lives on this device. sign in to keep it in sync with your
+            other devices automatically.
           </p>
         </div>
       </div>
@@ -415,8 +438,8 @@ export function SettingsSyncSection({
       {!authEmail ? (
         <div className="stack-sm">
           <p className="muted-text">
-            signed out users keep the full local-first app experience. sign in only if
-            you want explicit cross-device snapshot sync.
+            everything works without an account. sign in with the same email on
+            each device to keep them in sync.
           </p>
 
           {codeSentTo ? (
@@ -513,8 +536,33 @@ export function SettingsSyncSection({
       ) : (
         <div className="stack-sm">
           <p className="muted-text">
-            signed in as <strong>{authEmail}</strong>. push and pull stay explicit;
-            sync now only takes the obvious safe action.
+            signed in as <strong>{authEmail}</strong>. changes sync when the app
+            opens, when you come back to it, and a few seconds after each edit.
+            edits from both devices are combined; if the same item changed on
+            both, the newer edit wins.
+          </p>
+
+          <label className="checkbox-field">
+            <input
+              type="checkbox"
+              checked={autoSyncEnabled}
+              onChange={(event) => handleAutoSyncToggle(event.target.checked)}
+            />
+            <span>sync automatically</span>
+          </label>
+
+          <p
+            className={
+              syncStatus.state === "needs-attention" || syncStatus.state === "error"
+                ? "message message--error"
+                : "muted-text"
+            }
+            role="status"
+          >
+            automatic sync: {autoSyncEnabled ? AUTO_SYNC_LABELS[syncStatus.state] : "off"}
+            {syncStatus.message && syncStatus.state !== "idle" && syncStatus.state !== "off"
+              ? ` — ${syncStatus.message}`
+              : ""}
           </p>
 
           <div className="settings-sync-meta">
@@ -525,8 +573,16 @@ export function SettingsSyncSection({
           <div className="button-row">
             <button
               type="button"
-              onClick={() => void handlePush()}
+              onClick={() => void handleSyncNow()}
               className="button button--primary"
+              disabled={isSyncing || isPushing || isPulling || isRefreshing || isBackingUp}
+            >
+              sync now
+            </button>
+            <button
+              type="button"
+              onClick={() => void handlePush()}
+              className="button button--secondary"
               disabled={isPushing || isPulling || isRefreshing || isBackingUp}
             >
               push local to cloud
@@ -538,14 +594,6 @@ export function SettingsSyncSection({
               disabled={isPushing || isPulling || isRefreshing || isBackingUp}
             >
               pull cloud to this device
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSyncNow()}
-              className="button button--secondary"
-              disabled={isPushing || isPulling || isRefreshing || isBackingUp}
-            >
-              sync now
             </button>
             <button
               type="button"

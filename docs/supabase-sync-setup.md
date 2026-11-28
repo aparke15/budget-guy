@@ -67,7 +67,37 @@ with check (auth.uid() = user_id);
 - Auth is optional and only used from settings. Users request an emailed code and type it into the app (`verifyOtp` with type `email`); the link in the same email still works when opened in the same browser.
 - Remote reads go through the same migration-aware persisted-state parse path used by local storage and backup import.
 - Push uploads a single latest-version snapshot row for the signed-in user. The upload only succeeds if the cloud row still has the hash this device last saw (or, for a first push, if no row exists yet). Otherwise it is refused as a conflict, so two devices cannot silently overwrite each other.
-- Sync status is decided from snapshot hashes only, never from timestamps. A device that has never synced is reported as "first sync" and must choose push or pull explicitly; "sync now" will not push or pull for it.
-- Pull replaces local state through the existing `replacePersistedState` path after confirmation.
+- Sync status is decided from snapshot hashes only, never from timestamps.
+- Manual pull replaces local state through the existing `replacePersistedState` path after confirmation. Manual push and pull remain available in settings as overrides.
 - Sync metadata is stored locally outside the domain schema: device id, snapshot hash, snapshot timestamp, and last synced hash metadata.
+
+## Automatic sync
+
+`src/app/sync-engine.ts` syncs while signed in: when the app opens, when it returns to the foreground or comes back online, every 5 minutes while visible, and 2 seconds after an edit. It can be turned off per device in settings ("sync automatically"); "sync now" runs the same logic on demand.
+
+Each run takes the one safe action for the current state:
+
+| state | action |
+| --- | --- |
+| identical | nothing |
+| no cloud copy | push (insert) |
+| only this device changed | push (conditional on the cloud hash) |
+| only the cloud changed | pull |
+| never synced, and this device is empty or untouched demo data | pull |
+| never synced, with real local data | stop and ask for push or pull |
+| both changed | three-way merge, apply locally, push (conditional) |
+
+The merge (`src/app/sync-merge.ts`) uses the snapshot from the last successful sync as the common ancestor. It is stored locally under `budget-mvp-sync-base`, tagged with the cloud hash it belongs to. Per record (by `id`):
+
+- changed on one side only: that side wins
+- changed on both sides: the newer `updatedAt` wins
+- deleted on one side, untouched on the other: deleted
+- deleted on one side, edited on the other: the edit is kept
+- the two halves of a transfer merge as one unit
+
+Afterwards, accounts and categories that one side deleted but the other still references are restored, and duplicate budgets (same month and category) or opening balances (same account) keep the newest. If the result still fails validation, or there is no stored base for the last sync (for example the first sync after upgrading from a build without automatic sync), the run stops and asks for push or pull instead.
+
+If the cloud changes during a run (the conditional upload is refused) or the local data changes while a run is waiting on the network, the run starts over, up to 3 times.
+
+New devices start with empty data rather than the demo data, so a first sync can pull safely. Demo data can still be loaded from the dashboard's welcome card or settings.
 - Snapshot hashes are computed over a key-sorted serialization (prefix `fnv1a-c1-`). Hashes from older builds (plain `fnv1a-` prefix) are still recognized, so upgrading does not register as a conflict.

@@ -5,6 +5,7 @@ import {
   buildPersistedStateSnapshot,
   exportPersistedStateJson,
   loadPersistedState,
+  createEmptyPersistedState,
   loadOrCreatePersistedState,
   parsePersistedStateValue,
   parsePersistedStateJson,
@@ -242,8 +243,17 @@ describe("storage helpers", () => {
 
     const seeded = createSeedState();
 
-    expect(loadOrCreatePersistedState()).toEqual(seeded);
+    expect(loadOrCreatePersistedState(createSeedState)).toEqual(seeded);
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")).toEqual(seeded);
+  });
+
+  it("starts a new device with empty data by default", () => {
+    localStorage.removeItem(STORAGE_KEY);
+
+    expect(loadOrCreatePersistedState()).toEqual(createEmptyPersistedState());
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")).toEqual(
+      createEmptyPersistedState()
+    );
   });
 
   it("builds a dated backup filename", () => {

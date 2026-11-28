@@ -205,8 +205,29 @@ textarea.control {
 	color: var(--text-default);
 }
 
-.theme-toggle {
+.app-header__actions {
 	grid-area: toggle;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.sync-indicator {
+	font-size: 0.8rem;
+	font-weight: 600;
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.sync-indicator--alert {
+	padding: 0.3rem 0.65rem;
+	border-radius: 999px;
+	text-decoration: none;
+	background: var(--color-warning-surface);
+	color: var(--color-warning);
+}
+
+.theme-toggle {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;

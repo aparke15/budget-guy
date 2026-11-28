@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createSeedState } from "../../seed/seed-data";
 import { loadOrCreatePersistedState } from "../../app/storage";
 import type { PersistedState } from "../../types";
 
@@ -69,7 +70,7 @@ async function loadAccountsPage(initialState?: PersistedState) {
     import("./accounts-page"),
     import("../../app/store"),
   ]);
-  storeModule.initializeAppStore(loadOrCreatePersistedState());
+  storeModule.initializeAppStore(loadOrCreatePersistedState(createSeedState));
 
   return {
     AccountsPage,

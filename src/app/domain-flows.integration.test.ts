@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createSeedState } from "../seed/seed-data";
 import { loadOrCreatePersistedState } from "./storage";
 import {
   getAccountBalanceCents,
@@ -77,7 +78,7 @@ async function loadStore(initialState?: PersistedState) {
     import("./store"),
     import("./recurring-store-actions"),
   ]);
-  module.initializeAppStore(loadOrCreatePersistedState());
+  module.initializeAppStore(loadOrCreatePersistedState(createSeedState));
 
   return {
     useAppStore: module.useAppStore,

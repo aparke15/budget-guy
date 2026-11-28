@@ -103,7 +103,7 @@ async function loadStore(initialState?: PersistedState) {
     import("./store"),
     import("./recurring-store-actions"),
   ]);
-  module.initializeAppStore(loadOrCreatePersistedState());
+  module.initializeAppStore(loadOrCreatePersistedState(createSeedState));
 
   return {
     useAppStore: module.useAppStore,

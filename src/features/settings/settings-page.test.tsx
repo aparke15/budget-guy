@@ -40,6 +40,15 @@ const remoteStorageModule = vi.hoisted(() => ({
 const supabaseModule = vi.hoisted(() => ({
   getSupabaseAvailability: vi.fn(),
 }));
+const syncEngineModule = vi.hoisted(() => ({
+  isAutoSyncEnabled: vi.fn(() => true),
+  setAutoSyncEnabled: vi.fn(),
+  syncNow: vi.fn(),
+  useSyncStatus: Object.assign(
+    vi.fn(() => ({ state: "idle", message: "", revision: 0 })),
+    { subscribe: vi.fn(() => () => {}) }
+  ),
+}));
 
 vi.mock("../../app/store", () => ({
   useAppStore: (selector: (state: MockStoreState) => unknown) => selector(storeState),
@@ -48,6 +57,7 @@ vi.mock("../../app/store", () => ({
 vi.mock("../../app/auth", () => authModule);
 vi.mock("../../app/remote-storage", () => remoteStorageModule);
 vi.mock("../../app/supabase", () => supabaseModule);
+vi.mock("../../app/sync-engine", () => syncEngineModule);
 
 function createPersistedState(
   overrides: Partial<PersistedState> = {}
@@ -240,7 +250,7 @@ describe("settings page backup import", () => {
 
     expect(
       await screen.findByText(
-        /signed out users keep the full local-first app experience/i
+        /everything works without an account/i
       )
     ).toBeTruthy();
     expect(
@@ -499,18 +509,30 @@ describe("settings page backup import", () => {
       vi.unstubAllGlobals();
     });
 
-    it("does not push from a never-synced device on sync now", async () => {
+    it("runs the automatic sync on sync now and shows when it needs a choice", async () => {
       const confirmSpy = vi.spyOn(window, "confirm");
+      syncEngineModule.syncNow.mockResolvedValue({
+        state: "needs-attention",
+        message: "this device has data that has never been synced. choose pull or push.",
+      });
 
       render(<SettingsPage />);
 
       fireEvent.click(await screen.findByRole("button", { name: "sync now" }));
 
-      expect(
-        await screen.findByText(/this device has not synced yet. choose pull/i)
-      ).toBeTruthy();
+      expect(await screen.findByText(/has never been synced/i)).toBeTruthy();
+      expect(syncEngineModule.syncNow).toHaveBeenCalledTimes(1);
       expect(remoteStorageModule.uploadRemoteSnapshot).not.toHaveBeenCalled();
       expect(confirmSpy).not.toHaveBeenCalled();
+    });
+
+    it("turns automatic sync off from the checkbox", async () => {
+      render(<SettingsPage />);
+
+      fireEvent.click(await screen.findByRole("checkbox", { name: "sync automatically" }));
+
+      expect(syncEngineModule.setAutoSyncEnabled).toHaveBeenCalledWith(false);
+      expect(screen.getByText(/automatic sync: off/)).toBeTruthy();
     });
 
     it("asks before an explicit push replaces cloud data, then guards on the cloud hash", async () => {
