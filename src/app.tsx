@@ -7,6 +7,7 @@ import { BottomNav } from "./app/shell/bottom-nav";
 import { MORE_NAV_ITEMS, NAV_ITEMS } from "./app/shell/nav-items";
 import { QuickAddSheet } from "./app/shell/quick-add-sheet";
 import { Sheet } from "./app/shell/sheet";
+import { SyncIndicator } from "./app/shell/sync-indicator";
 import { applyTheme, getPreferredTheme, persistThemePreference, type Theme } from "./app/theme";
 
 const TOAST_DURATION_MS = 3000;
@@ -52,17 +53,20 @@ export default function App() {
             </div>
           </div>
 
-          <button
-            type="button"
-            className="theme-toggle"
-            onClick={handleThemeToggle}
-            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-            aria-pressed={theme === "dark"}
-          >
-            <span className="theme-toggle__icon" aria-hidden="true">
-              {theme === "dark" ? "☀" : "☾"}
-            </span>
-          </button>
+          <div className="app-header__actions">
+            <SyncIndicator />
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={handleThemeToggle}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              aria-pressed={theme === "dark"}
+            >
+              <span className="theme-toggle__icon" aria-hidden="true">
+                {theme === "dark" ? "☀" : "☾"}
+              </span>
+            </button>
+          </div>
 
           <nav className="app-nav" aria-label="main">
             {NAV_ITEMS.map((item) => (

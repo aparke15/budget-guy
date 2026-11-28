@@ -1,7 +1,6 @@
 import { migratePersistedStateToLatest } from "../lib/persistence";
 import { latestPersistedStateSchema } from "../lib/validation";
-import { createSeedState } from "../seed/seed-data";
-import type { PersistedState } from "../types";
+import { LATEST_PERSISTED_STATE_VERSION, type PersistedState } from "../types";
 import {
   buildPersistedStateSnapshot,
   clearPersistedState,
@@ -98,14 +97,31 @@ export function loadPersistedState(): PersistedState | null {
   }
 }
 
-export function loadOrCreatePersistedState(): PersistedState {
+export function createEmptyPersistedState(): PersistedState {
+  return {
+    version: LATEST_PERSISTED_STATE_VERSION,
+    accounts: [],
+    categories: [],
+    transactions: [],
+    budgets: [],
+    recurringRules: [],
+  };
+}
+
+/**
+ * Loads saved data, or starts this device with `createInitial()` (empty by
+ * default, so a new phone never has demo data to confuse a first sync).
+ */
+export function loadOrCreatePersistedState(
+  createInitial: () => PersistedState = createEmptyPersistedState
+): PersistedState {
   const existing = loadPersistedState();
 
   if (existing) {
     return existing;
   }
 
-  const seeded = createSeedState();
-  savePersistedState(seeded);
-  return seeded;
+  const initial = createInitial();
+  savePersistedState(initial);
+  return initial;
 }

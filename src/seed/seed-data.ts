@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from "../types";
 
-const SEED_TIMESTAMP = "2026-04-01T00:00:00.000Z";
+export const SEED_TIMESTAMP = "2026-04-01T00:00:00.000Z";
 
 export const seedAccounts: Account[] = [
   {

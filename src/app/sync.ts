@@ -8,6 +8,9 @@ import type {
 
 const LOCAL_SYNC_METADATA_KEY = "budget-mvp-sync-metadata";
 const LOCAL_DEVICE_ID_KEY = "budget-mvp-device-id";
+// The snapshot as of the last successful sync: the common ancestor that lets
+// a later sync tell which side changed, added, or deleted each record.
+const LOCAL_SYNC_BASE_KEY = "budget-mvp-sync-base";
 const EMPTY_SNAPSHOT_UPDATED_AT = "1970-01-01T00:00:00.000Z";
 
 type StoredLocalSnapshotInfo = LocalSnapshotInfo;
@@ -131,7 +134,7 @@ function fnv1a(raw: string): string {
 
 // Serializes with object keys sorted so the hash does not depend on the order
 // properties were assigned in (factories, spreads, and zod parsing all differ).
-function stableStringify(value: unknown): string {
+export function stableStringify(value: unknown): string {
   return JSON.stringify(value, (_key, current: unknown) => {
     if (current && typeof current === "object" && !Array.isArray(current)) {
       return Object.fromEntries(
@@ -275,7 +278,54 @@ export function markLocalSnapshotSynced(
   };
 
   writeStoredLocalSnapshotInfo(toStoredLocalSnapshotInfo(next));
+  writeSyncBase({ syncedHash: remote.snapshotHash, snapshot });
   return next;
+}
+
+type StoredSyncBase = {
+  syncedHash: string;
+  snapshot: PersistedState;
+};
+
+function writeSyncBase(base: StoredSyncBase): void {
+  const storage = getStorage();
+
+  if (!storage) {
+    return;
+  }
+
+  try {
+    storage.setItem(LOCAL_SYNC_BASE_KEY, JSON.stringify(base));
+  } catch {
+    // Out of space: without a base, a later diverged sync falls back to
+    // asking the user to choose push or pull, which is safe.
+    storage.removeItem(LOCAL_SYNC_BASE_KEY);
+  }
+}
+
+/**
+ * The snapshot this device and the cloud last agreed on, or null if it is
+ * missing or belongs to a different sync than `lastSyncedHash`.
+ */
+export function loadSyncBase(lastSyncedHash: string | undefined): PersistedState | null {
+  const storage = getStorage();
+
+  if (!storage || !lastSyncedHash) {
+    return null;
+  }
+
+  try {
+    const raw = storage.getItem(LOCAL_SYNC_BASE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Partial<StoredSyncBase>) : null;
+
+    if (parsed?.syncedHash !== lastSyncedHash || !parsed.snapshot) {
+      return null;
+    }
+
+    return parsed.snapshot;
+  } catch {
+    return null;
+  }
 }
 
 function localSnapshotMatches(local: LocalSnapshotInfo, hash: string): boolean {

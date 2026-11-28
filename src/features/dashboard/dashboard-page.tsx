@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { addDays, format, subDays } from "date-fns";
 
 import { useAppStore } from "../../app/store";
@@ -12,6 +13,30 @@ import {
 import { formatCents, getBudgetRows, getMonthlySummary } from "../../lib/money";
 import { hasTransactionSplits } from "../../lib/transaction-splits";
 import { RecurringGenerationFeedback } from "../recurring/recurring-generation-feedback";
+
+/** Shown on a device with no data yet (new devices start empty). */
+function WelcomeCard(props: { onLoadDemo: () => void }) {
+  return (
+    <div className="section-card stack-sm welcome-card">
+      <h2 className="section-title">welcome to budget guy</h2>
+      <p className="muted-text">
+        this device has no data yet. already using budget guy on another device?
+        sign in to bring your data here. otherwise, start by adding an account.
+      </p>
+      <div className="button-row">
+        <Link to="/settings" className="button button--primary">
+          sign in to sync
+        </Link>
+        <Link to="/accounts" className="button button--secondary">
+          add an account
+        </Link>
+        <button type="button" className="button button--muted" onClick={props.onLoadDemo}>
+          load demo data
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function Card(props: {
   title: string;
@@ -43,6 +68,7 @@ export function DashboardPage() {
   const categories = useAppStore((state) => state.categories);
   const accounts = useAppStore((state) => state.accounts);
   const recurringRules = useAppStore((state) => state.recurringRules);
+  const resetSeedData = useAppStore((state) => state.resetSeedData);
   const generationSummary = useAppStore(
     (state) => state.lastRecurringGenerationSummary
   );
@@ -206,6 +232,10 @@ export function DashboardPage() {
 
   return (
     <section className="page">
+      {accounts.length === 0 && transactions.length === 0 ? (
+        <WelcomeCard onLoadDemo={resetSeedData} />
+      ) : null}
+
       <div className="page-header">
         <div className="page-title-group">
           <h1 className="page-title">dashboard</h1>
