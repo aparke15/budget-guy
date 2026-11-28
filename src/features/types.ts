@@ -97,6 +97,8 @@ export type TransactionFormProps = {
   submitLabel: string;
   onSubmit: (submission: TransactionFormSubmission) => void;
   onCancel?: () => void;
+  /** Focus the amount field when the form mounts (quick-add on phones). */
+  autoFocusAmount?: boolean;
 };
 
 export type RecurringRuleCandidateParams = {
