@@ -8,12 +8,14 @@ import { initializeAppStore } from './app/store'
 import { initializeSupabaseAuth } from './app/supabase'
 import { ensureLocalSnapshotInfo } from './app/sync'
 import { applyTheme, getPreferredTheme } from './app/theme'
+import { requestPersistentStorage } from './app/pwa/persistent-storage'
 
 applyTheme(getPreferredTheme())
 initializeSupabaseAuth()
 const initialPersistedState = loadOrCreatePersistedState()
 ensureLocalSnapshotInfo(initialPersistedState)
 initializeAppStore(initialPersistedState)
+void requestPersistentStorage()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

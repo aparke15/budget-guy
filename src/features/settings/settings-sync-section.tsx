@@ -5,6 +5,7 @@ import {
   sendMagicLinkSignIn,
   signOut,
   subscribeToAuthStateChanges,
+  verifyEmailOtp,
 } from "../../app/auth";
 import {
   fetchRemoteSnapshot,
@@ -74,6 +75,10 @@ export function SettingsSyncSection({
   const [syncMetadataVersion, setSyncMetadataVersion] = useState(0);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
   const [isSendingLink, setIsSendingLink] = useState(false);
+  // Email the sign-in code was sent to; null until a code has been requested.
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [isVerifyingCode, setIsVerifyingCode] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isPushing, setIsPushing] = useState(false);
@@ -162,20 +167,45 @@ export function SettingsSyncSection({
     };
   }, []);
 
-  async function handleSendMagicLink() {
+  async function handleSendSignInCode() {
+    const nextEmail = email.trim();
     setIsSendingLink(true);
     setStatusMessage("");
     setErrorMessage("");
 
-    const result = await sendMagicLinkSignIn(email.trim());
+    const result = await sendMagicLinkSignIn(nextEmail);
 
     if (result.success) {
-      setStatusMessage("magic link sent. check your email to finish sign-in.");
+      setCodeSentTo(nextEmail);
+      setOtpCode("");
+      setStatusMessage(`sign-in code sent to ${nextEmail}. enter it below.`);
     } else {
       setErrorMessage(result.error);
     }
 
     setIsSendingLink(false);
+  }
+
+  async function handleVerifyCode() {
+    if (!codeSentTo) {
+      return;
+    }
+
+    setIsVerifyingCode(true);
+    setStatusMessage("");
+    setErrorMessage("");
+
+    // On success the auth state listener updates the signed-in UI.
+    const result = await verifyEmailOtp(codeSentTo, otpCode.trim());
+
+    if (result.success) {
+      setCodeSentTo(null);
+      setOtpCode("");
+    } else {
+      setErrorMessage(result.error);
+    }
+
+    setIsVerifyingCode(false);
   }
 
   async function handleSignOut() {
@@ -389,35 +419,96 @@ export function SettingsSyncSection({
             you want explicit cross-device snapshot sync.
           </p>
 
-          <div className="form-grid">
-            <label className="field">
-              <span className="field__label">email</span>
-              <input
-                className="control"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="you@example.com"
-                disabled={!availability.available || isSendingLink || isLoadingSession}
-              />
-            </label>
-          </div>
-
-          <div className="button-row">
-            <button
-              type="button"
-              onClick={() => void handleSendMagicLink()}
-              className="button button--primary"
-              disabled={
-                !availability.available ||
-                isSendingLink ||
-                isLoadingSession ||
-                email.trim().length === 0
-              }
+          {codeSentTo ? (
+            <form
+              className="stack-sm"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleVerifyCode();
+              }}
             >
-              send magic link
-            </button>
-          </div>
+              <div className="form-grid">
+                <label className="field">
+                  <span className="field__label">sign-in code</span>
+                  <input
+                    className="control"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]*"
+                    maxLength={10}
+                    value={otpCode}
+                    onChange={(event) =>
+                      setOtpCode(event.target.value.replace(/\D/g, ""))
+                    }
+                    placeholder="123456"
+                    disabled={isVerifyingCode}
+                  />
+                </label>
+              </div>
+
+              <div className="button-row">
+                <button
+                  type="submit"
+                  className="button button--primary"
+                  disabled={isVerifyingCode || otpCode.length < 6}
+                >
+                  sign in
+                </button>
+                <button
+                  type="button"
+                  className="button button--muted"
+                  onClick={() => {
+                    setCodeSentTo(null);
+                    setOtpCode("");
+                    setStatusMessage("");
+                    setErrorMessage("");
+                  }}
+                  disabled={isVerifyingCode}
+                >
+                  use a different email
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form
+              className="stack-sm"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleSendSignInCode();
+              }}
+            >
+              <div className="form-grid">
+                <label className="field">
+                  <span className="field__label">email</span>
+                  <input
+                    className="control"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="you@example.com"
+                    disabled={!availability.available || isSendingLink || isLoadingSession}
+                  />
+                </label>
+              </div>
+
+              <div className="button-row">
+                <button
+                  type="submit"
+                  className="button button--primary"
+                  disabled={
+                    !availability.available ||
+                    isSendingLink ||
+                    isLoadingSession ||
+                    email.trim().length === 0
+                  }
+                >
+                  email me a sign-in code
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       ) : (
         <div className="stack-sm">

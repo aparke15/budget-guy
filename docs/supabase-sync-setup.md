@@ -14,6 +14,20 @@ The Vite config also accepts the conventional uppercase variants as a fallback:
 
 If these env vars are missing, the app still runs locally and the settings sync section stays disabled with a clear message.
 
+## Sign-in email template (required for the installed app)
+
+Sign-in uses a one-time code typed into the app. This matters on iPhone: an app added to the home screen keeps its own storage, separate from Safari, so a magic link (which opens in Safari) would sign in the wrong place.
+
+In the Supabase dashboard, open **Authentication → Emails → Magic Link** and make sure the template includes the code, for example:
+
+```html
+<h2>Sign in to budget guy</h2>
+<p>Your sign-in code: <strong>{{ .Token }}</strong></p>
+<p>Or <a href="{{ .ConfirmationURL }}">sign in with this link</a> in this browser.</p>
+```
+
+If the template only contains `{{ .ConfirmationURL }}`, no code is shown and only the link works. Also add every URL the app is served from (for example your production domain and `http://localhost:5173`) under **Authentication → URL Configuration → Redirect URLs** so the link keeps working.
+
 ## Recommended table + RLS setup
 
 ```sql
@@ -50,7 +64,7 @@ with check (auth.uid() = user_id);
 
 ## Current behavior
 
-- Magic-link auth is optional and only used from settings.
+- Auth is optional and only used from settings. Users request an emailed code and type it into the app (`verifyOtp` with type `email`); the link in the same email still works when opened in the same browser.
 - Remote reads go through the same migration-aware persisted-state parse path used by local storage and backup import.
 - Push uploads a single latest-version snapshot row for the signed-in user. The upload only succeeds if the cloud row still has the hash this device last saw (or, for a first push, if no row exists yet). Otherwise it is refused as a conflict, so two devices cannot silently overwrite each other.
 - Sync status is decided from snapshot hashes only, never from timestamps. A device that has never synced is reported as "first sync" and must choose push or pull explicitly; "sync now" will not push or pull for it.

@@ -28,6 +28,7 @@ let storeState: MockStoreState;
 const authModule = vi.hoisted(() => ({
   getCurrentSession: vi.fn(),
   sendMagicLinkSignIn: vi.fn(),
+  verifyEmailOtp: vi.fn(),
   signOut: vi.fn(),
   subscribeToAuthStateChanges: vi.fn(),
 }));
@@ -98,6 +99,7 @@ describe("settings page backup import", () => {
       user: null,
     });
     authModule.sendMagicLinkSignIn.mockResolvedValue({ success: true });
+    authModule.verifyEmailOtp.mockResolvedValue({ success: true });
     authModule.signOut.mockResolvedValue({ success: true });
     authModule.subscribeToAuthStateChanges.mockReturnValue(() => {});
     remoteStorageModule.fetchRemoteSnapshotMetadata.mockResolvedValue({
@@ -241,10 +243,53 @@ describe("settings page backup import", () => {
         /signed out users keep the full local-first app experience/i
       )
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "send magic link" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "email me a sign-in code" })
+    ).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "backup local before pull" })
     ).toBeNull();
+  });
+
+  it("signs in with an emailed code typed into the app", async () => {
+    render(<SettingsPage />);
+
+    fireEvent.change(await screen.findByLabelText("email"), {
+      target: { value: " me@example.com " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "email me a sign-in code" }));
+
+    const codeInput = await screen.findByLabelText("sign-in code");
+    expect(authModule.sendMagicLinkSignIn).toHaveBeenCalledWith("me@example.com");
+    expect(screen.getByRole("button", { name: "sign in" })).toHaveProperty("disabled", true);
+
+    fireEvent.change(codeInput, { target: { value: "12-34 56" } });
+    fireEvent.click(screen.getByRole("button", { name: "sign in" }));
+
+    await vi.waitFor(() =>
+      expect(authModule.verifyEmailOtp).toHaveBeenCalledWith("me@example.com", "123456")
+    );
+  });
+
+  it("shows the error and keeps the code form when the code is wrong", async () => {
+    authModule.verifyEmailOtp.mockResolvedValue({
+      success: false,
+      error: "Token has expired or is invalid",
+    });
+
+    render(<SettingsPage />);
+
+    fireEvent.change(await screen.findByLabelText("email"), {
+      target: { value: "me@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "email me a sign-in code" }));
+    fireEvent.change(await screen.findByLabelText("sign-in code"), {
+      target: { value: "000000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "sign in" }));
+
+    expect(await screen.findByText("Token has expired or is invalid")).toBeTruthy();
+    expect(screen.getByLabelText("sign-in code")).toBeTruthy();
   });
 
   it("shows signed-in sync actions for an authenticated user", async () => {
