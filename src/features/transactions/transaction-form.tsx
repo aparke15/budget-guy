@@ -43,6 +43,7 @@ export function TransactionForm(props: TransactionFormProps) {
     submitLabel,
     onSubmit,
     onCancel,
+    autoFocusAmount = false,
   } = props;
 
   const [values, setValues] = useState<TransactionFormValues>(() =>
@@ -395,6 +396,7 @@ export function TransactionForm(props: TransactionFormProps) {
             type="text"
             inputMode="decimal"
             placeholder="0.00"
+            data-autofocus={autoFocusAmount || undefined}
             value={values.amount}
             onChange={(event) => updateField("amount", stripNegativeSign(event.target.value))}
             className="control"
