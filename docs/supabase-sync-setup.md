@@ -18,7 +18,12 @@ If these env vars are missing, the app still runs locally and the settings sync 
 
 Sign-in uses a one-time code typed into the app. This matters on iPhone: an app added to the home screen keeps its own storage, separate from Safari, so a magic link (which opens in Safari) would sign in the wrong place.
 
-In the Supabase dashboard, open **Authentication → Emails → Magic Link** and make sure the template includes the code, for example:
+Supabase picks the email template by account state, so the code has to be in two templates:
+
+- **Confirm signup**: sent the first time an email address signs in (the account doesn't exist yet), and again until that first sign-in completes.
+- **Magic Link**: sent on every sign-in after that.
+
+In the Supabase dashboard, open **Authentication → Emails** and make sure both templates include the code, for example:
 
 ```html
 <h2>Sign in to budget guy</h2>
