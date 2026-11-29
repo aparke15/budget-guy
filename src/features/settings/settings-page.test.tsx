@@ -148,6 +148,19 @@ describe("settings page backup import", () => {
     vi.restoreAllMocks();
   });
 
+
+  it("erases all data after confirmation", () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<SettingsPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "erase all data" }));
+
+    expect(storeState.replacePersistedState).toHaveBeenCalledWith(
+      storageModule.createEmptyPersistedState()
+    );
+    expect(screen.getByText("all data erased")).toBeTruthy();
+  });
+
   it("replaces all current data after importing a valid backup", async () => {
     const replacement = createPersistedState({
       accounts: [

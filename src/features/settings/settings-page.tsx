@@ -3,6 +3,7 @@ import { useState, type ChangeEvent } from "react";
 import { useAppStore } from "../../app/store";
 import {
   buildPersistedStateSnapshot,
+  createEmptyPersistedState,
   downloadPersistedStateBackup,
   parsePersistedStateJson,
 } from "../../app/storage";
@@ -83,9 +84,9 @@ function DataManagementSection(props: DataManagementSectionProps) {
         <div className="section-title-group">
           <h2 className="section-title">data management</h2>
           <p className="section-subtitle">
-            export a full backup, import one to replace all current data, or reset
-            back to demo data. with sync on, an import or reset also replaces the
-            data on your other devices.
+            export a full backup, import one to replace all current data, start
+            over with no data, or load the demo data. while signed in, an import,
+            erase, or demo reset also replaces the data on your other devices.
           </p>
         </div>
       </div>
@@ -119,6 +120,24 @@ function DataManagementSection(props: DataManagementSectionProps) {
           className="button button--danger"
         >
           reset seed data
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (
+              window.confirm(
+                "erase all accounts, categories, transactions, budgets, and recurring rules? if you're signed in, this also erases them on your other devices. export a backup first if you might want them back."
+              )
+            ) {
+              replacePersistedState(createEmptyPersistedState());
+              setImportError("");
+              setImportSuccess("all data erased");
+            }
+          }}
+          className="button button--danger"
+        >
+          erase all data
         </button>
       </div>
 
