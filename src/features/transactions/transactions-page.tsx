@@ -663,6 +663,7 @@ export function TransactionsPage() {
               <h2 className="section-title">edit transaction</h2>
 
               <TransactionForm
+                key={editingTransaction.id}
                 accounts={accounts}
                 categories={categories}
                 initialState={

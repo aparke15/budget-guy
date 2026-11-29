@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSeedState } from "../../seed/seed-data";
 import { loadOrCreatePersistedState } from "../../app/storage";
@@ -120,6 +120,13 @@ function getSectionByHeading(text: string) {
 }
 
 describe("accounts page opening-balance and delete flows", () => {
+  beforeAll(async () => {
+    // Compile the page once up front. Each test re-imports it fresh, and on a
+    // busy machine the first, uncached import alone could exceed a test's
+    // time limit.
+    await Promise.all([import("./accounts-page"), import("../../app/store")]);
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-04-21T12:34:56.000Z"));

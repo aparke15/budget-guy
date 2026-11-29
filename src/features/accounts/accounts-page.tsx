@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type SubmitEvent } from "react";
+import { useMemo, useState, type SubmitEvent } from "react";
 import { addDays, format, subDays } from "date-fns";
 
 import { useAppStore } from "../../app/store";
@@ -60,14 +60,14 @@ export function AccountsPage() {
     (state) => state.deleteAccountOpeningBalance
   );
 
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  const [chosenAccountId, setSelectedAccountId] = useState<string | null>(null);
   const [historyRange, setHistoryRange] = useState<AccountHistoryRange>("6");
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [createValues, setCreateValues] = useState<AccountFormValues>(() =>
     createAccountFormValues()
   );
   const [createError, setCreateError] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingAccountId, setEditingId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<AccountFormValues>(() =>
     createAccountFormValues()
   );
@@ -167,29 +167,16 @@ export function AccountsPage() {
     [budgets, pendingDelete, recurringRules, transactions]
   );
 
-  useEffect(() => {
-    if (sortedAccounts.length === 0) {
-      setSelectedAccountId(null);
-      return;
-    }
-
-    if (
-      selectedAccountId &&
-      sortedAccounts.some((account) => account.id === selectedAccountId)
-    ) {
-      return;
-    }
-
-    setSelectedAccountId(sortedAccounts[0]?.id ?? null);
-  }, [selectedAccountId, sortedAccounts]);
-
-  useEffect(() => {
-    if (editingId && !sortedAccounts.some((account) => account.id === editingId)) {
-      setEditingId(null);
-      setEditValues(createAccountFormValues());
-      setEditError("");
-    }
-  }, [editingId, sortedAccounts]);
+  // Fall back to the first account when the chosen one no longer exists.
+  const selectedAccountId =
+    chosenAccountId && sortedAccounts.some((account) => account.id === chosenAccountId)
+      ? chosenAccountId
+      : (sortedAccounts[0]?.id ?? null);
+  // An account deleted while being edited (for example by a sync) ends the edit.
+  const editingId =
+    editingAccountId && sortedAccounts.some((account) => account.id === editingAccountId)
+      ? editingAccountId
+      : null;
 
   const selectedAccount = useMemo(
     () => sortedAccounts.find((account) => account.id === selectedAccountId),
