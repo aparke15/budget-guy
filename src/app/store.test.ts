@@ -99,16 +99,24 @@ async function loadStore(initialState?: PersistedState) {
   });
   vi.resetModules();
 
-  const [module, recurringActions] = await Promise.all([
-    import("./store"),
-    import("./recurring-store-actions"),
-  ]);
+  const module = await import("./store");
   module.initializeAppStore(loadOrCreatePersistedState(createSeedState));
+
+  function summaryOf(
+    result: ReturnType<ReturnType<typeof module.useAppStore.getState>["generateRecurring"]>
+  ) {
+    if (!result.ok) {
+      throw new Error(`generation rejected: ${JSON.stringify(result.issues)}`);
+    }
+    return result.summary;
+  }
 
   return {
     useAppStore: module.useAppStore,
-    generateRecurringForMonth: recurringActions.generateRecurringForMonth,
-    generateRecurringForRange: recurringActions.generateRecurringForRange,
+    generateRecurringForMonth: (month: string) =>
+      summaryOf(module.useAppStore.getState().generateRecurring(month, 1)),
+    generateRecurringForRange: (startMonth: string, monthCount: number) =>
+      summaryOf(module.useAppStore.getState().generateRecurring(startMonth, monthCount)),
     localStorage,
   };
 }
@@ -704,7 +712,7 @@ describe("app store", () => {
       duplicateOccurrences: 0,
     });
     expect(useAppStore.getState().transactions[0]).toMatchObject({
-      id: "generated-uuid-1",
+      id: "txn-generated-uuid-1",
       kind: "standard",
       date: "2026-04-15",
       amountCents: -180000,
@@ -716,7 +724,7 @@ describe("app store", () => {
       updatedAt: "2026-04-21T12:34:56.000Z",
     });
     expect(useAppStore.getState().transactions.map((item) => item.id)).toEqual([
-      "generated-uuid-1",
+      "txn-generated-uuid-1",
       "txn-existing",
     ]);
 
@@ -1000,7 +1008,7 @@ describe("app store", () => {
   });
 
   it("does not generate duplicate recurring transfer pairs when one side already exists", async () => {
-    const { useAppStore, generateRecurringForMonth } = await loadStore(
+    const { useAppStore } = await loadStore(
       createPersistedState({
         accounts: [
           {
@@ -1054,7 +1062,7 @@ describe("app store", () => {
       ],
     });
 
-    generateRecurringForMonth("2026-04");
+    useAppStore.getState().generateRecurring("2026-04", 1);
 
     expect(useAppStore.getState().transactions).toHaveLength(1);
     expect(useAppStore.getState().transactions[0]).toMatchObject({

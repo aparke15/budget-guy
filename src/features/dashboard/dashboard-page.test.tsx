@@ -13,6 +13,7 @@ type MockStoreState = {
   accounts: PersistedState["accounts"];
   recurringRules: PersistedState["recurringRules"];
   lastRecurringGenerationSummary: RecurringGenerationSummary | null;
+  generateRecurring: () => { ok: true };
 };
 
 let storeState: MockStoreState;
@@ -21,9 +22,6 @@ vi.mock("../../app/store", () => ({
   useAppStore: (selector: (state: MockStoreState) => unknown) => selector(storeState),
 }));
 
-vi.mock("../../app/recurring-store-actions", () => ({
-  generateRecurringForRange: vi.fn(),
-}));
 
 function createStoreState(overrides: Partial<MockStoreState> = {}): MockStoreState {
   return {
@@ -33,6 +31,7 @@ function createStoreState(overrides: Partial<MockStoreState> = {}): MockStoreSta
     accounts: [],
     recurringRules: [],
     lastRecurringGenerationSummary: null,
+    generateRecurring: () => ({ ok: true }),
     ...overrides,
   };
 }

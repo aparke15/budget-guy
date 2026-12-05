@@ -74,15 +74,22 @@ async function loadStore(initialState?: PersistedState) {
   });
   vi.resetModules();
 
-  const [module, recurringActions] = await Promise.all([
-    import("./store"),
-    import("./recurring-store-actions"),
-  ]);
+  const module = await import("./store");
   module.initializeAppStore(loadOrCreatePersistedState(createSeedState));
+
+  function summaryOf(
+    result: ReturnType<ReturnType<typeof module.useAppStore.getState>["generateRecurring"]>
+  ) {
+    if (!result.ok) {
+      throw new Error(`generation rejected: ${JSON.stringify(result.issues)}`);
+    }
+    return result.summary;
+  }
 
   return {
     useAppStore: module.useAppStore,
-    generateRecurringForMonth: recurringActions.generateRecurringForMonth,
+    generateRecurringForMonth: (month: string) =>
+      summaryOf(module.useAppStore.getState().generateRecurring(month, 1)),
   };
 }
 

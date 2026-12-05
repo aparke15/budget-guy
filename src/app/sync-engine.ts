@@ -9,7 +9,7 @@ import {
   uploadRemoteSnapshot,
 } from "./remote-storage";
 import { buildPersistedStateSnapshot } from "./storage-runtime";
-import { useAppStore } from "./store";
+import { useAppStore, type StoreResult } from "./store";
 import { getSupabaseAvailability } from "./supabase";
 import {
   buildSnapshotHash,
@@ -104,14 +104,24 @@ function getCurrentSnapshot(): PersistedState {
   });
 }
 
-function applySyncedData(snapshot: PersistedState): void {
+function applySyncedData(snapshot: PersistedState): StoreResult {
   applyingSyncedData = true;
 
   try {
-    useAppStore.getState().replacePersistedState(snapshot);
+    return useAppStore.getState().replacePersistedState(snapshot);
   } finally {
     applyingSyncedData = false;
   }
+}
+
+/** A cloud copy the store rejects is reported, never saved or pushed over. */
+function rejectedSyncedData(result: StoreResult & { ok: false }): SyncOutcome {
+  return {
+    state: "error",
+    message: `the cloud copy couldn't be used, so nothing was changed: ${
+      result.issues[0]?.message ?? "it failed validation"
+    }`,
+  };
 }
 
 /**
@@ -171,7 +181,11 @@ async function pull(userId: string, localHash: string): Promise<StepResult> {
     return { state: "retry" };
   }
 
-  applySyncedData(remote.data.snapshot);
+  const applied = applySyncedData(remote.data.snapshot);
+  if (!applied.ok) {
+    return rejectedSyncedData(applied);
+  }
+
   markLocalSnapshotSynced(remote.data.snapshot, remote.data.metadata);
   return { state: "idle", message: "got the latest changes from the cloud" };
 }
@@ -212,7 +226,10 @@ async function merge(
     return { state: "retry" };
   }
 
-  applySyncedData(merged.data);
+  const appliedMerge = applySyncedData(merged.data);
+  if (!appliedMerge.ok) {
+    return rejectedSyncedData(appliedMerge);
+  }
 
   // Upload exactly what the store now holds (it may re-sort records).
   const applied = getCurrentSnapshot();

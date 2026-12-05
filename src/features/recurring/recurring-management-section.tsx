@@ -1,7 +1,6 @@
 import { useMemo, useState, type SubmitEvent } from "react";
 
 import { useAppStore } from "../../app/store";
-import { generateRecurringForRange } from "../../app/recurring-store-actions";
 import { getSelectableCategories } from "../../lib/categories";
 import { getCurrentMonth } from "../../lib/dates";
 import { formatCents } from "../../lib/money";
@@ -47,6 +46,7 @@ export function RecurringManagementSection(props: RecurringManagementSectionProp
   const generationSummary = useAppStore(
     (state) => state.lastRecurringGenerationSummary
   );
+  const generateRecurring = useAppStore((state) => state.generateRecurring);
 
   const [startMonth, setStartMonth] = useState(getCurrentMonth());
   const [monthCount, setMonthCount] = useState("12");
@@ -274,7 +274,7 @@ export function RecurringManagementSection(props: RecurringManagementSectionProp
   function handleGenerateRecurring() {
     const parsedMonthCount = Number.parseInt(monthCount, 10);
 
-    generateRecurringForRange(
+    generateRecurring(
       startMonth,
       Number.isInteger(parsedMonthCount) && parsedMonthCount > 0
         ? parsedMonthCount

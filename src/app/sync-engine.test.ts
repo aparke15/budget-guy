@@ -136,6 +136,20 @@ describe("automatic sync", () => {
     expect(cloud.uploads).toBe(0);
   });
 
+  it("refuses a cloud copy that fails validation and keeps local data", async () => {
+    initializeAppStore(createEmptyPersistedState());
+    const broken = createSeedState();
+    broken.categories = broken.categories.filter((category) => category.id !== "cat-rent");
+    setCloud(broken);
+
+    const outcome = await syncNow();
+
+    expect(outcome.state).toBe("error");
+    expect(outcome.message).toMatch(/couldn't be used/);
+    expect(currentTransactionIds()).toEqual([]);
+    expect(cloud.uploads).toBe(0);
+  });
+
   it("pushes local changes when the cloud has not changed", async () => {
     startSynced(createSeedState());
     useAppStore.getState().addTransaction(makeTransaction("txn-phone"));

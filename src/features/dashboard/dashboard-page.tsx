@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { addDays, format, subDays } from "date-fns";
 
 import { useAppStore } from "../../app/store";
-import { generateRecurringForRange } from "../../app/recurring-store-actions";
 import { getCurrentDate, getCurrentMonth } from "../../lib/dates";
 import {
   buildDueSoonList,
@@ -72,6 +71,7 @@ export function DashboardPage() {
   const generationSummary = useAppStore(
     (state) => state.lastRecurringGenerationSummary
   );
+  const generateRecurring = useAppStore((state) => state.generateRecurring);
   const today = getCurrentDate();
   const nearTermWindowStart = useMemo(
     () => format(subDays(new Date(`${today}T12:00:00`), 30), "yyyy-MM-dd"),
@@ -222,7 +222,7 @@ export function DashboardPage() {
   function handleGenerateRecurring() {
     const parsedMonthCount = Number.parseInt(monthCount, 10);
 
-    generateRecurringForRange(
+    generateRecurring(
       month,
       Number.isInteger(parsedMonthCount) && parsedMonthCount > 0
         ? parsedMonthCount

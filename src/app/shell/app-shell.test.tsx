@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -85,8 +85,11 @@ describe("phone app shell", () => {
 
     expect(router.state.location.pathname).toBe("/accounts");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("button", { name: "more" }).className).toContain(
-      "bottom-nav__item--active"
+    // The route renders in a transition; wait for it to commit.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "more" }).className).toContain(
+        "bottom-nav__item--active"
+      )
     );
   });
 });

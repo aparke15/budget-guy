@@ -16,18 +16,16 @@ type MockStoreState = {
   updateRecurringRule: ReturnType<typeof vi.fn>;
   deleteRecurringRule: ReturnType<typeof vi.fn>;
   lastRecurringGenerationSummary: null;
+  generateRecurring: (...args: unknown[]) => unknown;
 };
 
 let storeState: MockStoreState;
-const generateRecurringForRangeMock = vi.fn();
+const generateRecurringMock = vi.fn();
 
 vi.mock("../../app/store", () => ({
   useAppStore: (selector: (state: MockStoreState) => unknown) => selector(storeState),
 }));
 
-vi.mock("../../app/recurring-store-actions", () => ({
-  generateRecurringForRange: (...args: unknown[]) => generateRecurringForRangeMock(...args),
-}));
 
 function createStoreState(overrides: Partial<MockStoreState> = {}): MockStoreState {
   return {
@@ -80,6 +78,7 @@ function createStoreState(overrides: Partial<MockStoreState> = {}): MockStoreSta
     updateRecurringRule: vi.fn(),
     deleteRecurringRule: vi.fn(),
     lastRecurringGenerationSummary: null,
+    generateRecurring: (...args: unknown[]) => generateRecurringMock(...args),
     ...overrides,
   };
 }
@@ -92,7 +91,7 @@ describe("recurring management archived-category behavior", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-04-21T12:34:56.000Z"));
-    generateRecurringForRangeMock.mockReset();
+    generateRecurringMock.mockReset();
     storeState = createStoreState();
   });
 
