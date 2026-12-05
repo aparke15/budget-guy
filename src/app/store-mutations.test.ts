@@ -176,6 +176,23 @@ describe("account mutations", () => {
     expect(next.accounts.some((a) => a.id === "acct-savings")).toBe(false);
     expect(next.transactions.some((t) => t.kind === "transfer")).toBe(false);
   });
+
+  it("deleting an account removes its opening balance and the rules that use it", () => {
+    const ctx = context();
+    const withBalance = committed(
+      mutations.upsertAccountOpeningBalance(
+        seed(),
+        { accountId: "acct-credit", amountCents: -2000, date: "2026-04-01" },
+        ctx
+      )
+    );
+
+    const next = committed(mutations.deleteAccount(withBalance, { id: "acct-credit" }));
+
+    expect(next.transactions.some((t) => t.accountId === "acct-credit")).toBe(false);
+    expect(next.recurringRules.map((r) => r.id)).not.toContain("rule-streaming");
+    expect(next.recurringRules.map((r) => r.id)).toContain("rule-rent");
+  });
 });
 
 describe("category mutations", () => {
@@ -315,6 +332,35 @@ describe("transaction mutations", () => {
     ).toBe("transfer-pair-missing");
   });
 
+  it("updating a transfer keeps both transaction ids and the group id", () => {
+    const ctx = context();
+    const withTransfer = committed(
+      mutations.addTransfer(
+        seed(),
+        { date: "2026-04-15", fromAccountId: "acct-checking", toAccountId: "acct-savings", amountCents: 500 },
+        ctx
+      )
+    );
+    const before = withTransfer.transactions.filter((t) => t.kind === "transfer");
+    const groupId = before[0].transferGroupId!;
+
+    const next = committed(
+      mutations.updateTransfer(
+        withTransfer,
+        {
+          transferGroupId: groupId,
+          transfer: { date: "2026-04-16", fromAccountId: "acct-checking", toAccountId: "acct-credit", amountCents: 900 },
+        },
+        ctx
+      )
+    );
+    const after = next.transactions.filter((t) => t.kind === "transfer");
+
+    expect(after.map((t) => t.id).sort()).toEqual(before.map((t) => t.id).sort());
+    expect(after.every((t) => t.transferGroupId === groupId && t.date === "2026-04-16")).toBe(true);
+    expect(after.find((t) => t.amountCents > 0)?.accountId).toBe("acct-credit");
+  });
+
   it("deleting either side of a transfer removes both", () => {
     const ctx = context();
     const withTransfer = committed(
@@ -366,6 +412,32 @@ describe("expected occurrence posting", () => {
   });
 });
 
+describe("recurring transfer posting", () => {
+  it("posts a transfer occurrence as one linked recurring pair", () => {
+    const occurrence = {
+      id: "occ-t",
+      recurringRuleId: "rule-save",
+      ruleName: "save",
+      kind: "transfer",
+      date: "2026-04-15",
+      amountCents: 2500,
+      accountId: "acct-checking",
+      toAccountId: "acct-savings",
+      categoryArchived: false,
+      status: "due",
+      matchedTransactionCount: 0,
+      daysFromToday: 0,
+    } as ExpectedOccurrence;
+
+    const next = committed(mutations.postExpectedOccurrence(seed(), occurrence, context()));
+    const pair = next.transactions.filter((t) => t.recurringRuleId === "rule-save");
+
+    expect(pair).toHaveLength(2);
+    expect(new Set(pair.map((t) => t.transferGroupId)).size).toBe(1);
+    expect(pair.every((t) => t.kind === "transfer" && t.source === "recurring")).toBe(true);
+  });
+});
+
 describe("budget mutations", () => {
   it("refuses a second budget for the same category and month", () => {
     const result = mutations.addBudget(seed(), {
@@ -414,6 +486,14 @@ describe("recurring rule mutations", () => {
     if (!second.ok) throw new Error("expected ok");
     expect(second.summary.createdOccurrences).toBe(0);
     expect(second.summary.duplicateOccurrences).toBe(first.summary.createdOccurrences);
+  });
+
+  it("deleting a rule leaves the transactions it already generated", () => {
+    const next = committed(mutations.deleteRecurringRule(seed(), { id: "rule-rent" }));
+    expect(next.recurringRules.map((r) => r.id)).not.toContain("rule-rent");
+    expect(next.transactions.find((t) => t.id === "txn-rent-2026-04-01")).toMatchObject({
+      recurringRuleId: "rule-rent",
+    });
   });
 
   it("reports not-found when deleting a missing rule", () => {
