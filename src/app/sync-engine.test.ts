@@ -210,11 +210,21 @@ describe("automatic sync", () => {
 
   it("uploads the first copy when the cloud is empty", async () => {
     initializeAppStore(createSeedState());
+    useAppStore.getState().addTransaction(makeTransaction("txn-real"));
 
     const outcome = await syncNow();
 
     expect(outcome.state).toBe("idle");
     expect(cloud.uploads).toBe(1);
+  });
+
+  it("does not upload untouched demo data to a new account", async () => {
+    initializeAppStore(createSeedState());
+
+    const outcome = await syncNow();
+
+    expect(outcome.message).toMatch(/only has demo data/);
+    expect(cloud.uploads).toBe(0);
   });
 
   it("does nothing while signed out", async () => {

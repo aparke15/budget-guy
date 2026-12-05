@@ -128,6 +128,16 @@ export function isDisposableSnapshot(snapshot: PersistedState): boolean {
   ].every((record) => record.updatedAt === SEED_TIMESTAMP);
 }
 
+function isEmptySnapshot(snapshot: PersistedState): boolean {
+  return (
+    snapshot.accounts.length === 0 &&
+    snapshot.categories.length === 0 &&
+    snapshot.transactions.length === 0 &&
+    snapshot.budgets.length === 0 &&
+    snapshot.recurringRules.length === 0
+  );
+}
+
 function localChangedSince(hash: string): boolean {
   return buildSnapshotHash(getCurrentSnapshot()) !== hash;
 }
@@ -242,6 +252,15 @@ async function syncOnce(userId: string): Promise<StepResult> {
 
       return { state: "idle", message: "up to date" };
     case "no-remote-snapshot":
+      // Never seed a new account with demo data. Once the demo data is edited
+      // it counts as the user's own and is uploaded.
+      if (isDisposableSnapshot(local) && !isEmptySnapshot(local)) {
+        return {
+          state: "idle",
+          message: "this device only has demo data, so nothing was uploaded",
+        };
+      }
+
       return push(userId, local, null, "sent this device's data to the cloud");
     case "local-only":
       return push(
