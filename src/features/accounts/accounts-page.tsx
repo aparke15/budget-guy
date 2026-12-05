@@ -14,7 +14,8 @@ import {
   buildDueSoonList,
   deriveExpectedOccurrences,
 } from "../../lib/expected-occurrences";
-import { createAccount } from "../../lib/factories";
+import { createAccount as buildAccount } from "../../lib/factories";
+import { firstIssueMessage } from "../../app/store-issues";
 import { formatCents } from "../../lib/money";
 import type { Account } from "../../types";
 import { AccountEditor } from "../components/editors";
@@ -50,15 +51,9 @@ export function AccountsPage() {
   const transactions = useAppStore((state) => state.transactions);
   const categories = useAppStore((state) => state.categories);
   const recurringRules = useAppStore((state) => state.recurringRules);
-  const addAccount = useAppStore((state) => state.addAccount);
-  const updateAccount = useAppStore((state) => state.updateAccount);
+  const createAccount = useAppStore((state) => state.createAccount);
+  const editAccount = useAppStore((state) => state.editAccount);
   const deleteAccount = useAppStore((state) => state.deleteAccount);
-  const upsertAccountOpeningBalance = useAppStore(
-    (state) => state.upsertAccountOpeningBalance
-  );
-  const deleteAccountOpeningBalance = useAppStore(
-    (state) => state.deleteAccountOpeningBalance
-  );
 
   const [chosenAccountId, setSelectedAccountId] = useState<string | null>(null);
   const [historyRange, setHistoryRange] = useState<AccountHistoryRange>("6");
@@ -325,23 +320,26 @@ export function AccountsPage() {
       return;
     }
 
-    const account = createAccount({
+    const account = buildAccount({
       name: createValues.name,
       type: createValues.type,
       creditLimitCents: validated.creditLimitCents,
     });
 
-    addAccount(account);
+    const result = createAccount({
+      account,
+      openingBalance:
+        validated.openingBalanceCents != null && validated.openingBalanceCents !== 0
+          ? {
+              amountCents: validated.openingBalanceCents,
+              date: createValues.openingBalanceDate,
+            }
+          : undefined,
+    });
 
-    if (
-      validated.openingBalanceCents != null &&
-      validated.openingBalanceCents !== 0
-    ) {
-      upsertAccountOpeningBalance(
-        account.id,
-        validated.openingBalanceCents,
-        createValues.openingBalanceDate
-      );
+    if (!result.ok) {
+      setCreateError(firstIssueMessage(result) ?? "couldn't save account");
+      return;
     }
 
     setCreateValues(createAccountFormValues());
@@ -374,23 +372,25 @@ export function AccountsPage() {
       return;
     }
 
-    updateAccount(editingId, {
-      name: editValues.name.trim(),
-      type: editValues.type,
-      creditLimitCents: validated.creditLimitCents,
+    const result = editAccount({
+      id: editingId,
+      changes: {
+        name: editValues.name.trim(),
+        type: editValues.type,
+        creditLimitCents: validated.creditLimitCents,
+      },
+      openingBalance:
+        validated.openingBalanceCents != null && validated.openingBalanceCents !== 0
+          ? {
+              amountCents: validated.openingBalanceCents,
+              date: editValues.openingBalanceDate,
+            }
+          : null,
     });
 
-    if (
-      validated.openingBalanceCents != null &&
-      validated.openingBalanceCents !== 0
-    ) {
-      upsertAccountOpeningBalance(
-        editingId,
-        validated.openingBalanceCents,
-        editValues.openingBalanceDate
-      );
-    } else {
-      deleteAccountOpeningBalance(editingId);
+    if (!result.ok) {
+      setEditError(firstIssueMessage(result) ?? "couldn't save account");
+      return;
     }
 
     setEditingId(null);

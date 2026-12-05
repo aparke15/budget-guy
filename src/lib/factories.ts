@@ -29,8 +29,25 @@ type CreateTransactionParams = {
   existing?: Transaction;
 };
 
+/**
+ * Optional clock and id source. Callers that need deterministic output
+ * (store mutations, tests) pass one; everyone else gets the real ones.
+ */
+export type FactoryContext = {
+  now?: string;
+  createId?: (prefix: string) => string;
+};
+
+function resolveContext(context?: FactoryContext) {
+  return {
+    now: context?.now ?? getNowIso(),
+    createId: context?.createId ?? makeId,
+  };
+}
+
 type CreateTransferTransactionsParams = {
   input: TransferFormInput;
+  context?: FactoryContext;
   existing?: {
     transferGroupId?: string;
     fromTransaction?: Transaction;
@@ -48,6 +65,7 @@ type CreateOpeningBalanceTransactionParams = {
   date: string;
   note?: string;
   existing?: Transaction;
+  context?: FactoryContext;
 };
 
 type CreateAccountParams = {
@@ -295,16 +313,17 @@ export function createTransaction(
 }
 
 export function createTransactionFromExpectedOccurrence(
-  occurrence: ExpectedOccurrence
+  occurrence: ExpectedOccurrence,
+  context?: FactoryContext
 ): Transaction {
   if (occurrence.kind !== "standard") {
     throw new Error("transfer expected occurrences must use the transfer factory");
   }
 
-  const now = getNowIso();
+  const { now, createId } = resolveContext(context);
 
   return {
-    id: makeId("txn"),
+    id: createId("txn"),
     kind: "standard",
     date: occurrence.date,
     amountCents: occurrence.amountCents,
@@ -353,7 +372,7 @@ export function createTransferInput(
 export function createTransferTransactions(
   params: CreateTransferTransactionsParams
 ): [Transaction, Transaction] {
-  const { input, existing, metadata } = params;
+  const { input, existing, metadata, context } = params;
 
   if (input.amountCents <= 0 || !Number.isInteger(input.amountCents)) {
     throw new Error("amount must be a positive number");
@@ -363,13 +382,13 @@ export function createTransferTransactions(
     throw new Error("from and to accounts must be different");
   }
 
-  const now = getNowIso();
-  const transferGroupId = existing?.transferGroupId ?? makeId("transfer");
+  const { now, createId } = resolveContext(context);
+  const transferGroupId = existing?.transferGroupId ?? createId("transfer");
   const source = metadata?.source ?? "manual";
 
   return [
     {
-      id: existing?.fromTransaction?.id ?? makeId("txn"),
+      id: existing?.fromTransaction?.id ?? createId("txn"),
       kind: "transfer",
       date: input.date,
       amountCents: -Math.abs(input.amountCents),
@@ -382,7 +401,7 @@ export function createTransferTransactions(
       updatedAt: now,
     },
     {
-      id: existing?.toTransaction?.id ?? makeId("txn"),
+      id: existing?.toTransaction?.id ?? createId("txn"),
       kind: "transfer",
       date: input.date,
       amountCents: Math.abs(input.amountCents),
@@ -400,16 +419,16 @@ export function createTransferTransactions(
 export function createOpeningBalanceTransaction(
   params: CreateOpeningBalanceTransactionParams
 ): Transaction {
-  const { accountId, amountCents, date, note, existing } = params;
+  const { accountId, amountCents, date, note, existing, context } = params;
 
   if (!Number.isInteger(amountCents) || amountCents === 0) {
     throw new Error("amount must be a non-zero integer number of cents");
   }
 
-  const now = getNowIso();
+  const { now, createId } = resolveContext(context);
 
   return {
-    id: existing?.id ?? makeId("txn"),
+    id: existing?.id ?? createId("txn"),
     kind: "opening-balance",
     date,
     amountCents,

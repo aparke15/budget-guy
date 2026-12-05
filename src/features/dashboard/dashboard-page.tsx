@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { addDays, format, subDays } from "date-fns";
 
 import { useAppStore } from "../../app/store";
-import { generateRecurringForRange } from "../../app/recurring-store-actions";
+import { firstIssueMessage } from "../../app/store-issues";
 import { getCurrentDate, getCurrentMonth } from "../../lib/dates";
 import {
   buildDueSoonList,
@@ -61,6 +61,7 @@ function Card(props: {
 export function DashboardPage() {
   const [month, setMonth] = useState(getCurrentMonth());
   const [monthCount, setMonthCount] = useState("12");
+  const [generateError, setGenerateError] = useState<string | null>(null);
   const [expandedRecentTransactionId, setExpandedRecentTransactionId] = useState<string | null>(null);
 
   const transactions = useAppStore((state) => state.transactions);
@@ -72,6 +73,7 @@ export function DashboardPage() {
   const generationSummary = useAppStore(
     (state) => state.lastRecurringGenerationSummary
   );
+  const generateRecurring = useAppStore((state) => state.generateRecurring);
   const today = getCurrentDate();
   const nearTermWindowStart = useMemo(
     () => format(subDays(new Date(`${today}T12:00:00`), 30), "yyyy-MM-dd"),
@@ -222,12 +224,14 @@ export function DashboardPage() {
   function handleGenerateRecurring() {
     const parsedMonthCount = Number.parseInt(monthCount, 10);
 
-    generateRecurringForRange(
+    const result = generateRecurring(
       month,
       Number.isInteger(parsedMonthCount) && parsedMonthCount > 0
         ? parsedMonthCount
         : 12
     );
+
+    setGenerateError(firstIssueMessage(result));
   }
 
   return (
@@ -277,6 +281,11 @@ export function DashboardPage() {
         </div>
       </div>
 
+      {generateError ? (
+        <div className="message-box message-box--error" role="alert">
+          {generateError}
+        </div>
+      ) : null}
       {generationSummary ? <RecurringGenerationFeedback summary={generationSummary} /> : null}
 
       <div className="summary-grid">

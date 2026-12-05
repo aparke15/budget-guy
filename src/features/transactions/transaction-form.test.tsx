@@ -56,7 +56,7 @@ describe("transaction form archived-category behavior", () => {
         accounts={accounts}
         categories={categories}
         submitLabel="save transaction"
-        onSubmit={() => {}}
+        onSubmit={() => ({ ok: true })}
       />
     );
 
@@ -90,7 +90,7 @@ describe("transaction form archived-category behavior", () => {
         categories={categories}
         initialState={{ mode: "standard", transaction }}
         submitLabel="save transaction"
-        onSubmit={() => {}}
+        onSubmit={() => ({ ok: true })}
       />
     );
 
@@ -133,7 +133,7 @@ describe("transaction form archived-category behavior", () => {
         categories={categories}
         initialState={{ mode: "standard", transaction }}
         submitLabel="save transaction"
-        onSubmit={() => {}}
+        onSubmit={() => ({ ok: true })}
       />
     );
 
@@ -161,7 +161,7 @@ describe("transaction form while data changes underneath it", () => {
     };
     const props = {
       submitLabel: "save transaction",
-      onSubmit: () => {},
+      onSubmit: () => ({ ok: true as const }),
     };
     const { rerender } = render(
       <TransactionForm
@@ -191,7 +191,7 @@ describe("transaction form while data changes underneath it", () => {
     const props = {
       accounts,
       submitLabel: "save transaction",
-      onSubmit: () => {},
+      onSubmit: () => ({ ok: true as const }),
     };
     const { rerender } = render(<TransactionForm {...props} categories={categories} />);
     const categorySelect = () => screen.getByLabelText("category") as HTMLSelectElement;
@@ -205,5 +205,50 @@ describe("transaction form while data changes underneath it", () => {
     );
 
     expect(categorySelect().value).toBe("cat-active");
+  });
+});
+
+describe("transaction form save results", () => {
+  function fillExpense() {
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "12.34" } });
+    fireEvent.change(screen.getByLabelText("category"), { target: { value: "cat-active" } });
+    fireEvent.change(screen.getByLabelText("merchant"), { target: { value: "corner shop" } });
+  }
+
+  it("keeps the entered values and shows the store's reason when a save is rejected", () => {
+    render(
+      <TransactionForm
+        accounts={accounts}
+        categories={categories}
+        submitLabel="save transaction"
+        onSubmit={() => ({
+          ok: false,
+          issues: [{ code: "invalid-data", message: "that category can't be used here." }],
+        })}
+      />
+    );
+
+    fillExpense();
+    fireEvent.click(screen.getByRole("button", { name: "save transaction" }));
+
+    expect(screen.getByText("that category can't be used here.")).toBeTruthy();
+    expect((screen.getByLabelText("amount") as HTMLInputElement).value).toBe("12.34");
+    expect((screen.getByLabelText("merchant") as HTMLInputElement).value).toBe("corner shop");
+  });
+
+  it("resets a new-entry form only after the save is accepted", () => {
+    render(
+      <TransactionForm
+        accounts={accounts}
+        categories={categories}
+        submitLabel="save transaction"
+        onSubmit={() => ({ ok: true })}
+      />
+    );
+
+    fillExpense();
+    fireEvent.click(screen.getByRole("button", { name: "save transaction" }));
+
+    expect((screen.getByLabelText("merchant") as HTMLInputElement).value).toBe("");
   });
 });

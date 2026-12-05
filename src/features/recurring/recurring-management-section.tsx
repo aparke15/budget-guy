@@ -1,7 +1,7 @@
 import { useMemo, useState, type SubmitEvent } from "react";
 
 import { useAppStore } from "../../app/store";
-import { generateRecurringForRange } from "../../app/recurring-store-actions";
+import { firstIssueMessage } from "../../app/store-issues";
 import { getSelectableCategories } from "../../lib/categories";
 import { getCurrentMonth } from "../../lib/dates";
 import { formatCents } from "../../lib/money";
@@ -47,6 +47,7 @@ export function RecurringManagementSection(props: RecurringManagementSectionProp
   const generationSummary = useAppStore(
     (state) => state.lastRecurringGenerationSummary
   );
+  const generateRecurring = useAppStore((state) => state.generateRecurring);
 
   const [startMonth, setStartMonth] = useState(getCurrentMonth());
   const [monthCount, setMonthCount] = useState("12");
@@ -55,6 +56,7 @@ export function RecurringManagementSection(props: RecurringManagementSectionProp
     createRecurringRuleFormValues(accounts, categories)
   );
   const [createError, setCreateError] = useState("");
+  const [generateError, setGenerateError] = useState<string | null>(null);
   const [editingRuleId, setEditingId] = useState<string | null>(null);
   const [openedFocusedRuleId, setOpenedFocusedRuleId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<RecurringRuleFormValues>(() =>
@@ -178,7 +180,15 @@ export function RecurringManagementSection(props: RecurringManagementSectionProp
     setCreateError("");
 
     try {
-      addRecurringRule(buildRecurringRuleCandidate(createValues, sortedCategories));
+      const result = addRecurringRule(
+        buildRecurringRuleCandidate(createValues, sortedCategories)
+      );
+
+      if (!result.ok) {
+        setCreateError(firstIssueMessage(result) ?? "failed to save recurring transaction");
+        return;
+      }
+
       setCreateValues(createRecurringRuleFormValues(sortedAccounts, sortedCategories));
     } catch (caught) {
       setCreateError(
@@ -233,7 +243,7 @@ export function RecurringManagementSection(props: RecurringManagementSectionProp
         existingRule
       );
 
-      updateRecurringRule(editingId, {
+      const result = updateRecurringRule(editingId, {
         kind: candidate.kind,
         name: candidate.name,
         amountCents: candidate.amountCents,
@@ -249,6 +259,12 @@ export function RecurringManagementSection(props: RecurringManagementSectionProp
         dayOfMonth: candidate.dayOfMonth,
         dayOfWeek: candidate.dayOfWeek,
       });
+
+      if (!result.ok) {
+        setEditError(firstIssueMessage(result) ?? "failed to save recurring transaction");
+        return;
+      }
+
       setEditingId(null);
       setEditValues(createRecurringRuleFormValues(sortedAccounts, sortedCategories));
     } catch (caught) {
@@ -274,12 +290,14 @@ export function RecurringManagementSection(props: RecurringManagementSectionProp
   function handleGenerateRecurring() {
     const parsedMonthCount = Number.parseInt(monthCount, 10);
 
-    generateRecurringForRange(
+    const result = generateRecurring(
       startMonth,
       Number.isInteger(parsedMonthCount) && parsedMonthCount > 0
         ? parsedMonthCount
         : 12
     );
+
+    setGenerateError(firstIssueMessage(result));
   }
 
   return (
@@ -327,6 +345,11 @@ export function RecurringManagementSection(props: RecurringManagementSectionProp
           </div>
         </div>
 
+        {generateError ? (
+          <div className="message-box message-box--error" role="alert">
+            {generateError}
+          </div>
+        ) : null}
         {generationSummary ? (
           <RecurringGenerationFeedback
             summary={generationSummary}

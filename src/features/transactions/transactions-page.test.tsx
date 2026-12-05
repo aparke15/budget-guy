@@ -40,13 +40,13 @@ function createStoreState(overrides: Partial<MockStoreState> = {}): MockStoreSta
     categories: [],
     accounts: [],
     recurringRules: [],
-    postExpectedOccurrence: vi.fn(),
-    addTransaction: vi.fn(),
-    updateTransaction: vi.fn(),
-    deleteTransaction: vi.fn(),
-    addTransfer: vi.fn(),
-    updateTransfer: vi.fn(),
-    deleteTransfer: vi.fn(),
+    postExpectedOccurrence: vi.fn(() => ({ ok: true })),
+    addTransaction: vi.fn(() => ({ ok: true })),
+    updateTransaction: vi.fn(() => ({ ok: true })),
+    deleteTransaction: vi.fn(() => ({ ok: true })),
+    addTransfer: vi.fn(() => ({ ok: true })),
+    updateTransfer: vi.fn(() => ({ ok: true })),
+    deleteTransfer: vi.fn(() => ({ ok: true })),
     ...overrides,
   };
 }
@@ -341,6 +341,30 @@ describe("transactions page recurring navigation", () => {
     expect(screen.getByText("recurring management section focused rule rule-rent")).toBeTruthy();
     expect(screen.getByTestId("location-search").textContent).toBe(
       "?tab=recurring&rule=rule-rent"
+    );
+  });
+
+  it("shows why posting an inbox item was refused", () => {
+    storeState = createStoreState({
+      ...storeState,
+      recurringRules: storeState.recurringRules.map((rule) => ({
+        ...rule,
+        startDate: "2026-04-21",
+        endDate: "2026-04-21",
+        dayOfMonth: 21,
+      })),
+      transactions: [],
+      postExpectedOccurrence: vi.fn(() => ({
+        ok: false,
+        issues: [{ code: "already-posted", message: "this expected transaction has already been posted." }],
+      })),
+    });
+
+    renderPage("/transactions?tab=inbox");
+    fireEvent.click(screen.getByRole("button", { name: "post rent for 2026-04-21" }));
+
+    expect(screen.getByRole("alert").textContent).toBe(
+      "this expected transaction has already been posted."
     );
   });
 

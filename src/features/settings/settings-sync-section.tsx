@@ -12,6 +12,8 @@ import {
   fetchRemoteSnapshotMetadata,
   uploadRemoteSnapshot,
 } from "../../app/remote-storage";
+import type { StoreResult } from "../../app/store";
+import { firstIssueMessage } from "../../app/store-issues";
 import { downloadPersistedStateBackup } from "../../app/storage";
 import {
   compareSnapshotMetadata,
@@ -32,7 +34,7 @@ import type { PersistedState } from "../../types";
 
 type SettingsSyncSectionProps = {
   snapshot: PersistedState;
-  replacePersistedState: (state: PersistedState) => void;
+  replacePersistedState: (state: PersistedState) => StoreResult;
 };
 
 function formatTimestamp(value?: string): string {
@@ -375,7 +377,16 @@ export function SettingsSyncSection({
     }
 
     setIsPulling(true);
-    replacePersistedState(result.data.snapshot);
+    const replaced = replacePersistedState(result.data.snapshot);
+
+    if (!replaced.ok) {
+      setIsPulling(false);
+      setErrorMessage(
+        `the cloud copy couldn't be used, so nothing was changed: ${firstIssueMessage(replaced)}`
+      );
+      return;
+    }
+
     markLocalSnapshotSynced(result.data.snapshot, result.data.metadata);
     setSyncMetadataVersion((current) => current + 1);
     setStatusMessage("cloud snapshot pulled into local storage.");
