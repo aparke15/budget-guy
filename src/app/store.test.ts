@@ -225,7 +225,7 @@ describe("app store", () => {
       issues: [
         expect.objectContaining({
           code: "invalid-data",
-          message: "only credit accounts can include creditLimitCents",
+          message: "only credit card accounts can have a credit limit.",
         }),
       ],
     });

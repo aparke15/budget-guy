@@ -33,7 +33,7 @@ describe("validation schemas", () => {
     expect(nonCreditResult.success).toBe(false);
     if (!nonCreditResult.success) {
       expect(nonCreditResult.error.issues[0]?.message).toBe(
-        "only credit accounts can include creditLimitCents"
+        "only credit card accounts can have a credit limit."
       );
     }
 
@@ -99,7 +99,7 @@ describe("validation schemas", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe(
-        "standard transactions require categoryId"
+        "pick a category for this transaction."
       );
     }
   });
@@ -123,8 +123,8 @@ describe("validation schemas", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues.map((issue) => issue.message)).toEqual([
-        "transfer transactions cannot include categoryId",
-        "transfer transactions cannot include merchant",
+        "a transfer can't have a category.",
+        "a transfer can't have a merchant.",
       ]);
     }
   });
@@ -148,12 +148,12 @@ describe("validation schemas", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues.map((issue) => issue.message)).toEqual([
-        "opening-balance transactions cannot include categoryId",
-        "opening-balance transactions cannot include transferGroupId",
-        "opening-balance transactions cannot include recurringRuleId",
-        "opening-balance transactions must use manual source",
-        "opening-balance transactions cannot include merchant",
-        "opening-balance transactions require a non-zero amount",
+        "an opening balance can't have a category.",
+        "an opening balance can't be part of a transfer.",
+        "an opening balance can't come from a recurring rule.",
+        "an opening balance must be entered by hand.",
+        "an opening balance can't have a merchant.",
+        "an opening balance needs an amount.",
       ]);
     }
   });
@@ -174,7 +174,7 @@ describe("validation schemas", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe(
-        "recurring transfer transactions require recurringRuleId"
+        "a recurring transfer is missing its recurring rule."
       );
     }
   });
@@ -242,7 +242,7 @@ describe("validation schemas", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe(
-        "transfer group transfer-1 must contain exactly 2 transactions"
+        "the transfer on 2026-04-01 doesn't have exactly two sides."
       );
     }
   });
@@ -281,7 +281,7 @@ describe("validation schemas", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe(
-        "account acct-1 cannot have more than one opening-balance transaction"
+        "an account has more than one opening balance."
       );
     }
   });
@@ -335,7 +335,7 @@ describe("validation schemas", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe(
-        "split transactions require at least 2 rows"
+        "a split needs at least 2 categories."
       );
     }
   });
@@ -367,7 +367,7 @@ describe("validation schemas", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe(
-        "split transaction amounts must add up to the parent amount"
+        "the split amounts must add up to the transaction total."
       );
     }
   });
@@ -400,7 +400,7 @@ describe("validation schemas", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe(
-        "split transactions cannot include parent categoryId"
+        "a split transaction can't also have a single category."
       );
     }
   });
@@ -507,7 +507,7 @@ describe("validation schemas", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe(
-        "split category cat-income must be a expense category"
+        "\"Salary\" is an income category, so a split can't use it for an expense."
       );
     }
   });
@@ -545,7 +545,7 @@ describe("validation schemas", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe(
-        "transaction category cat-income must be a expense category"
+        "\"Salary\" is an income category, so a transaction can't use it for an expense."
       );
     }
   });
@@ -677,9 +677,9 @@ describe("validation schemas", () => {
     if (!result.success) {
       expect(result.error.issues.map((issue) => issue.message)).toEqual(
         expect.arrayContaining([
-          "budget category cat-missing must exist",
-          "recurring rule category cat-missing must exist",
-          "split category cat-missing must exist",
+          "a budget uses a category that no longer exists.",
+          "a recurring rule uses a category that no longer exists.",
+          "a split uses a category that no longer exists.",
         ])
       );
     }
@@ -702,7 +702,7 @@ describe("validation schemas", () => {
 
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.error.issues[0]?.message).toBe("monthly rules require dayOfMonth");
+      expect(result.error.issues[0]?.message).toBe("pick a day of the month for a monthly rule.");
     }
   });
 
@@ -724,7 +724,7 @@ describe("validation schemas", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe(
-        "weekly and biweekly rules require dayOfWeek"
+        "pick a day of the week for a weekly or every-two-weeks rule."
       );
     }
   });
@@ -795,17 +795,17 @@ describe("validation schemas", () => {
     expect(standardResult.success).toBe(false);
     if (!standardResult.success) {
       expect(standardResult.error.issues.map((issue) => issue.message)).toEqual([
-        "standard recurring rules require categoryId",
-        "standard recurring rules cannot include toAccountId",
+        "pick a category for this recurring transaction.",
+        "only recurring transfers can have a destination account.",
       ]);
     }
 
     expect(transferResult.success).toBe(false);
     if (!transferResult.success) {
       expect(transferResult.error.issues.map((issue) => issue.message)).toEqual([
-        "transfer recurring rules cannot include categoryId",
-        "transfer recurring rules require a positive amount",
-        "transfer recurring rules must use two different accounts",
+        "a recurring transfer can't have a category.",
+        "a recurring transfer needs an amount above zero.",
+        "a recurring transfer needs two different accounts.",
       ]);
     }
   });

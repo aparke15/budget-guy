@@ -14,7 +14,7 @@ export const accountSchema = z.object({
     ctx.addIssue({
       code: "custom",
       path: ["creditLimitCents"],
-      message: "only credit accounts can include creditLimitCents",
+      message: "only credit card accounts can have a credit limit.",
     });
   }
 });
@@ -39,7 +39,7 @@ export const transactionSplitSchema = z.object({
     ctx.addIssue({
       code: "custom",
       path: ["amountCents"],
-      message: "split rows require a non-zero amount",
+      message: "each split needs an amount.",
     });
   }
 });
@@ -68,7 +68,7 @@ export const transactionSchema = z.object({
       ctx.addIssue({
         code: "custom",
         path: ["splits"],
-        message: "split transactions require at least 2 rows",
+        message: "a split needs at least 2 categories.",
       });
     }
 
@@ -76,7 +76,7 @@ export const transactionSchema = z.object({
       ctx.addIssue({
         code: "custom",
         path: ["amountCents"],
-        message: "split transactions require a non-zero amount",
+        message: "a split transaction needs an amount.",
       });
     }
 
@@ -84,7 +84,7 @@ export const transactionSchema = z.object({
       ctx.addIssue({
         code: "custom",
         path: ["categoryId"],
-        message: "split transactions cannot include parent categoryId",
+        message: "a split transaction can't also have a single category.",
       });
     }
 
@@ -92,7 +92,7 @@ export const transactionSchema = z.object({
       ctx.addIssue({
         code: "custom",
         path: ["categoryId"],
-        message: "standard transactions require categoryId",
+        message: "pick a category for this transaction.",
       });
     }
 
@@ -106,7 +106,7 @@ export const transactionSchema = z.object({
         ctx.addIssue({
           code: "custom",
           path: ["splits"],
-          message: "split transaction amounts must add up to the parent amount",
+          message: "the split amounts must add up to the transaction total.",
         });
       }
 
@@ -119,7 +119,7 @@ export const transactionSchema = z.object({
         ctx.addIssue({
           code: "custom",
           path: ["splits"],
-          message: "split amounts must use the same sign as the parent transaction",
+          message: "split amounts must all be expenses or all be income, matching the transaction.",
         });
       }
     }
@@ -128,7 +128,7 @@ export const transactionSchema = z.object({
       ctx.addIssue({
         code: "custom",
         path: ["transferGroupId"],
-        message: "standard transactions cannot include transferGroupId",
+        message: "a regular transaction can't be part of a transfer.",
       });
     }
 
@@ -140,7 +140,7 @@ export const transactionSchema = z.object({
       ctx.addIssue({
         code: "custom",
         path: ["categoryId"],
-        message: "opening-balance transactions cannot include categoryId",
+        message: "an opening balance can't have a category.",
       });
     }
 
@@ -148,7 +148,7 @@ export const transactionSchema = z.object({
       ctx.addIssue({
         code: "custom",
         path: ["transferGroupId"],
-        message: "opening-balance transactions cannot include transferGroupId",
+        message: "an opening balance can't be part of a transfer.",
       });
     }
 
@@ -156,7 +156,7 @@ export const transactionSchema = z.object({
       ctx.addIssue({
         code: "custom",
         path: ["splits"],
-        message: "opening-balance transactions cannot include splits",
+        message: "an opening balance can't be split.",
       });
     }
 
@@ -164,7 +164,7 @@ export const transactionSchema = z.object({
       ctx.addIssue({
         code: "custom",
         path: ["recurringRuleId"],
-        message: "opening-balance transactions cannot include recurringRuleId",
+        message: "an opening balance can't come from a recurring rule.",
       });
     }
 
@@ -172,7 +172,7 @@ export const transactionSchema = z.object({
       ctx.addIssue({
         code: "custom",
         path: ["source"],
-        message: "opening-balance transactions must use manual source",
+        message: "an opening balance must be entered by hand.",
       });
     }
 
@@ -180,7 +180,7 @@ export const transactionSchema = z.object({
       ctx.addIssue({
         code: "custom",
         path: ["merchant"],
-        message: "opening-balance transactions cannot include merchant",
+        message: "an opening balance can't have a merchant.",
       });
     }
 
@@ -188,7 +188,7 @@ export const transactionSchema = z.object({
       ctx.addIssue({
         code: "custom",
         path: ["amountCents"],
-        message: "opening-balance transactions require a non-zero amount",
+        message: "an opening balance needs an amount.",
       });
     }
 
@@ -199,7 +199,7 @@ export const transactionSchema = z.object({
     ctx.addIssue({
       code: "custom",
       path: ["categoryId"],
-      message: "transfer transactions cannot include categoryId",
+      message: "a transfer can't have a category.",
     });
   }
 
@@ -207,7 +207,7 @@ export const transactionSchema = z.object({
     ctx.addIssue({
       code: "custom",
       path: ["splits"],
-      message: "transfer transactions cannot include splits",
+      message: "a transfer can't be split.",
     });
   }
 
@@ -215,7 +215,7 @@ export const transactionSchema = z.object({
     ctx.addIssue({
       code: "custom",
       path: ["transferGroupId"],
-      message: "transfer transactions require transferGroupId",
+      message: "a transfer is missing its link to the other side.",
     });
   }
 
@@ -223,7 +223,7 @@ export const transactionSchema = z.object({
     ctx.addIssue({
       code: "custom",
       path: ["recurringRuleId"],
-      message: "recurring transfer transactions require recurringRuleId",
+      message: "a recurring transfer is missing its recurring rule.",
     });
   }
 
@@ -231,7 +231,7 @@ export const transactionSchema = z.object({
     ctx.addIssue({
       code: "custom",
       path: ["recurringRuleId"],
-      message: "manual transfer transactions cannot include recurringRuleId",
+      message: "a manually entered transfer can't be linked to a recurring rule.",
     });
   }
 
@@ -239,7 +239,7 @@ export const transactionSchema = z.object({
     ctx.addIssue({
       code: "custom",
       path: ["merchant"],
-      message: "transfer transactions cannot include merchant",
+      message: "a transfer can't have a merchant.",
     });
   }
 
@@ -247,7 +247,7 @@ export const transactionSchema = z.object({
     ctx.addIssue({
       code: "custom",
       path: ["amountCents"],
-      message: "transfer transactions require a non-zero amount",
+      message: "a transfer needs an amount.",
     });
   }
 });
@@ -287,7 +287,7 @@ export const recurringRuleSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["categoryId"],
-          message: "standard recurring rules require categoryId",
+          message: "pick a category for this recurring transaction.",
         });
       }
 
@@ -295,7 +295,7 @@ export const recurringRuleSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["toAccountId"],
-          message: "standard recurring rules cannot include toAccountId",
+          message: "only recurring transfers can have a destination account.",
         });
       }
     }
@@ -305,7 +305,7 @@ export const recurringRuleSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["toAccountId"],
-          message: "transfer recurring rules require toAccountId",
+          message: "pick the account this recurring transfer goes to.",
         });
       }
 
@@ -313,7 +313,7 @@ export const recurringRuleSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["categoryId"],
-          message: "transfer recurring rules cannot include categoryId",
+          message: "a recurring transfer can't have a category.",
         });
       }
 
@@ -321,7 +321,7 @@ export const recurringRuleSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["merchant"],
-          message: "transfer recurring rules cannot include merchant",
+          message: "a recurring transfer can't have a merchant.",
         });
       }
 
@@ -329,7 +329,7 @@ export const recurringRuleSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["amountCents"],
-          message: "transfer recurring rules require a positive amount",
+          message: "a recurring transfer needs an amount above zero.",
         });
       }
 
@@ -337,7 +337,7 @@ export const recurringRuleSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["toAccountId"],
-          message: "transfer recurring rules must use two different accounts",
+          message: "a recurring transfer needs two different accounts.",
         });
       }
     }
@@ -346,7 +346,7 @@ export const recurringRuleSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["dayOfMonth"],
-        message: "monthly rules require dayOfMonth",
+        message: "pick a day of the month for a monthly rule.",
       });
     }
 
@@ -357,10 +357,21 @@ export const recurringRuleSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["dayOfWeek"],
-        message: "weekly and biweekly rules require dayOfWeek",
+        message: "pick a day of the week for a weekly or every-two-weeks rule.",
       });
     }
   });
+
+function describeCategoryKindMismatch(
+  categoryName: string | undefined,
+  actualKind: "income" | "expense",
+  expectedKind: "income" | "expense",
+  subject: "a transaction" | "a split"
+): string {
+  const name = categoryName ? `"${categoryName}"` : "this category";
+  const use = expectedKind === "expense" ? "an expense" : "income";
+  return `${name} is an ${actualKind} category, so ${subject} can't use it for ${use}.`;
+}
 
 const persistedCollectionsShape = {
   accounts: z.array(accountSchema),
@@ -378,6 +389,12 @@ function addPersistedStateRefinements<
   const categoryKindById = new Map(
     state.categories.map((category) => [category.id, category.kind])
   );
+  const categoryNameById = new Map(
+    state.categories.map((category) => [category.id, category.name])
+  );
+  const accountNameById = new Map(
+    state.accounts.map((account) => [account.id, account.name])
+  );
   const transferGroups = new Map<string, typeof state.transactions>();
 
   for (const transaction of state.transactions) {
@@ -390,12 +407,12 @@ function addPersistedStateRefinements<
     transferGroups.set(transaction.transferGroupId, existing);
   }
 
-  for (const [transferGroupId, transactions] of transferGroups) {
+  for (const transactions of transferGroups.values()) {
     if (transactions.length !== 2) {
       ctx.addIssue({
         code: "custom",
         path: ["transactions"],
-        message: `transfer group ${transferGroupId} must contain exactly 2 transactions`,
+        message: `the transfer on ${transactions[0]?.date ?? "an unknown date"} doesn't have exactly two sides.`,
       });
       continue;
     }
@@ -411,7 +428,7 @@ function addPersistedStateRefinements<
       ctx.addIssue({
         code: "custom",
         path: ["transactions"],
-        message: `transfer group ${transferGroupId} must contain one negative and one positive transaction`,
+        message: `the transfer on ${fromTransaction?.date ?? toTransaction?.date ?? transactions[0]?.date} needs one side going out and one coming in.`,
       });
       continue;
     }
@@ -420,7 +437,7 @@ function addPersistedStateRefinements<
       ctx.addIssue({
         code: "custom",
         path: ["transactions"],
-        message: `transfer group ${transferGroupId} must balance to the same absolute amount`,
+        message: `both sides of the transfer on ${fromTransaction.date} must be the same amount.`,
       });
     }
 
@@ -428,7 +445,7 @@ function addPersistedStateRefinements<
       ctx.addIssue({
         code: "custom",
         path: ["transactions"],
-        message: `transfer group ${transferGroupId} must use two different accounts`,
+        message: `the transfer on ${fromTransaction.date} must move money between two different accounts.`,
       });
     }
 
@@ -436,7 +453,7 @@ function addPersistedStateRefinements<
       ctx.addIssue({
         code: "custom",
         path: ["transactions"],
-        message: `transfer group ${transferGroupId} must use the same date for both transactions`,
+        message: "both sides of a transfer must have the same date.",
       });
     }
   }
@@ -461,7 +478,7 @@ function addPersistedStateRefinements<
     ctx.addIssue({
       code: "custom",
       path: ["transactions"],
-      message: `account ${accountId} cannot have more than one opening-balance transaction`,
+      message: `${accountNameById.get(accountId) ?? "an account"} has more than one opening balance.`,
     });
   }
 
@@ -470,7 +487,7 @@ function addPersistedStateRefinements<
       ctx.addIssue({
         code: "custom",
         path: ["budgets"],
-        message: `budget category ${budget.categoryId} must exist`,
+        message: "a budget uses a category that no longer exists.",
       });
     }
   }
@@ -480,7 +497,7 @@ function addPersistedStateRefinements<
       ctx.addIssue({
         code: "custom",
         path: ["recurringRules"],
-        message: `recurring rule category ${rule.categoryId} must exist`,
+        message: "a recurring rule uses a category that no longer exists.",
       });
     }
   }
@@ -494,7 +511,7 @@ function addPersistedStateRefinements<
       ctx.addIssue({
         code: "custom",
         path: ["transactions"],
-        message: `transaction category ${transaction.categoryId} must exist`,
+        message: "a transaction uses a category that no longer exists.",
       });
     }
 
@@ -511,7 +528,12 @@ function addPersistedStateRefinements<
           ctx.addIssue({
             code: "custom",
             path: ["transactions"],
-            message: `transaction category ${transaction.categoryId} must be a ${expectedCategoryKind} category`,
+            message: describeCategoryKindMismatch(
+              categoryNameById.get(transaction.categoryId),
+              categoryKind,
+              expectedCategoryKind,
+              "a transaction"
+            ),
           });
         }
       }
@@ -526,7 +548,7 @@ function addPersistedStateRefinements<
         ctx.addIssue({
           code: "custom",
           path: ["transactions"],
-          message: `split category ${split.categoryId} must exist`,
+          message: "a split uses a category that no longer exists.",
         });
         continue;
       }
@@ -537,7 +559,12 @@ function addPersistedStateRefinements<
         ctx.addIssue({
           code: "custom",
           path: ["transactions"],
-          message: `split category ${split.categoryId} must be a ${expectedCategoryKind} category`,
+          message: describeCategoryKindMismatch(
+            categoryNameById.get(split.categoryId),
+            categoryKind,
+            expectedCategoryKind,
+            "a split"
+          ),
         });
       }
     }

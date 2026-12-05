@@ -203,7 +203,7 @@ describe("settings page backup import", () => {
   it("reports a backup the store refuses and leaves current data alone", async () => {
     storeState.replacePersistedState = vi.fn(() => ({
       ok: false,
-      issues: [{ code: "invalid-data", message: "budget category cat-gone must exist" }],
+      issues: [{ code: "invalid-data", message: "a budget uses a category that no longer exists." }],
     }));
     vi.spyOn(window, "confirm").mockReturnValue(true);
 
@@ -221,7 +221,7 @@ describe("settings page backup import", () => {
 
     expect(
       await screen.findByText(
-        "backup not imported, nothing was changed: budget category cat-gone must exist"
+        "backup not imported, nothing was changed: a budget uses a category that no longer exists."
       )
     ).toBeTruthy();
     expect(screen.queryByText("backup imported successfully")).toBeNull();
