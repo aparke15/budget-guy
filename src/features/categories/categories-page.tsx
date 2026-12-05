@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type SubmitEvent } from "react";
+import { useMemo, useState, type SubmitEvent } from "react";
 
 import { useAppStore } from "../../app/store";
 import { isCategoryArchived } from "../../lib/categories";
@@ -49,19 +49,17 @@ function CategoryManagementSection(props: CategoryManagementSectionProps) {
     createCategoryFormValues()
   );
   const [createError, setCreateError] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingCategoryId, setEditingId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<CategoryFormValues>(() =>
     createCategoryFormValues()
   );
   const [editError, setEditError] = useState("");
 
-  useEffect(() => {
-    if (editingId && !categories.some((category) => category.id === editingId)) {
-      setEditingId(null);
-      setEditValues(createCategoryFormValues());
-      setEditError("");
-    }
-  }, [categories, editingId]);
+  // A category deleted while being edited (for example by a sync) ends the edit.
+  const editingId =
+    editingCategoryId && categories.some((category) => category.id === editingCategoryId)
+      ? editingCategoryId
+      : null;
 
   function updateCreateField<K extends keyof CategoryFormValues>(
     key: K,

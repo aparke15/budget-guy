@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import {
   createTransferInput,
@@ -35,6 +35,46 @@ function getAllocatedSplitAmountCents(
   );
 }
 
+/** Returns `values` unchanged when every selected category is still selectable. */
+function repairCategorySelection(
+  values: TransactionFormValues,
+  matchingCategories: { id: string }[],
+  isTransferMode: boolean
+): TransactionFormValues {
+  if (isTransferMode) {
+    return values;
+  }
+
+  const isSelectable = (categoryId: string) =>
+    matchingCategories.some((category) => category.id === categoryId);
+  const fallbackCategoryId = matchingCategories[0]?.id ?? "";
+
+  if (!values.isSplit) {
+    return isSelectable(values.categoryId) || values.categoryId === fallbackCategoryId
+      ? values
+      : { ...values, categoryId: fallbackCategoryId };
+  }
+
+  if (values.splits.length === 0) {
+    return { ...values, splits: createEmptySplitRows(fallbackCategoryId) };
+  }
+
+  if (
+    values.splits.every(
+      (split) => isSelectable(split.categoryId) || split.categoryId === fallbackCategoryId
+    )
+  ) {
+    return values;
+  }
+
+  return {
+    ...values,
+    splits: values.splits.map((split) =>
+      isSelectable(split.categoryId) ? split : { ...split, categoryId: fallbackCategoryId }
+    ),
+  };
+}
+
 export function TransactionForm(props: TransactionFormProps) {
   const {
     accounts,
@@ -50,11 +90,6 @@ export function TransactionForm(props: TransactionFormProps) {
     createTransactionFormValues(accounts, categories, initialState)
   );
   const [error, setError] = useState<string>("");
-
-  useEffect(() => {
-    setValues(createTransactionFormValues(accounts, categories, initialState));
-    setError("");
-  }, [accounts, categories, initialState]);
 
   const standardKind = values.entryType === "income" ? "income" : "expense";
   const isTransferMode = values.entryType === "transfer";
@@ -73,61 +108,14 @@ export function TransactionForm(props: TransactionFormProps) {
     [categories, selectedCategoryIds, standardKind]
   );
 
-  useEffect(() => {
-    if (isTransferMode) {
-      return;
-    }
+  // Keep the selected categories valid for the entry type (for example after
+  // a category is deleted). Adjusting state during render, rather than in an
+  // effect, avoids rendering once with the stale value first.
+  const repairedValues = repairCategorySelection(values, matchingCategories, isTransferMode);
 
-    if (values.isSplit) {
-      return;
-    }
-
-    const categoryIsValid = matchingCategories.some(
-      (category) => category.id === values.categoryId
-    );
-
-    if (!categoryIsValid) {
-      setValues((current) => ({
-        ...current,
-        categoryId: matchingCategories[0]?.id ?? "",
-      }));
-    }
-  }, [isTransferMode, matchingCategories, values.categoryId, values.isSplit]);
-
-  useEffect(() => {
-    if (isTransferMode || !values.isSplit) {
-      return;
-    }
-
-    const fallbackCategoryId = matchingCategories[0]?.id ?? "";
-    const nextSplits = values.splits.length > 0
-      ? values.splits.map((split) => {
-          const categoryIsValid = matchingCategories.some(
-            (category) => category.id === split.categoryId
-          );
-
-          return categoryIsValid
-            ? split
-            : {
-                ...split,
-                categoryId: fallbackCategoryId,
-              };
-        })
-      : createEmptySplitRows(fallbackCategoryId);
-
-    const splitsChanged =
-      nextSplits.length !== values.splits.length ||
-      nextSplits.some(
-        (split, index) => split.categoryId !== values.splits[index]?.categoryId
-      );
-
-    if (splitsChanged) {
-      setValues((current) => ({
-        ...current,
-        splits: nextSplits,
-      }));
-    }
-  }, [isTransferMode, matchingCategories, values.isSplit, values.splits]);
+  if (repairedValues !== values) {
+    setValues(repairedValues);
+  }
 
   const transferAmountCents = useMemo(
     () => parseAmountInputToCents(values.amount),

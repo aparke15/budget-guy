@@ -158,6 +158,15 @@ export function ensureRecurringFormReferences(
       ? values.categoryId
       : getDefaultCategoryId(categories);
 
+  if (
+    nextAccountId === values.accountId &&
+    nextToAccountId === values.toAccountId &&
+    nextCategoryId === values.categoryId
+  ) {
+    // Same object when nothing changed, so callers can tell nothing needs fixing.
+    return values;
+  }
+
   return {
     ...values,
     accountId: nextAccountId,

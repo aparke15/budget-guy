@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type SubmitEvent } from "react";
+import { useMemo, useState, type SubmitEvent } from "react";
 
 import { useAppStore } from "../../app/store";
 import { generateRecurringForRange } from "../../app/recurring-store-actions";
@@ -55,7 +55,8 @@ export function RecurringManagementSection(props: RecurringManagementSectionProp
     createRecurringRuleFormValues(accounts, categories)
   );
   const [createError, setCreateError] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingRuleId, setEditingId] = useState<string | null>(null);
+  const [openedFocusedRuleId, setOpenedFocusedRuleId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<RecurringRuleFormValues>(() =>
     createRecurringRuleFormValues(accounts, categories)
   );
@@ -97,46 +98,48 @@ export function RecurringManagementSection(props: RecurringManagementSectionProp
     [budgets, pendingDelete, recurringRules, transactions]
   );
 
-  useEffect(() => {
-    setCreateValues((current) =>
-      ensureRecurringFormReferences(current, sortedAccounts, sortedCategories)
+  // A rule deleted while being edited (for example by a sync) ends the edit.
+  const editingId =
+    editingRuleId && recurringRules.some((rule) => rule.id === editingRuleId)
+      ? editingRuleId
+      : null;
+
+  // Keep the forms pointing at accounts and categories that still exist.
+  // Adjusting state during render, rather than in an effect, avoids rendering
+  // once with the stale value first.
+  const repairedCreateValues = ensureRecurringFormReferences(
+    createValues,
+    sortedAccounts,
+    sortedCategories
+  );
+
+  if (repairedCreateValues !== createValues) {
+    setCreateValues(repairedCreateValues);
+  }
+
+  if (editingId) {
+    const repairedEditValues = ensureRecurringFormReferences(
+      editValues,
+      sortedAccounts,
+      sortedCategories
     );
-  }, [sortedAccounts, sortedCategories]);
 
-  useEffect(() => {
-    if (!editingId) {
-      return;
+    if (repairedEditValues !== editValues) {
+      setEditValues(repairedEditValues);
     }
+  }
 
-    const currentRule = recurringRules.find((rule) => rule.id === editingId);
-
-    if (!currentRule) {
-      setEditingId(null);
-      setEditValues(createRecurringRuleFormValues(sortedAccounts, sortedCategories));
-      setEditError("");
-      return;
-    }
-
-    setEditValues((current) =>
-      ensureRecurringFormReferences(current, sortedAccounts, sortedCategories)
-    );
-  }, [editingId, recurringRules, sortedAccounts, sortedCategories]);
-
-  useEffect(() => {
-    if (!focusedRuleId || editingId === focusedRuleId) {
-      return;
-    }
-
+  // Open the rule a link points at (?rule=) once, so cancel can close it.
+  if (focusedRuleId && focusedRuleId !== openedFocusedRuleId) {
     const rule = recurringRules.find((currentRule) => currentRule.id === focusedRuleId);
 
-    if (!rule) {
-      return;
+    if (rule) {
+      setOpenedFocusedRuleId(focusedRuleId);
+      setEditingId(rule.id);
+      setEditValues(createRecurringRuleFormValues(sortedAccounts, sortedCategories, rule));
+      setEditError("");
     }
-
-    setEditingId(rule.id);
-    setEditValues(createRecurringRuleFormValues(sortedAccounts, sortedCategories, rule));
-    setEditError("");
-  }, [editingId, focusedRuleId, recurringRules, sortedAccounts, sortedCategories]);
+  }
 
   function updateCreateField<K extends keyof RecurringRuleFormValues>(
     key: K,

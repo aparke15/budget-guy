@@ -126,4 +126,15 @@ describe("recurring management archived-category behavior", () => {
       "old dining (archived) (expense)"
     );
   });
+
+  it("opens the rule a link points at, and cancel closes it", () => {
+    render(<RecurringManagementSection focusedRuleId="rule-archived" />);
+
+    expect(screen.getAllByLabelText("category")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "cancel" }));
+
+    expect(screen.getAllByLabelText("category")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "edit" })).toBeTruthy();
+  });
 });

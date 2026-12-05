@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { TransactionForm } from "./transaction-form";
@@ -144,5 +144,66 @@ describe("transaction form archived-category behavior", () => {
     expect(getOptionTexts(splitCategoryOne)).toContain("old dining (archived)");
     expect(splitCategoryTwo.value).toBe("cat-active-split");
     expect(getOptionTexts(splitCategoryTwo)).toContain("old dining (archived)");
+  });
+});
+describe("transaction form while data changes underneath it", () => {
+  it("keeps what you typed when accounts or categories update, for example after a sync", () => {
+    const transaction: Transaction = {
+      id: "txn-1",
+      kind: "standard",
+      date: "2026-04-12",
+      amountCents: -4200,
+      accountId: "acct-checking",
+      categoryId: "cat-active",
+      source: "manual",
+      createdAt: "2026-04-12T00:00:00.000Z",
+      updatedAt: "2026-04-12T00:00:00.000Z",
+    };
+    const props = {
+      submitLabel: "save transaction",
+      onSubmit: () => {},
+    };
+    const { rerender } = render(
+      <TransactionForm
+        {...props}
+        accounts={accounts}
+        categories={categories}
+        initialState={{ mode: "standard", transaction }}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText("merchant"), { target: { value: "corner shop" } });
+
+    // New arrays and a new initialState object, as a parent re-render produces.
+    rerender(
+      <TransactionForm
+        {...props}
+        accounts={[...accounts]}
+        categories={[...categories]}
+        initialState={{ mode: "standard", transaction: { ...transaction } }}
+      />
+    );
+
+    expect((screen.getByLabelText("merchant") as HTMLInputElement).value).toBe("corner shop");
+  });
+
+  it("switches to another category when the selected one is deleted", () => {
+    const props = {
+      accounts,
+      submitLabel: "save transaction",
+      onSubmit: () => {},
+    };
+    const { rerender } = render(<TransactionForm {...props} categories={categories} />);
+    const categorySelect = () => screen.getByLabelText("category") as HTMLSelectElement;
+
+    fireEvent.change(categorySelect(), { target: { value: "cat-active-split" } });
+    rerender(
+      <TransactionForm
+        {...props}
+        categories={categories.filter((category) => category.id !== "cat-active-split")}
+      />
+    );
+
+    expect(categorySelect().value).toBe("cat-active");
   });
 });

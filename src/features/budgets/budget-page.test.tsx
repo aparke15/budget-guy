@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BudgetPage } from "./budget-page";
@@ -81,5 +81,32 @@ describe("budget page archived-category behavior", () => {
 
     expect(screen.getAllByText("old dining (archived)").length).toBeGreaterThan(0);
     expect(screen.queryByText("retired travel (archived)")).toBeNull();
+  });
+
+  it("keeps an unsaved planned amount when new transactions arrive, for example from a sync", () => {
+    const groceriesInput = () =>
+      within(screen.getByRole("row", { name: /groceries/ })).getByRole("textbox") as HTMLInputElement;
+    const { rerender } = render(<BudgetPage />);
+
+    fireEvent.change(groceriesInput(), { target: { value: "120" } });
+
+    storeState = createStoreState({
+      transactions: [
+        {
+          id: "txn-synced",
+          kind: "standard",
+          date: "2026-04-15",
+          amountCents: -1500,
+          accountId: "acct-checking",
+          categoryId: "cat-active",
+          source: "manual",
+          createdAt: "2026-04-15T00:00:00.000Z",
+          updatedAt: "2026-04-15T00:00:00.000Z",
+        },
+      ],
+    });
+    rerender(<BudgetPage />);
+
+    expect(groceriesInput().value).toBe("120");
   });
 });

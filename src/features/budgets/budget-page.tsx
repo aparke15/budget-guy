@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useAppStore } from "../../app/store";
 import { getVisibleBudgetCategories } from "../../lib/categories";
@@ -19,7 +19,9 @@ import {
 
 export function BudgetPage() {
   const [month, setMonth] = useState(getCurrentMonth());
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // Only the amounts typed but not yet saved. Everything else shows the saved
+  // budget, so data arriving from a sync never overwrites what you're typing.
+  const [edits, setEdits] = useState<Record<string, string>>({});
   const [expandedBudgetCategoryId, setExpandedBudgetCategoryId] = useState<string | null>(null);
 
   const categories = useAppStore((state) => state.categories);
@@ -48,6 +50,22 @@ export function BudgetPage() {
     [budgets, month, transactions]
   );
 
+  const drafts = useMemo(
+    () =>
+      Object.fromEntries(
+        rows.map((row) => {
+          const existing = budgetMap.get(row.categoryId);
+
+          return [
+            row.categoryId,
+            edits[row.categoryId] ??
+              (existing ? formatCentsForInput(existing.plannedCents) : ""),
+          ];
+        })
+      ),
+    [budgetMap, edits, rows]
+  );
+
   const draftPlannedTotal = useMemo(
     () => getDraftPlannedTotal(rows, drafts),
     [drafts, rows]
@@ -58,24 +76,9 @@ export function BudgetPage() {
     [draftPlannedTotal, summary]
   );
 
-  useEffect(() => {
-    const nextDrafts = Object.fromEntries(
-      rows.map((row) => {
-        const existing = budgetMap.get(row.categoryId);
-
-        return [
-          row.categoryId,
-          existing ? formatCentsForInput(existing.plannedCents) : "",
-        ];
-      })
-    );
-
-    setDrafts(nextDrafts);
-  }, [budgetMap, rows]);
-
   function updateDraft(categoryId: string, value: string) {
     setExpandedBudgetCategoryId(categoryId);
-    setDrafts((current) => ({
+    setEdits((current) => ({
       ...current,
       [categoryId]: value,
     }));
@@ -101,6 +104,11 @@ export function BudgetPage() {
     const existing = budgetMap.get(categoryId);
 
     const plannedCents = getDraftCents(categoryId);
+
+    setEdits((current) => {
+      const { [categoryId]: _saved, ...rest } = current;
+      return rest;
+    });
 
     if (existing?.budgetId) {
       if (existing.plannedCents !== plannedCents) {
@@ -153,7 +161,10 @@ export function BudgetPage() {
             <input
               type="month"
               value={month}
-              onChange={(event) => setMonth(event.target.value)}
+              onChange={(event) => {
+                setMonth(event.target.value);
+                setEdits({});
+              }}
               className="control"
             />
           </label>
