@@ -3,7 +3,7 @@ import {
   getNowIso,
   getRecurringOccurrenceDatesForMonth,
 } from "./dates";
-import { createTransferTransactions } from "./factories";
+import { createTransferTransactions, type FactoryContext } from "./factories";
 import type {
   RecurringGenerationRuleSummary,
   RecurringGenerationSummary,
@@ -39,7 +39,8 @@ export function generateRecurringTransactionsForRange(
   recurringRules: RecurringRule[],
   existingTransactions: Transaction[],
   startMonth: string,
-  monthCount: number
+  monthCount: number,
+  context?: FactoryContext
 ): RecurringGenerationResult {
   const months = getMonthRange(startMonth, monthCount);
   const summary = createEmptyRecurringGenerationSummary(startMonth, months.length);
@@ -92,6 +93,7 @@ export function generateRecurringTransactionsForRange(
               source: "recurring",
               recurringRuleId: rule.id,
             },
+            context,
           });
 
           generatedTransactions.push(...transferTransactions);
@@ -99,10 +101,10 @@ export function generateRecurringTransactionsForRange(
           ruleSummary.createdTransactions += transferTransactions.length;
           ruleSummary.createdTransfers += 1;
         } else {
-          const now = getNowIso();
+          const now = context?.now ?? getNowIso();
 
           generatedTransactions.push({
-            id: crypto.randomUUID(),
+            id: context?.createId ? context.createId("txn") : crypto.randomUUID(),
             kind: "standard",
             date,
             amountCents: rule.amountCents,
@@ -145,12 +147,14 @@ export function generateRecurringTransactionsForRange(
 export function generateRecurringTransactionsForMonth(
   recurringRules: RecurringRule[],
   existingTransactions: Transaction[],
-  month: string
+  month: string,
+  context?: FactoryContext
 ): RecurringGenerationResult {
   return generateRecurringTransactionsForRange(
     recurringRules,
     existingTransactions,
     month,
-    1
+    1,
+    context
   );
 }
