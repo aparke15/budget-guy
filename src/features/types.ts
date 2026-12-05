@@ -1,3 +1,4 @@
+import type { StoreResult } from "../app/store-issues";
 import type {
   Account,
   AccountType,
@@ -95,7 +96,8 @@ export type TransactionFormProps = {
   categories: Category[];
   initialState?: TransactionFormInitialState;
   submitLabel: string;
-  onSubmit: (submission: TransactionFormSubmission) => void;
+  /** Returns the store's verdict; the form only resets when it is ok. */
+  onSubmit: (submission: TransactionFormSubmission) => StoreResult;
   onCancel?: () => void;
   /** Focus the amount field when the form mounts (quick-add on phones). */
   autoFocusAmount?: boolean;

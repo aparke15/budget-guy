@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { addDays, endOfMonth, format, parseISO, subDays } from "date-fns";
 
-import { useAppStore } from "../../app/store";
+import { useAppStore, type StoreResult } from "../../app/store";
+import { fail, firstIssueMessage } from "../../app/store-issues";
 import { getCurrentDate, getCurrentMonth } from "../../lib/dates";
 import {
   buildPendingExpectedOccurrences,
@@ -162,6 +163,7 @@ export function TransactionsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [expandedTransactionId, setExpandedTransactionId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [today, setToday] = useState(() => getCurrentDate());
   const editSectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -332,17 +334,22 @@ export function TransactionsPage() {
     setSearchParams(nextParams, { replace: true });
   }
 
-  function handleCreate(submission: TransactionFormSubmission) {
-    if (submission.mode === "transfer") {
-      addTransfer(submission.input);
-    } else {
-      addTransaction(submission.transaction);
+  function handleCreate(submission: TransactionFormSubmission): StoreResult {
+    const result =
+      submission.mode === "transfer"
+        ? addTransfer(submission.input)
+        : addTransaction(submission.transaction);
+
+    if (result.ok) {
+      setShowCreateForm(false);
     }
 
-    setShowCreateForm(false);
+    return result;
   }
 
-  function handleUpdate(submission: TransactionFormSubmission) {
+  function handleUpdate(submission: TransactionFormSubmission): StoreResult {
+    let result: StoreResult;
+
     if (submission.mode === "transfer") {
       const transferGroupId =
         submission.transferGroupId ??
@@ -350,14 +357,18 @@ export function TransactionsPage() {
           ? editingTransaction.transferGroupId
           : undefined);
 
-      if (transferGroupId) {
-        updateTransfer(transferGroupId, submission.input);
-      }
+      result = transferGroupId
+        ? updateTransfer(transferGroupId, submission.input)
+        : fail("transfer-pair-missing", "this transfer can't be found anymore.");
     } else {
-      updateTransaction(submission.transaction.id, submission.transaction);
+      result = updateTransaction(submission.transaction.id, submission.transaction);
     }
 
-    setEditingId(null);
+    if (result.ok) {
+      setEditingId(null);
+    }
+
+    return result;
   }
 
   function handleDelete(row: TransactionListRow) {
@@ -375,13 +386,14 @@ export function TransactionsPage() {
       return;
     }
 
-    if (row.type === "transfer") {
-      deleteTransfer(row.transferGroupId);
-    } else {
-      deleteTransaction(row.transaction.id);
-    }
+    const result =
+      row.type === "transfer"
+        ? deleteTransfer(row.transferGroupId)
+        : deleteTransaction(row.transaction.id);
 
-    if (editingId === row.id) {
+    setActionError(firstIssueMessage(result));
+
+    if (result.ok && editingId === row.id) {
       setEditingId(null);
     }
   }
@@ -403,8 +415,12 @@ export function TransactionsPage() {
       return;
     }
 
-    postExpectedOccurrence(occurrence);
-    setExpandedTransactionId(null);
+    const result = postExpectedOccurrence(occurrence);
+    setActionError(firstIssueMessage(result));
+
+    if (result.ok) {
+      setExpandedTransactionId(null);
+    }
   }
 
   const emptyStateMessage = hasActiveFilters
@@ -602,6 +618,11 @@ export function TransactionsPage() {
         </button>
       </div>
 
+      {actionError ? (
+        <div className="message-box message-box--error" role="alert">
+          {actionError}
+        </div>
+      ) : null}
 
       {activeTab === "activity" ? (
         <>

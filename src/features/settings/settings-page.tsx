@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from "react";
 
-import { useAppStore } from "../../app/store";
+import { useAppStore, type StoreResult } from "../../app/store";
+import { firstIssueMessage } from "../../app/store-issues";
 import {
   buildPersistedStateSnapshot,
   createEmptyPersistedState,
@@ -16,8 +17,8 @@ type DataManagementSectionProps = {
   transactions: PersistedState["transactions"];
   budgets: PersistedState["budgets"];
   recurringRules: PersistedState["recurringRules"];
-  replacePersistedState: (state: PersistedState) => void;
-  resetSeedData: () => void;
+  replacePersistedState: (state: PersistedState) => StoreResult;
+  resetSeedData: () => StoreResult;
 };
 
 function DataManagementSection(props: DataManagementSectionProps) {
@@ -68,9 +69,17 @@ function DataManagementSection(props: DataManagementSectionProps) {
         return;
       }
 
-      replacePersistedState(result.data);
-      setImportSuccess("backup imported successfully");
+      const replaced = replacePersistedState(result.data);
       event.target.value = "";
+
+      if (!replaced.ok) {
+        setImportError(
+          `backup not imported, nothing was changed: ${firstIssueMessage(replaced)}`
+        );
+        return;
+      }
+
+      setImportSuccess("backup imported successfully");
       return;
     }
 
@@ -112,9 +121,9 @@ function DataManagementSection(props: DataManagementSectionProps) {
             if (window.confirm(
                 "replace all data with the demo data? if you're signed in, this also replaces the data on your other devices."
               )) {
-              resetSeedData();
-              setImportError("");
-              setImportSuccess("seed data restored");
+              const reset = resetSeedData();
+              setImportError(firstIssueMessage(reset) ?? "");
+              setImportSuccess(reset.ok ? "seed data restored" : "");
             }
           }}
           className="button button--danger"

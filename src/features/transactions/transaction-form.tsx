@@ -9,6 +9,7 @@ import {
   getCategoryDisplayName,
   getSelectableCategories,
 } from "../../lib/categories";
+import { firstIssueMessage, type StoreResult } from "../../app/store-issues";
 import { makeId } from "../../lib/ids";
 import { formatCents, parseAmountInputToCents } from "../../lib/money";
 import type { TransactionFormProps, TransactionFormValues } from "../types";
@@ -303,11 +304,13 @@ export function TransactionForm(props: TransactionFormProps) {
       return;
     }
 
+    let result: StoreResult;
+
     try {
       if (isTransferMode) {
         const input = createTransferInput(values);
 
-        onSubmit({
+        result = onSubmit({
           mode: "transfer",
           transferGroupId:
             initialState?.mode === "transfer"
@@ -342,11 +345,19 @@ export function TransactionForm(props: TransactionFormProps) {
             initialState?.mode === "standard" ? initialState.transaction : undefined,
         });
 
-        onSubmit({
+        result = onSubmit({
           mode: "standard",
           transaction,
         });
       }
+
+      if (!result.ok) {
+        // Keep what the user typed; tell them why the save was refused.
+        setError(firstIssueMessage(result) ?? "couldn't save transaction");
+        return;
+      }
+
+      setError("");
 
       if (!initialState) {
         setValues(createTransactionFormValues(accounts, categories));

@@ -46,8 +46,8 @@ function ok(collections: StoreCollections): MutationResult {
   return { ok: true, collections };
 }
 
-function notFound(kind: string, id: string): MutationResult<never> {
-  return fail("not-found", `That ${kind} no longer exists (${id}).`);
+function notFound(kind: string): MutationResult<never> {
+  return fail("not-found", `that ${kind} no longer exists.`);
 }
 
 /** Factories throw on bad input; a mutation reports it as a store issue. */
@@ -56,10 +56,7 @@ function attempt<T>(build: () => T): { ok: true; value: T } | ReturnType<typeof 
     return { ok: true, value: build() };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return fail(
-      "invalid-input",
-      message.length > 0 ? message[0].toUpperCase() + message.slice(1) : message
-    );
+    return fail("invalid-input", message);
   }
 }
 
@@ -98,7 +95,7 @@ export function updateAccount(
     ...input.changes,
     updatedAt: context.now,
   }));
-  return accounts ? ok({ ...collections, accounts }) : notFound("account", input.id);
+  return accounts ? ok({ ...collections, accounts }) : notFound("account");
 }
 
 function removeTransactionsForDeletedAccount(
@@ -124,7 +121,7 @@ export function deleteAccount(
   input: { id: string }
 ): MutationResult {
   const accounts = removeById(collections.accounts, input.id);
-  if (!accounts) return notFound("account", input.id);
+  if (!accounts) return notFound("account");
 
   return ok({
     ...collections,
@@ -149,7 +146,7 @@ export function upsertAccountOpeningBalance(
   const { accountId, amountCents, date, note } = input;
 
   if (!collections.accounts.some((account) => account.id === accountId)) {
-    return notFound("account", accountId);
+    return notFound("account");
   }
 
   const isOpeningBalance = isOpeningBalanceFor(accountId);
@@ -204,6 +201,27 @@ export function createAccount(
   );
 }
 
+/**
+ * Account edits and their opening balance land together. `openingBalance:
+ * null` removes any opening balance.
+ */
+export function editAccount(
+  collections: StoreCollections,
+  input: { id: string; changes: Partial<Account>; openingBalance: OpeningBalanceInput | null },
+  context: MutationContext
+): MutationResult {
+  const updated = updateAccount(collections, { id: input.id, changes: input.changes }, context);
+  if (!updated.ok) return updated;
+
+  return input.openingBalance
+    ? upsertAccountOpeningBalance(
+        updated.collections,
+        { accountId: input.id, ...input.openingBalance },
+        context
+      )
+    : deleteAccountOpeningBalance(updated.collections, { accountId: input.id });
+}
+
 // ─── Categories ──────────────────────────────────────────────────────────────
 
 export function addCategory(collections: StoreCollections, category: Category): MutationResult {
@@ -220,7 +238,7 @@ export function updateCategory(
     ...input.changes,
     updatedAt: context.now,
   }));
-  return categories ? ok({ ...collections, categories }) : notFound("category", input.id);
+  return categories ? ok({ ...collections, categories }) : notFound("category");
 }
 
 export function archiveCategory(
@@ -244,7 +262,7 @@ export function unarchiveCategory(
     const { archivedAt: _archivedAt, ...rest } = category;
     return { ...rest, updatedAt: context.now };
   });
-  return categories ? ok({ ...collections, categories }) : notFound("category", input.id);
+  return categories ? ok({ ...collections, categories }) : notFound("category");
 }
 
 export function deleteCategory(
@@ -260,12 +278,12 @@ export function deleteCategory(
   if (inUse) {
     return fail(
       "category-in-use",
-      "This category is still used by transactions, budgets or recurring rules. Archive it instead."
+      "this category is still used by transactions, budgets or recurring rules. archive it instead."
     );
   }
 
   const categories = removeById(collections.categories, id);
-  return categories ? ok({ ...collections, categories }) : notFound("category", id);
+  return categories ? ok({ ...collections, categories }) : notFound("category");
 }
 
 // ─── Transactions ────────────────────────────────────────────────────────────
@@ -331,7 +349,7 @@ function withoutTransferGroup(transactions: Transaction[], transferGroupId: stri
 function transferPairMissing(transferGroupId: string): MutationResult<never> {
   return fail(
     "transfer-pair-missing",
-    `This transfer is missing one of its two sides (${transferGroupId}).`
+    `this transfer is missing one of its two sides (${transferGroupId}).`
   );
 }
 
@@ -340,7 +358,7 @@ export function addTransaction(
   transaction: Transaction
 ): MutationResult {
   if (transaction.kind === "transfer") {
-    return fail("invalid-input", "Transfers must be added as a transfer, not a single transaction.");
+    return fail("invalid-input", "transfers must be added as a transfer, not a single transaction.");
   }
   return ok({ ...collections, transactions: [...collections.transactions, transaction] });
 }
@@ -382,7 +400,7 @@ export function updateTransaction(
   context: MutationContext
 ): MutationResult {
   const existing = collections.transactions.find((transaction) => transaction.id === input.id);
-  if (!existing) return notFound("transaction", input.id);
+  if (!existing) return notFound("transaction");
 
   if (existing.kind === "transfer" && existing.transferGroupId) {
     const { fromTransaction, toTransaction } = getTransferPair(
@@ -431,7 +449,7 @@ export function deleteTransaction(
   input: { id: string }
 ): MutationResult {
   const existing = collections.transactions.find((transaction) => transaction.id === input.id);
-  if (!existing) return notFound("transaction", input.id);
+  if (!existing) return notFound("transaction");
 
   if (existing.kind === "transfer" && existing.transferGroupId) {
     return deleteTransfer(collections, { transferGroupId: existing.transferGroupId });
@@ -459,7 +477,7 @@ export function deleteTransfer(
 ): MutationResult {
   const transactions = withoutTransferGroup(collections.transactions, input.transferGroupId);
   if (transactions.length === collections.transactions.length) {
-    return notFound("transfer", input.transferGroupId);
+    return notFound("transfer");
   }
   return ok({ ...collections, transactions });
 }
@@ -475,12 +493,12 @@ export function postExpectedOccurrence(
       transaction.date === occurrence.date
   );
   if (alreadyPosted) {
-    return fail("already-posted", "This expected transaction has already been posted.");
+    return fail("already-posted", "this expected transaction has already been posted.");
   }
 
   if (occurrence.kind === "transfer") {
     if (!occurrence.toAccountId) {
-      return fail("invalid-input", "This recurring transfer has no destination account.");
+      return fail("invalid-input", "this recurring transfer has no destination account.");
     }
     const toAccountId = occurrence.toAccountId;
     const built = attempt(() =>
@@ -508,7 +526,7 @@ export function postExpectedOccurrence(
 // ─── Budgets ─────────────────────────────────────────────────────────────────
 
 function duplicateBudget(): MutationResult<never> {
-  return fail("duplicate-budget", "There is already a budget for this category in that month.");
+  return fail("duplicate-budget", "there is already a budget for this category in that month.");
 }
 
 export function addBudget(collections: StoreCollections, budget: Budget): MutationResult {
@@ -524,7 +542,7 @@ export function updateBudget(
   context: MutationContext
 ): MutationResult {
   const existing = collections.budgets.find((budget) => budget.id === input.id);
-  if (!existing) return notFound("budget", input.id);
+  if (!existing) return notFound("budget");
 
   const month = input.changes.month ?? existing.month;
   const categoryId = input.changes.categoryId ?? existing.categoryId;
@@ -545,7 +563,7 @@ export function deleteBudget(
   input: { id: string }
 ): MutationResult {
   const budgets = removeById(collections.budgets, input.id);
-  return budgets ? ok({ ...collections, budgets }) : notFound("budget", input.id);
+  return budgets ? ok({ ...collections, budgets }) : notFound("budget");
 }
 
 // ─── Recurring rules ─────────────────────────────────────────────────────────
@@ -569,7 +587,7 @@ export function updateRecurringRule(
   }));
   return recurringRules
     ? ok({ ...collections, recurringRules })
-    : notFound("recurring rule", input.id);
+    : notFound("recurring rule");
 }
 
 export function deleteRecurringRule(
@@ -579,7 +597,7 @@ export function deleteRecurringRule(
   const recurringRules = removeById(collections.recurringRules, input.id);
   return recurringRules
     ? ok({ ...collections, recurringRules })
-    : notFound("recurring rule", input.id);
+    : notFound("recurring rule");
 }
 
 export function generateRecurring(

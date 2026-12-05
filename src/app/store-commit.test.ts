@@ -35,7 +35,7 @@ describe("checkCollections", () => {
     if (result.ok) return;
     expect(result.issues[0]).toMatchObject({
       code: "invalid-data",
-      message: "Transaction category cat-salary must be a expense category",
+      message: "transaction category cat-salary must be a expense category",
     });
   });
 

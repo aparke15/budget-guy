@@ -36,5 +36,5 @@ export function fail(
 }
 
 export function firstIssueMessage(result: StoreResult<object>): string | null {
-  return result.ok ? null : (result.issues[0]?.message ?? "Couldn't save changes.");
+  return result.ok ? null : (result.issues[0]?.message ?? "couldn't save changes.");
 }

@@ -1,6 +1,6 @@
 import { TransactionForm } from "../../features/transactions/transaction-form";
 import type { TransactionFormSubmission } from "../../features/types";
-import { useAppStore } from "../store";
+import { useAppStore, type StoreResult } from "../store";
 import { Sheet } from "./sheet";
 
 type QuickAddSheetProps = {
@@ -15,23 +15,19 @@ export function QuickAddSheet({ onClose, onSaved }: QuickAddSheetProps) {
   const addTransaction = useAppStore((state) => state.addTransaction);
   const addTransfer = useAppStore((state) => state.addTransfer);
 
-  function handleSubmit(submission: TransactionFormSubmission) {
-    // Store actions reject invalid updates silently; compare before/after so
-    // a rejected save is reported instead of looking like it worked.
-    const before = useAppStore.getState().transactions;
+  function handleSubmit(submission: TransactionFormSubmission): StoreResult {
+    const result =
+      submission.mode === "transfer"
+        ? addTransfer(submission.input)
+        : addTransaction(submission.transaction);
 
-    if (submission.mode === "transfer") {
-      addTransfer(submission.input);
-    } else {
-      addTransaction(submission.transaction);
-    }
+    onSaved(result.ok);
 
-    const saved = useAppStore.getState().transactions !== before;
-    onSaved(saved);
-
-    if (saved) {
+    if (result.ok) {
       onClose();
     }
+
+    return result;
   }
 
   return (

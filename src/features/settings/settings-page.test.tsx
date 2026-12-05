@@ -84,8 +84,8 @@ function createStoreState(overrides: Partial<MockStoreState> = {}): MockStoreSta
     updateCategory: vi.fn(),
     archiveCategory: vi.fn(),
     unarchiveCategory: vi.fn(),
-    replacePersistedState: vi.fn(),
-    resetSeedData: vi.fn(),
+    replacePersistedState: vi.fn(() => ({ ok: true })),
+    resetSeedData: vi.fn(() => ({ ok: true })),
     ...overrides,
   };
 }
@@ -198,6 +198,33 @@ describe("settings page backup import", () => {
 
     expect(await screen.findByText("backup imported successfully")).toBeTruthy();
     expect(storeState.replacePersistedState).toHaveBeenCalledWith(replacement);
+  });
+
+  it("reports a backup the store refuses and leaves current data alone", async () => {
+    storeState.replacePersistedState = vi.fn(() => ({
+      ok: false,
+      issues: [{ code: "invalid-data", message: "budget category cat-gone must exist" }],
+    }));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    render(<SettingsPage />);
+
+    fireEvent.change(screen.getByLabelText("import json backup"), {
+      target: {
+        files: [
+          new File([JSON.stringify(createPersistedState())], "backup.json", {
+            type: "application/json",
+          }),
+        ],
+      },
+    });
+
+    expect(
+      await screen.findByText(
+        "backup not imported, nothing was changed: budget category cat-gone must exist"
+      )
+    ).toBeTruthy();
+    expect(screen.queryByText("backup imported successfully")).toBeNull();
   });
 
   it("rejects invalid backup files without replacing in-memory data", async () => {

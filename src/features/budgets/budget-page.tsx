@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 
-import { useAppStore } from "../../app/store";
+import { useAppStore, type StoreResult } from "../../app/store";
+import { firstIssueMessage } from "../../app/store-issues";
 import { getVisibleBudgetCategories } from "../../lib/categories";
 import { createBudget } from "../../lib/factories";
 import { getCurrentMonth } from "../../lib/dates";
@@ -22,6 +23,7 @@ export function BudgetPage() {
   // Only the amounts typed but not yet saved. Everything else shows the saved
   // budget, so data arriving from a sync never overwrites what you're typing.
   const [edits, setEdits] = useState<Record<string, string>>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [expandedBudgetCategoryId, setExpandedBudgetCategoryId] = useState<string | null>(null);
 
   const categories = useAppStore((state) => state.categories);
@@ -100,26 +102,19 @@ export function BudgetPage() {
     return currentCents !== existingCents;
   }
 
-  function saveCategoryBudget(categoryId: string) {
+  /** Saves one row; its draft is kept when the store refuses the save. */
+  function saveCategoryBudget(categoryId: string): StoreResult {
     const existing = budgetMap.get(categoryId);
-
     const plannedCents = getDraftCents(categoryId);
 
-    setEdits((current) => {
-      const { [categoryId]: _saved, ...rest } = current;
-      return rest;
-    });
+    let result: StoreResult = { ok: true };
 
     if (existing?.budgetId) {
       if (existing.plannedCents !== plannedCents) {
-        updateBudget(existing.budgetId, { plannedCents });
+        result = updateBudget(existing.budgetId, { plannedCents });
       }
-
-      return;
-    }
-
-    if (plannedCents !== 0) {
-      addBudget(
+    } else if (plannedCents !== 0) {
+      result = addBudget(
         createBudget({
           month,
           categoryId,
@@ -127,12 +122,27 @@ export function BudgetPage() {
         })
       );
     }
+
+    if (result.ok) {
+      setEdits((current) => {
+        const { [categoryId]: _saved, ...rest } = current;
+        return rest;
+      });
+    }
+
+    return result;
+  }
+
+  function saveBudgets(categoryIds: string[]) {
+    const failure = categoryIds
+      .map((categoryId) => saveCategoryBudget(categoryId))
+      .find((result) => !result.ok);
+
+    setSaveError(failure ? firstIssueMessage(failure) : null);
   }
 
   function saveAllBudgets() {
-    rows.forEach((row) => {
-      saveCategoryBudget(row.categoryId);
-    });
+    saveBudgets(rows.map((row) => row.categoryId));
   }
 
   function toggleExpandedBudgetRow(categoryId: string, forceExpanded = false) {
@@ -178,6 +188,12 @@ export function BudgetPage() {
           </button>
         </div>
       </div>
+
+      {saveError ? (
+        <div className="message-box message-box--error" role="alert">
+          {saveError}
+        </div>
+      ) : null}
 
       <div className="summary-grid">
         <div className="summary-card">
@@ -257,7 +273,7 @@ export function BudgetPage() {
                       <div className="table-actions">
                         <button
                           type="button"
-                          onClick={() => saveCategoryBudget(row.categoryId)}
+                          onClick={() => saveBudgets([row.categoryId])}
                           disabled={!dirty}
                           className={
                             dirty
@@ -371,7 +387,7 @@ export function BudgetPage() {
                       <div className="table-actions">
                         <button
                           type="button"
-                          onClick={() => saveCategoryBudget(row.categoryId)}
+                          onClick={() => saveBudgets([row.categoryId])}
                           disabled={!dirty}
                           className={
                             dirty

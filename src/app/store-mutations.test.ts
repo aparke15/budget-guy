@@ -123,6 +123,28 @@ describe("account mutations", () => {
     expect(issueCode(result)).toBe("not-found");
   });
 
+  it("edits an account and clears its opening balance in one step", () => {
+    const ctx = context();
+    const created = committed(
+      mutations.createAccount(
+        seed(),
+        { account: newAccount, openingBalance: { amountCents: 5000, date: "2026-05-01" } },
+        ctx
+      )
+    );
+
+    const edited = committed(
+      mutations.editAccount(
+        created,
+        { id: "acct-new", changes: { name: "renamed" }, openingBalance: null },
+        ctx
+      )
+    );
+
+    expect(edited.accounts.find((a) => a.id === "acct-new")?.name).toBe("renamed");
+    expect(edited.transactions.some((t) => t.accountId === "acct-new")).toBe(false);
+  });
+
   it("stamps updatedAt from the context on update", () => {
     const next = committed(
       mutations.updateAccount(seed(), { id: "acct-savings", changes: { name: "rainy day" } }, context())

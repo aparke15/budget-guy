@@ -1,6 +1,7 @@
 import { useMemo, useState, type SubmitEvent } from "react";
 
 import { useAppStore } from "../../app/store";
+import { firstIssueMessage, type StoreResult } from "../../app/store-issues";
 import { isCategoryArchived } from "../../lib/categories";
 import { createCategory } from "../../lib/factories";
 import { countTransactionCategoryUsageByCategoryId } from "../../lib/transaction-splits";
@@ -28,8 +29,8 @@ type CategoryManagementSectionProps = {
   budgetCounts: Record<string, number>;
   transactionCounts: Record<string, number>;
   recurringRuleCounts: Record<string, number>;
-  addCategory: (input: Category) => void;
-  updateCategory: (id: string, input: Partial<Category>) => void;
+  addCategory: (input: Category) => StoreResult;
+  updateCategory: (id: string, input: Partial<Category>) => StoreResult;
   onRequestArchive: (category: Category) => void;
   onRestore: (categoryId: string) => void;
 };
@@ -101,7 +102,13 @@ function CategoryManagementSection(props: CategoryManagementSectionProps) {
       return;
     }
 
-    addCategory(createCategory(createValues));
+    const result = addCategory(createCategory(createValues));
+
+    if (!result.ok) {
+      setCreateError(firstIssueMessage(result) ?? "couldn't save category");
+      return;
+    }
+
     setCreateValues(createCategoryFormValues());
   }
 
@@ -141,10 +148,16 @@ function CategoryManagementSection(props: CategoryManagementSectionProps) {
       return;
     }
 
-    updateCategory(editingId, {
+    const result = updateCategory(editingId, {
       name: editValues.name.trim(),
       kind: editValues.kind,
     });
+
+    if (!result.ok) {
+      setEditError(firstIssueMessage(result) ?? "couldn't save category");
+      return;
+    }
+
     setEditingId(null);
     setEditValues(createCategoryFormValues());
   }

@@ -37,6 +37,11 @@ type AppState = StoreCollections & {
     account: Account;
     openingBalance?: OpeningBalanceInput;
   }) => StoreResult;
+  editAccount: (input: {
+    id: string;
+    changes: Partial<Account>;
+    openingBalance: OpeningBalanceInput | null;
+  }) => StoreResult;
   updateAccount: (id: string, input: Partial<Account>) => StoreResult;
   deleteAccount: (id: string) => StoreResult;
   upsertAccountOpeningBalance: (
@@ -155,6 +160,8 @@ export const useAppStore = create<AppState>((set, get) => {
       commit("addAccount", (c) => mutations.addAccount(c, input)),
     createAccount: (input) =>
       commit("createAccount", (c, ctx) => mutations.createAccount(c, input, ctx)),
+    editAccount: (input) =>
+      commit("editAccount", (c, ctx) => mutations.editAccount(c, input, ctx)),
     updateAccount: (id, changes) =>
       commit("updateAccount", (c, ctx) => mutations.updateAccount(c, { id, changes }, ctx)),
     deleteAccount: (id) =>

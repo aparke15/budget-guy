@@ -9,10 +9,6 @@ export function sortTransactions(transactions: Transaction[]): Transaction[] {
   return [...transactions].sort((a, b) => b.date.localeCompare(a.date));
 }
 
-function capitalize(message: string): string {
-  return message.length > 0 ? message[0].toUpperCase() + message.slice(1) : message;
-}
-
 /**
  * The checks every commit runs before it lands: the whole snapshot must pass
  * the persisted-state schema, and transactions are put in canonical order.
@@ -34,7 +30,7 @@ export function checkCollections(
       issues: result.error.issues.map((issue) =>
         storeIssue(
           "invalid-data",
-          capitalize(issue.message),
+          issue.message,
           issue.path.filter(
             (segment): segment is string | number => typeof segment !== "symbol"
           )
