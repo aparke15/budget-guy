@@ -139,9 +139,9 @@ function DataManagementSection(props: DataManagementSectionProps) {
                 "erase all accounts, categories, transactions, budgets, and recurring rules? if you're signed in, this also erases them on your other devices. export a backup first if you might want them back."
               )
             ) {
-              replacePersistedState(createEmptyPersistedState());
-              setImportError("");
-              setImportSuccess("all data erased");
+              const erased = replacePersistedState(createEmptyPersistedState());
+              setImportError(firstIssueMessage(erased) ?? "");
+              setImportSuccess(erased.ok ? "all data erased" : "");
             }
           }}
           className="button button--danger"
