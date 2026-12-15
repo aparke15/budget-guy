@@ -171,18 +171,17 @@ export function createAuth({
     }
     // The server ended the session, or it ran out. Changes that never reached the server stay,
     // for the same person to sign back in to. Nothing else does.
-    const count = await data()
-      .unsavedChanges()
-      .catch(() => 0)
-    if (count > 0) {
-      notice = undefined
-      return signedOut({ email: owner.email, count })
-    }
     try {
+      const count = await data().unsavedChanges()
+      if (count > 0) {
+        notice = undefined
+        return signedOut({ email: owner.email, count })
+      }
       await data().clear()
       mark.remove()
     } catch {
-      // Still theirs, and still marked as theirs, so nobody else gets in until it has been cleared.
+      // It couldn't be cleared, or there's no telling whether that would lose something. It's still
+      // theirs, and still marked as theirs, so nobody else gets in until it has been cleared.
     }
     notice ??= 'you were signed out. sign in again to carry on.'
     signedOut()

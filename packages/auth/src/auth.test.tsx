@@ -628,6 +628,26 @@ describe('being signed out by the server', () => {
     expect(localStorage.getItem('app-outbox')).toBe('two commands')
   })
 
+  it("keeps everything when it can't tell whether changes are unsaved", async () => {
+    const device = fakeDevice()
+    openApp(device)
+    await signInWithCode()
+    await closeTabs()
+    const { cleared } = device
+    localStorage.setItem('app-outbox', 'some commands')
+    localStorage.setItem(FAKE_SESSION_KEY, server.storedSession(ANN, { expired: true }))
+    server.revokeSessions()
+    device.unsavedChanges = () => Promise.reject(new Error('the database is blocked'))
+    openApp(device)
+    await onSignIn()
+    expect(device.cleared).toBe(cleared)
+    expect(localStorage.getItem('app-outbox')).toBe('some commands')
+
+    // Still there for the same person.
+    await signInWithCode(ANN)
+    expect(localStorage.getItem('app-outbox')).toBe('some commands')
+  })
+
   it('discards them when someone else signs in, or when asked to', async () => {
     const device = fakeDevice()
     openApp(device)
