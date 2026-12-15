@@ -1,7 +1,7 @@
 name: test
 
-# Typecheck, lint, unit tests and build, for the current app (at the root) and for every workspace
-# package, and browser tests for the new app. No branch filter, so a pull request stacked on another
+# Typecheck, lint, unit tests and build, for the old app (at the root, in a check that branch
+# protection knows as "current app") and for every workspace package, and browser tests for the app. No branch filter, so a pull request stacked on another
 # one is checked too.
 on:
   pull_request:

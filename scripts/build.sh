@@ -1,12 +1,12 @@
 #!/bin/sh
 # Builds dist/, which is what Cloudflare Pages serves.
 #
-# One Pages project deploys this repo, and it has one build command for every branch. main is the
-# live site, so it stays the current app until the rebuild replaces it. On Pages, every other branch
-# is a preview of the new app. Anywhere else, CI included, this builds the current app.
+# On Pages that's the new app, on every branch: main is the live site, and the others are previews.
+# Anywhere else, CI included, this builds the app it replaced, which stays here until it's clear
+# that nobody needs to go back to it.
 set -e
 
-if [ "$CF_PAGES" = 1 ] && [ -n "$CF_PAGES_BRANCH" ] && [ "$CF_PAGES_BRANCH" != main ]; then
+if [ "$CF_PAGES" = 1 ]; then
   pnpm --filter @app/budget build
   rm -rf dist
   cp -R apps/budget/dist dist

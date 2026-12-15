@@ -1,30 +1,30 @@
 # budget guy
 
-A personal budgeting app. It is being rebuilt in place, so two things live here at once:
+A personal budgeting app. It was rebuilt in place, so for now two things live here at once:
 
 | Where | What |
 | --- | --- |
-| the root: `src/`, `public/`, `index.html`, `vite.config.ts` | the current app, which is what's live |
-| `apps/*`, `packages/*`, `supabase` | the rebuild, as a pnpm workspace |
+| `apps/*`, `packages/*`, `supabase` | the app, which is what's live, as a pnpm workspace |
+| the root: `src/`, `public/`, `index.html`, `vite.config.ts` | the old app, which it replaced |
 
-The current app stays at the root and keeps working as it is until the rebuild replaces it. `main` deploys it.
+One Cloudflare Pages project builds the app, with `pnpm build` at the root (see `scripts/build.sh`): `main` is the live site, and every other branch is a preview.
 
-One Cloudflare Pages project builds both, with `pnpm build` at the root: `main` is the current app, and every other branch is a preview of the new one (see `scripts/build.sh`).
+The old app stays here, and CI still checks it, until it's clear that nobody needs to go back to it. To go back, revert the commit that changed `scripts/build.sh`, or roll back to an older deployment in the Pages project. Phones that have the app installed are offered either one as an update, and what the old app saved on a device is left alone.
 
 ## Commands
 
 `pnpm install` once, at the root, installs everything.
 
-| | Current app | Workspace packages |
+| | Old app | Workspace packages |
 | --- | --- | --- |
 | Typecheck | `pnpm typecheck` | `pnpm -r run typecheck` |
 | Lint | `pnpm lint` | `pnpm -r run lint` |
 | Test | `pnpm test:run` | `pnpm -r run test` |
 | Build | `pnpm build` | `pnpm -r --if-present run build` |
 
-For one package: `pnpm --filter @kit/theme test`. The new app also has [browser tests](#browser-tests).
+For one package: `pnpm --filter @kit/theme test`. The app also has [browser tests](#browser-tests).
 
-To work on the new app, run `pnpm dev` in `apps/budget`. `pnpm preview` there builds it and serves it the way Cloudflare does, with its headers, redirects and 404s.
+To work on the app, run `pnpm dev` in `apps/budget`. `pnpm preview` there builds it and serves it the way Cloudflare does, with its headers, redirects and 404s.
 
 ## Packages
 
@@ -36,7 +36,7 @@ To work on the new app, run `pnpm dev` in `apps/budget`. `pnpm preview` there bu
 | `@kit/platform` | What every app needs around it: Vite plugins for security headers, the privacy page and installing as an app, and what to do when part of the app won't load. |
 | `@kit/testing` | For tests only: the real migrations running in PGlite, and a fake Supabase in front of them that `supabase-js` can't tell from a project. |
 
-### Settings for the new app
+### Settings for the app
 
 A build reads these from its environment. All of them end up in the page, so none is a secret. Without the first two the app still opens, and says that sign-in isn't set up.
 
@@ -53,7 +53,7 @@ Why things are the way they are: [`docs/adr/`](docs/adr/).
 
 ## Browser tests
 
-Playwright runs the new app in Chromium and WebKit at phone size. It tests the build, served by Wrangler the way Cloudflare Pages serves it, so headers, 404s and the service worker are the real ones. The tests are in `apps/budget/e2e/`, named `*.e2e.ts`.
+Playwright runs the app in Chromium and WebKit at phone size. It tests the build, served by Wrangler the way Cloudflare Pages serves it, so headers, 404s and the service worker are the real ones. The tests are in `apps/budget/e2e/`, named `*.e2e.ts`.
 
 ```sh
 pnpm --filter @app/budget exec playwright install chromium webkit   # once, and after Playwright is updated

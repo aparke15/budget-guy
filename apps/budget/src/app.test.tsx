@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { emptyServer } from './empty-server.ts'
 import { openApp } from './screens/testing.tsx'
@@ -29,6 +29,19 @@ it('opens each tab from the tab bar and marks it', async () => {
 it('opens a page straight from its address', async () => {
   await open('/plan')
   expect(await screen.findByRole('heading', { level: 1, name: 'plan' })).toBeTruthy()
+})
+
+it('finds its way from the addresses of the app before it', async () => {
+  for (const [from, to] of [
+    ['/transactions', '/accounts'],
+    ['/budgets', '/plan'],
+    ['/categories', '/more/categories'],
+    ['/settings', '/more'],
+  ]) {
+    const { router } = await open(from)
+    await waitFor(() => expect(router.state.location.pathname).toBe(to))
+    cleanup()
+  }
 })
 
 it('says so when there is nothing at an address', async () => {
