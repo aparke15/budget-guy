@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // apps/, packages/ and supabase/ are linted by their own configs (see eslint.base.js).
+  globalIgnores(['dist', 'apps', 'packages', 'supabase']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

@@ -1,0 +1,76 @@
+name: test
+
+# Typecheck, lint, unit tests and build, for the current app (at the root) and for every workspace
+# package. No branch filter, so a pull request stacked on another one is checked too.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push to a pull request cancels the run for the one before.
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Not in package.json's packageManager field: the host that builds the live site would switch to
+  # that version too.
+  PNPM_VERSION: 12.29.0
+
+jobs:
+  current-app:
+    name: current app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test:run
+      - run: pnpm build
+
+  workspace:
+    name: workspace
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # `pnpm -r run` skips a package without the script, so a missing one would pass unnoticed.
+      - name: every package has typecheck, lint and test scripts
+        run: |
+          shopt -s nullglob
+          status=0
+          for manifest in apps/*/package.json packages/*/package.json supabase/package.json; do
+            [ -f "$manifest" ] || continue
+            for script in typecheck lint test; do
+              jq -e --arg s "$script" '.scripts[$s]' "$manifest" > /dev/null && continue
+              echo "::error file=$manifest::needs a \"$script\" script"
+              status=1
+            done
+          done
+          exit $status
+      # These cover apps/*, packages/* and supabase, not the root. New packages need no edit here.
+      - run: pnpm -r run typecheck
+      - run: pnpm -r run lint
+      - run: pnpm -r run test
+      - run: pnpm -r --if-present run build
