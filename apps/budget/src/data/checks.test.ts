@@ -1,12 +1,13 @@
 import type { PGlite } from '@kit/testing'
 import { beforeAll, expect, it } from 'vitest'
-import { checkAccount, checkCategory, checkPost, checkRule, checkTransaction } from './checks.ts'
+import { checkAccount, checkCategory, checkPlan, checkPost, checkRule, checkTransaction } from './checks.ts'
 import {
   postOccurrence,
   saveAccount,
   saveCategory,
   saveRule,
   saveTransaction,
+  setPlan,
   type AccountInput,
   type CategoryInput,
   type Command,
@@ -191,4 +192,16 @@ it('checks a posted occurrence the way the server does', async () => {
     expect(found.length === 0).toBe(isFine)
   }
   expect(checkPost(rent[0]!, { amount_cents: -95, date: '' })).toMatchObject([{ path: ['date'] }])
+})
+
+it('checks planned amounts the way the server does', async () => {
+  const ids = await Promise.all(['a', 'b', 'c', 'd'].map(async (name) => (await made(saveCategory(ledgerId, { name, kind: 'expense' }))).category!.id))
+  const check = async (...cents: number[]) => {
+    const amounts = cents.map((planned_cents, i) => ({ category_id: ids[i]!, planned_cents }))
+    const found = checkPlan(amounts)
+    expect(found).toEqual(await refusal(setPlan(ledgerId, '2026-12-01', amounts)))
+    return found.length
+  }
+  expect(await check(0, -1, 10_000_000_000_001, 5)).toBe(2)
+  expect(await check(0, 1, 10_000_000_000_000, 5)).toBe(0)
 })

@@ -10,6 +10,8 @@ export const emptyServer = (): Server => ({
   pending: () => Promise.resolve([]),
   skips: () => Promise.resolve([]),
   projections: () => Promise.resolve([]),
+  plan: () => Promise.resolve([]),
+  actuals: () => Promise.resolve([]),
   register: () => Promise.resolve([]),
   version: () => Promise.resolve(null),
   command: () => Promise.reject(new Error('this test was not meant to change anything')),

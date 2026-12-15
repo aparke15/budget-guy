@@ -53,7 +53,7 @@ export function CategorySelect({ control, value, onChange, isIncoming }: SelectP
         <option value="" disabled>
           pick a category
         </option>
-        {byGroup(main).map(([group, some]) =>
+        {byGroup(main, (category) => category.group_name).map(([group, some]) =>
           group === null ? (
             options(some)
           ) : (

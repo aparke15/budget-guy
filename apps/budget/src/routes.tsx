@@ -19,7 +19,7 @@ export const createRoutes = (theme: ThemeController): RouteObject[] => [
           { path: 'accounts', lazy: async () => ({ Component: (await import('./screens/accounts.tsx')).Accounts }) },
           { path: 'accounts/:accountId', lazy: async () => ({ Component: (await import('./screens/account.tsx')).Account }) },
           { path: 'accounts/:accountId/recurring', lazy: async () => ({ Component: (await import('./screens/account-recurring.tsx')).AccountRecurring }) },
-          { path: 'plan', lazy: async () => ({ Component: (await import('./screens/plan.tsx')).Plan }) },
+          { path: 'plan/:month?', lazy: async () => ({ Component: (await import('./screens/plan.tsx')).Plan }) },
           {
             path: 'more',
             lazy: async () => {

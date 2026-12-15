@@ -14,6 +14,21 @@ const DAY_MS = 86_400_000
 
 export const addDays = (date: string, days: number): string => new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10)
 
+/** The first day of the month a date is in, which is how a month is given. */
+export const monthOf = (date: string): string => `${date.slice(0, 7)}-01`
+
+export function addMonths(month: string, months: number): string {
+  const first = new Date(month)
+  first.setUTCMonth(first.getUTCMonth() + months)
+  return first.toISOString().slice(0, 10)
+}
+
+/** A month to read, such as "december", with the year when it isn't this one. */
+export function formatMonth(month: string, today: string): string {
+  const year = month.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric'
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year }).format(Date.parse(month)).toLowerCase()
+}
+
 const DAYS: Record<number, string> = { [-1]: 'yesterday', 0: 'today', 1: 'tomorrow' }
 
 /** A date to read, such as "today" or "fri, dec 18", with the year when it isn't this one. */

@@ -1,7 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { deleteTransaction, postOccurrence, removeRule, saveRule, saveTransaction, skipOccurrence, stopRule, toTransaction, unskipOccurrence, type Command } from './commands.ts'
+import {
+  deleteTransaction,
+  postOccurrence,
+  removeRule,
+  saveRule,
+  saveTransaction,
+  setPlan,
+  skipOccurrence,
+  stopRule,
+  toTransaction,
+  unskipOccurrence,
+  type Command,
+} from './commands.ts'
 import type { Entry } from './device.ts'
-import { accountsChangedSince, pendingWithChanges, projectionsChangedSince, registerWithChanges, skipsWithChanges, withChanges } from './overlay.ts'
+import {
+  accountsChangedSince,
+  actualsChangedSince,
+  pendingWithChanges,
+  planWithChanges,
+  projectionsChangedSince,
+  registerWithChanges,
+  skipsWithChanges,
+  withChanges,
+} from './overlay.ts'
 import type { Occurrence, RecurringRule, RegisterRow, Rows, Snapshot, Transaction } from './rows.ts'
 
 const CHECKING = 'checking'
@@ -62,6 +83,9 @@ describe('a change laid over what was read', () => {
   })
 })
 
+const sent = (...commands: Command[]): Entry[] =>
+  commands.map(({ name, args, rows }, seq) => ({ seq, id: String(seq), name, args, record: '', rows, madeAt: 0, state: 'waiting' }))
+
 describe('what is pending, with this device\'s changes', () => {
   const rent = saveRule('ledger', {
     ...{ account_id: CHECKING, kind: 'standard', name: 'rent', category_id: 'home', amount_cents: -100 },
@@ -72,8 +96,6 @@ describe('what is pending, with this device\'s changes', () => {
     return { rule_id, occurrence_date, kind, name, payee, account_id, to_account_id, category_id, amount_cents, posting }
   }
   const [november, december, january] = [on('2026-11-01'), on('2026-12-01'), on('2027-01-01')]
-  const sent = (...commands: Command[]): Entry[] =>
-    commands.map(({ name, args, rows }, seq) => ({ seq, id: String(seq), name, args, record: '', rows, madeAt: 0, state: 'waiting' }))
   const dates = (...commands: Command[]) =>
     pendingWithChanges({ asOf: READ_AT, rows: [november, december, january] }, sent(...commands)).map((row) => row.occurrence_date)
   const edited = (change: Partial<RecurringRule>) => saveRule('ledger', { ...rent, ...change }, rent)
@@ -107,5 +129,30 @@ describe('what is pending, with this device\'s changes', () => {
     const skips = (...commands: Command[]) => skipsWithChanges({ asOf: READ_AT, rows: [{ rule_id: rent.id, occurrence_date: '2026-11-01' }] }, sent(...commands)).map((skip) => skip.occurrence_date)
     expect(skips(skipOccurrence(december))).toEqual(['2026-11-01', '2026-12-01'])
     expect(skips(skipOccurrence(december), unskipOccurrence(december), unskipOccurrence(november))).toEqual([])
+  })
+})
+
+describe("a month's plan, with this device's changes", () => {
+  const [DECEMBER, JANUARY] = ['2026-12-01', '2027-01-01']
+  const [food] = setPlan('ledger', DECEMBER, [{ category_id: 'food', planned_cents: 40_000 }]).rows.plan!
+  const amounts = (...commands: Command[]) =>
+    [...planWithChanges({ asOf: READ_AT, rows: [food!] }, sent(...commands), DECEMBER).values()].map((row) => [row.category_id, row.planned_cents, row.waiting])
+
+  it('covers the amounts that were changed, in that month', () => {
+    const edit = setPlan('ledger', DECEMBER, [
+      { category_id: 'food', planned_cents: 45_000, before: food! },
+      { category_id: 'rent', planned_cents: 90_000 },
+    ])
+    expect(amounts()).toEqual([['food', 40_000, undefined]])
+    expect(amounts(edit, setPlan('ledger', JANUARY, [{ category_id: 'pay', planned_cents: 1 }]))).toEqual([
+      ['food', 45_000, true],
+      ['rent', 90_000, true],
+    ])
+  })
+
+  it('knows when what happened is missing something', () => {
+    const transfer = saveTransaction('ledger', { kind: 'transfer', date: DECEMBER, lines: [{ account_id: 'a', amount_cents: -1 }, { account_id: 'b', amount_cents: 1 }] })
+    expect(actualsChangedSince(READ_AT, sent(transfer))).toBe(false)
+    expect(actualsChangedSince(READ_AT, [entry(made('lunch', DECEMBER))])).toBe(true)
   })
 })

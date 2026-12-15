@@ -143,7 +143,25 @@ export interface Projection {
   low_date: string
 }
 
-/** What a command changed, by table name. A list of changed records has at most one of each today. */
+/** What a person means to spend or earn in a category in a month. It has no id: it's a category and a month. */
+export interface PlannedAmount {
+  ledger_id: string
+  category_id: string
+  /** The month's first day. */
+  month: string
+  planned_cents: number
+  version: number
+  updated_at: string
+}
+
+/** What really happened in a category in a month, up to today. */
+export interface Actual {
+  category_id: string
+  /** Money spent for an expense category, and earned for an income one. A refund can take it below zero. */
+  actual_cents: number
+}
+
+/** What a command changed, by table name. */
 export interface Rows {
   account?: Account
   category?: Category
@@ -153,6 +171,8 @@ export interface Rows {
   occurrence_skip?: OccurrenceSkip
   /** A skip that was undone. */
   deleted_occurrence_skip?: OccurrenceSkip
+  /** Amounts for one month, at most one for a category. */
+  plan?: PlannedAmount[]
 }
 
 export interface Issue {

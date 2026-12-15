@@ -1,14 +1,16 @@
 import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery, type FetchQueryOptions, type InfiniteData } from '@tanstack/react-query'
 import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { Budget } from './budget.ts'
-import { addDays, todayIn } from '../dates.ts'
-import { checkAccount, checkCategory, checkPost, checkRule, checkTransaction } from './checks.ts'
+import { addDays, addMonths, monthOf, todayIn } from '../dates.ts'
+import { checkAccount, checkCategory, checkPlan, checkPost, checkRule, checkTransaction } from './checks.ts'
 import * as commands from './commands.ts'
 import { isSetAside, type Entry } from './device.ts'
 import type { Outcome, OutboxState } from './outbox.ts'
 import {
   accountsChangedSince,
+  actualsChangedSince,
   pendingWithChanges,
+  planWithChanges,
   projectionsChangedSince,
   registerWithChanges,
   skipsWithChanges,
@@ -24,6 +26,7 @@ import type {
   Ledger,
   Occurrence,
   OccurrenceSkip,
+  PlannedAmount,
   Projection,
   RecurringRule,
   RegisterRow,
@@ -82,6 +85,12 @@ const skipsQuery = (server: Server, ledgerId: string) =>
 
 const projectionsQuery = (server: Server, ledgerId: string) =>
   queryOptions({ queryKey: ['projections', ledgerId], queryFn: () => snapshot(server.projections(ledgerId)) })
+
+const planQuery = (server: Server, ledgerId: string, month: string) =>
+  queryOptions({ queryKey: ['plan', ledgerId, month], queryFn: () => snapshot(server.plan(ledgerId, month)) })
+
+const actualsQuery = (server: Server, ledgerId: string, month: string) =>
+  queryOptions({ queryKey: ['actuals', ledgerId, month], queryFn: () => snapshot(server.actuals(ledgerId, month)) })
 
 const registerQuery = (server: Server, ledgerId: string, accountId: string) =>
   infiniteQueryOptions({
@@ -211,6 +220,31 @@ export function useProjections(): Read<Map<string, Projection & { outdated: bool
   return { data: projections, stuck: isError || isPaused, asOf: data?.asOf }
 }
 
+/** What's planned in a month, by category. The month is its first day. */
+export function usePlan(month: string): Read<Map<string, Shown<PlannedAmount>>> {
+  const { budget, ledger } = useBudget()
+  const { data, isError, isPaused } = useQuery(planQuery(budget.server, ledger.id, month), budget.queries)
+  const { entries } = useEntries()
+  const plan = useMemo(() => data && planWithChanges(data, entries, month), [data, entries, month])
+  return { data: plan, stuck: isError || isPaused, asOf: data?.asOf }
+}
+
+/** What happened in a month up to today, in cents by category. `outdated` is as in `useBalances`, for all of it. */
+export function useActuals(month: string): Read<{ cents: Map<string, number>; outdated: boolean }> {
+  const { budget, ledger } = useBudget()
+  const { data, isError, isPaused } = useQuery(actualsQuery(budget.server, ledger.id, month), budget.queries)
+  const { entries } = useEntries()
+  const actuals = useMemo(
+    () =>
+      data && {
+        cents: new Map(data.rows.map((row) => [row.category_id, row.actual_cents])),
+        outdated: actualsChangedSince(data.asOf, entries),
+      },
+    [data, entries],
+  )
+  return { data: actuals, stuck: isError || isPaused, asOf: data?.asOf }
+}
+
 /** An account's transactions, newest first. `more` loads older ones, and is missing when there are none. */
 export function useRegister(accountId: string): Read<ShownRegisterRow[]> & { more?: () => void; loadingMore: boolean } {
   const { budget, ledger } = useBudget()
@@ -286,6 +320,11 @@ export function useOfflineCopies(): void {
     copy(pendingQuery(server, ledger))
     copy(skipsQuery(server, ledger.id))
     copy(projectionsQuery(server, ledger.id))
+    const month = monthOf(todayIn(ledger.time_zone))
+    for (const each of [month, addMonths(month, -1)]) {
+      copy(planQuery(server, ledger.id, each))
+      copy(actualsQuery(server, ledger.id, each))
+    }
     for (const { id } of accounts.rows) {
       const register = registerQuery(server, ledger.id, id)
       if (isMissing(register.queryKey)) void queries.prefetchInfiniteQuery(register)
@@ -379,6 +418,7 @@ export function useCommands() {
         send(commands.postOccurrence(ledger.id, occurrence, input), checkPost(occurrence, input)),
       skipOccurrence: (occurrence: OccurrenceSkip) => send(commands.skipOccurrence(occurrence)),
       unskipOccurrence: (occurrence: OccurrenceSkip) => send(commands.unskipOccurrence(occurrence)),
+      setPlan: (month: string, amounts: commands.PlanInput[]) => send(commands.setPlan(ledger.id, month, amounts), checkPlan(amounts)),
     }
   }, [budget, ledger.id])
 }
