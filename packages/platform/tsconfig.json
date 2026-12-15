@@ -1,0 +1,9 @@
+{
+  // What runs in a browser or in the Worker. The Vite plugins run in Node: see tsconfig.vite.json.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "vite-plugin-pwa/vanillajs"]
+  },
+  "include": ["src/client", "src/worker.ts", "src/worker.test.ts", "src/vite/repair.test.ts"]
+}
