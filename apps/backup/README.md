@@ -39,17 +39,17 @@ Once the copy is stored, the run also calls `budget.confirm_export()`, which is 
 
 Run these in `apps/backup`. `pnpm wrangler login` first.
 
-1. Create the bucket and its rules. A new bucket is private: leave its public development URL and custom domains off.
+1. Turn R2 on for the account, once, on the R2 page of the Cloudflare dashboard. Until then no bucket can be created. Then create the bucket and its rules; Wrangler asks before it replaces the rules a new bucket comes with, and the answer is yes. A new bucket is private: leave its public development URL and custom domains off.
 
    ```sh
-   pnpm wrangler r2 bucket create budget-backups
+   pnpm wrangler r2 bucket create budget-backups --update-config=false
    pnpm wrangler r2 bucket lifecycle set budget-backups --file lifecycle.json
    pnpm wrangler r2 bucket lifecycle list budget-backups
    ```
 
    To use another name, change it in `wrangler.jsonc` too.
 
-2. In Supabase, check that the migrations are applied and that `budget` is one of the schemas the API serves ([the database's README](../../supabase/README.md#letting-the-app-reach-it)). Then make a secret key for this job alone (Settings, API keys), so it can be replaced without touching anything else. The older `service_role` key works too.
+2. In Supabase, check that the migrations are applied and that `budget` is one of the schemas the API serves ([the database's README](../../supabase/README.md#letting-the-app-reach-it)). Then make a secret key for this job alone (Settings, API keys), so it can be replaced without touching anything else. Don't use the older `service_role` key: Supabase is retiring it.
 
 3. Put both settings in `.dev.vars`, which git ignores:
 
@@ -58,7 +58,7 @@ Run these in `apps/backup`. `pnpm wrangler login` first.
    SUPABASE_SECRET_KEY=sb_secret_…
    ```
 
-4. Try it. This reads the real database and writes to a bucket on this machine, under `.wrangler/`:
+4. Try it. This exports the real database, which notes there that a backup was made, and writes the copy to a bucket on this machine, under `.wrangler/`:
 
    ```sh
    pnpm wrangler dev
@@ -73,6 +73,8 @@ Run these in `apps/backup`. `pnpm wrangler login` first.
    ```sh
    pnpm wrangler deploy --secrets-file .dev.vars
    ```
+
+   Then delete `.dev.vars`. The Worker has its own copy, and the key can read and change everyone's data.
 
 6. Create the check at the monitor and give the Worker its URL: `pnpm wrangler secret put HEARTBEAT_URL`.
 

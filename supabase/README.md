@@ -47,9 +47,10 @@ What the app reads, all as the caller. `from_date` and `to_date` are both includ
 
 ### The job that posts automatic rules
 
-`budget.post_due_occurrences()` posts what rules with `posting = 'auto'` have due, by the date in each ledger's time zone. Only `service_role` and the database owner can run it. Nothing schedules it yet: PGlite has no `pg_cron`, so no migration can set it up and be tested. To turn it on, enable the `pg_cron` extension in the project and run this once, as `postgres`:
+`budget.post_due_occurrences()` posts what rules with `posting = 'auto'` have due, by the date in each ledger's time zone. Only `service_role` and the database owner can run it. The migrations don't schedule it: PGlite has no `pg_cron`, so no migration can set it up and be tested. To turn it on, run this once in the project, as `postgres`:
 
 ```sql
+create extension if not exists pg_cron with schema pg_catalog;
 select cron.schedule('budget-post-due-occurrences', '*/15 * * * *', 'select budget.post_due_occurrences()');
 ```
 
