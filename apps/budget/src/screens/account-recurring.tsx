@@ -5,7 +5,7 @@ import { useAccounts, useRules } from '../data/hooks.ts'
 import { Freshness } from '../freshness.tsx'
 import { RuleList } from '../rules/rule-list.tsx'
 import { RuleSheet } from '../rules/rule-sheet.tsx'
-import { touches } from '../rules/schedule.ts'
+import { touches } from '../data/schedule.ts'
 import { NotFound } from './problems.tsx'
 import { Empty, Screen } from './screen.tsx'
 

@@ -10,7 +10,7 @@ import type { Shown } from '../data/overlay.ts'
 import type { Account as AccountRecord } from '../data/rows.ts'
 import { Freshness, Late } from '../freshness.tsx'
 import { formatCents } from '../money.ts'
-import { touches } from '../rules/schedule.ts'
+import { touches } from '../data/schedule.ts'
 import { NotFound } from './problems.tsx'
 import { RowLink, Screen } from './screen.tsx'
 

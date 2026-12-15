@@ -2,7 +2,7 @@ import type { RuleInput } from '../data/commands.ts'
 import type { Frequency, Issue, RecurringRule } from '../data/rows.ts'
 import { parseCents, typedCents } from '../money.ts'
 import type { Side } from '../transactions/values.ts'
-import { dayOf, isLastOfMonth, nextOn, weekdayOf } from './schedule.ts'
+import { dayOf, isLastOfMonth, nextOn, weekdayOf } from '../data/schedule.ts'
 
 /** What's in the form, as typed and picked. Nothing picked is ''. */
 export interface Values {

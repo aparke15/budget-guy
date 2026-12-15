@@ -7,7 +7,7 @@ import type { RecurringRule } from '../data/rows.ts'
 import { todayIn } from '../dates.ts'
 import { Late } from '../freshness.tsx'
 import { RuleSheet } from './rule-sheet.tsx'
-import { describeSchedule } from './schedule.ts'
+import { describeSchedule } from './describe.ts'
 
 /** Some of the recurring rules, as `accountId` sees them. A tap opens one to edit. */
 export function RuleList({ rules, accountId }: { rules: Shown<RecurringRule>[]; accountId: string }) {
