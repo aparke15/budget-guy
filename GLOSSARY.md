@@ -17,3 +17,105 @@ _Avoid_: save, write, set
 **Store issue**:
 The reason a commit was rejected, carried as a stable code plus a sentence a user can read.
 _Avoid_: error, validation error, zod issue
+
+### The ledger
+
+**Ledger**:
+Everything one budget holds: its accounts, categories and transactions, in one currency and one time zone. A person owns exactly one.
+_Avoid_: budget (the planned amount for a category in a month), workspace, household
+
+**Member**:
+Someone who can read and change a ledger. The owner is the member it belongs to: it is deleted with them.
+_Avoid_: user, collaborator
+
+**Account**:
+A place money is kept or owed: checking, savings, cash or a credit card. It has no stored balance.
+_Avoid_: wallet
+
+**Category**:
+What a line was for, or where it came from. Each one is either income or expense.
+_Avoid_: tag, envelope
+
+**Transaction**:
+One thing that happened to money on one date, made of one or more lines. Its kind is standard, transfer, opening balance or adjustment. In the database it is a `txn`.
+_Avoid_: entry, record, posting
+
+**Line**:
+One amount on one account, with a category if its transaction's kind calls for one. Lines are the only place an amount is stored.
+_Avoid_: leg, split (a whole transaction), row
+
+**Split**:
+A standard transaction with more than one line: one payment on one account, shared out between categories.
+_Avoid_: split transaction, child transaction
+
+**Transfer**:
+A transaction with exactly two lines, on different accounts of the same ledger, that add up to zero.
+_Avoid_: transfer pair, transfer group
+
+**Opening balance**:
+A transaction with one line that says what an account held when it was added. An account has at most one.
+_Avoid_: starting balance, initial balance
+
+**Adjustment**:
+A transaction with one line that brings an account's balance back in step with the real one.
+_Avoid_: correction, reconciliation
+
+**Archive**:
+To stop offering an account or category for new transactions. Its history and balance stay, and it can come back.
+_Avoid_: delete, hide, close
+
+**Delete**:
+To take a transaction out of every balance and list. It can be restored.
+_Avoid_: remove, archive (accounts and categories are archived)
+
+### Balances
+
+**Today**:
+The current date in the ledger's time zone, whatever the device says.
+_Avoid_: now, local date
+
+**Current balance**:
+What an account holds today: the sum of its lines dated today or earlier, opening balance included.
+_Avoid_: ledger balance, actual balance
+
+**Cleared**:
+Said of a transaction that has shown up on the bank's side.
+_Avoid_: posted (that is turning an expected transaction into a real one), reconciled, settled
+
+**Cleared balance**:
+The sum of an account's lines on cleared transactions, whatever their dates.
+_Avoid_: bank balance
+
+**Register**:
+An account's transactions in date order, each with the balance after it.
+_Avoid_: history, statement, feed
+
+### Commands
+
+**Command**:
+The only way to change a ledger: a database function that checks membership, then does all of its work or none of it.
+_Avoid_: RPC, mutation (the current app's word), action
+
+**Refusal**:
+A command's answer when it can't be done: one or more issues, with nothing changed. It is final, so trying again is a new command.
+_Avoid_: error, failure
+
+**Issue**:
+One reason in a refusal: a stable code, a sentence a person can read, and the path of the input it is about.
+_Avoid_: error, validation error
+
+**Replay**:
+The same command sent again with the same command id, because the first answer never arrived. It changes nothing and returns the first answer.
+_Avoid_: retry, duplicate
+
+**Version**:
+How many times a record has been saved. An edit names the version it was made from.
+_Avoid_: revision, etag
+
+**Stale**:
+Said of an edit made from a version that is no longer the latest. It is refused.
+_Avoid_: conflict, outdated
+
+**Export**:
+Every row of every ledger as one file, which can be restored into an empty database.
+_Avoid_: snapshot (the current app's synced copy), dump

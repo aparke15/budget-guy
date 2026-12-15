@@ -1,7 +1,7 @@
 import { addUser, asAnon, asService, asUser, rpc, startDatabase, type PGlite } from '@kit/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { call, ensureLedger, everyRow, newId, read } from './helpers.ts'
+import { call, day, ensureLedger, everyRow, newId, openBudget, read } from './helpers.ts'
 
 type Backup = { schema_version: number; exported_at: string; tables: Record<string, unknown[]> }
 
@@ -15,10 +15,28 @@ let her: string
 let deletion: string
 let backup: Backup
 
+/** What the app shows `user`: every balance, and the register. */
+const numbers = async (pg: PGlite, user: string) => ({
+  balances: await read(pg, user, 'select * from budget.account_balance order by account_id'),
+  register: await read(pg, user, 'select * from budget.account_register order by account_id, position'),
+})
+
 beforeAll(async () => {
   source = await startDatabase()
-  ;[me, her] = [await addUser(source), await addUser(source)]
-  await ensureLedger(source, me, 'America/New_York')
+  const b = await openBudget(source, 'America/New_York')
+  me = b.user
+  // A deleted opening balance next to the one that replaced it: only one of them counts.
+  const replaced = await b.save({ kind: 'opening', date: day(-40), lines: [b.line(b.checking, 1)] })
+  await call(source, me, 'delete_transaction', { command_id: newId(), id: replaced.txn.id, expected_version: 1 })
+  await b.save({ kind: 'opening', date: day(-40), lines: [b.line(b.checking, 123_456)], cleared: true })
+  await b.save({ payee: 'Café “Ünï”', memo: 'two\nlines', lines: [b.line(b.checking, -700, b.food), b.line(b.checking, -300, b.home)] })
+  await b.save({ kind: 'transfer', lines: [b.line(b.checking, -5000), b.line(b.savings, 5000)] })
+  await b.save({ date: day(9), lines: [b.line(b.savings, 10_000_000_000_000, b.food)] })
+  const { txn } = await b.save()
+  await call(source, me, 'delete_transaction', { command_id: newId(), id: txn.id, expected_version: 1 })
+  await call(source, me, 'archive_category', { command_id: newId(), id: b.home, expected_version: 1 })
+
+  her = await addUser(source)
   await ensureLedger(source, her, 'Asia/Tokyo')
   await source.query(`insert into public.profile (user_id, theme) values ($1, '{"mode":"dark"}'), ($2, null)`, [me, her])
   deletion = newId()
@@ -82,6 +100,14 @@ describe('restoring', () => {
     const rows = await everyRow(source)
     expect(counts).toEqual(Object.fromEntries(Object.entries(rows).map(([name, r]) => [name, r.length])))
     expect(await everyRow(target)).toEqual(rows)
+    expect(Object.entries(rows).filter(([, r]) => r.length === 0)).toEqual([]) // nothing was trivially equal
+  })
+
+  it('brings every balance back exactly', async () => {
+    const before = await numbers(source, me)
+    expect(before.balances).toHaveLength(2)
+    expect(before.register).toHaveLength(5)
+    expect(await numbers(target, me)).toEqual(before)
   })
 
   it('still knows the commands that already ran', async () => {

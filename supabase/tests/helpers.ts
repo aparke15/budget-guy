@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import { asOwner, asUser, rpc, type PGlite } from '@kit/testing'
+import { addUser, asOwner, asUser, rpc, type PGlite } from '@kit/testing'
 
 export type Issue = { code: string; message: string; path?: (string | number)[] }
 export type Refusal = { issues: Issue[] }
@@ -18,7 +18,72 @@ export async function ensureLedger(pg: PGlite, user: string, timeZone = 'UTC'): 
   return (await call<{ ledger: Ledger }>(pg, user, 'ensure_ledger', { time_zone: timeZone })).ledger
 }
 
-export const newId = (): string => crypto.randomUUID()
+let lastId = 0
+
+/** A UUIDv7, like the app makes: ids sort in the order they were made. */
+export function newId(): string {
+  lastId = Math.max(Date.now(), lastId + 1)
+  const time = lastId.toString(16).padStart(12, '0')
+  return `${time.slice(0, 8)}-${time.slice(8)}-7${crypto.randomUUID().slice(15)}`
+}
+
+/** A date some days from now, in UTC. */
+export const day = (offset: number): string => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+
+export type Account = { id: string; name: string; type: string; credit_limit_cents: number | null; sort: number; archived_at: string | null; version: number }
+export type Category = { id: string; name: string; kind: string; group_name: string | null; color: string | null; archived_at: string | null; version: number }
+export type Txn = { id: string; kind: string; date: string; payee: string | null; memo: string | null; cleared: boolean; deleted_at: string | null; version: number }
+export type Line = { id: string; txn_id: string; account_id: string; category_id: string | null; amount_cents: number; memo: string | null }
+export type SavedTxn = { txn: Txn; txn_line: Line[] }
+
+/** Someone with a ledger, two accounts and two categories, and short ways to add transactions. */
+export async function openBudget(pg: PGlite, timeZone = 'UTC') {
+  const user = await addUser(pg)
+  const ledger = (await ensureLedger(pg, user, timeZone)).id
+  const account = async (name: string, type = 'checking') => {
+    const id = newId()
+    await call(pg, user, 'save_account', { command_id: newId(), ledger_id: ledger, id, name, type })
+    return id
+  }
+  const category = async (name: string, kind = 'expense') => {
+    const id = newId()
+    await call(pg, user, 'save_category', { command_id: newId(), ledger_id: ledger, id, name, kind })
+    return id
+  }
+  const checking = await account('checking')
+  const savings = await account('savings', 'savings')
+  const food = await category('food')
+  const home = await category('home')
+
+  const line = (account_id: string, amount_cents: number, category_id: string | null = null) => ({ id: newId(), account_id, category_id, amount_cents })
+
+  /** The arguments of a save_transaction: food for $10 from checking, today, unless told otherwise. */
+  const txnArgs = (over: Record<string, unknown> = {}): Record<string, unknown> & { command_id: string; id: string } => ({
+    command_id: newId(),
+    ledger_id: ledger,
+    id: newId(),
+    kind: 'standard',
+    date: day(0),
+    lines: [line(checking, -1000, food)],
+    cleared: false,
+    ...over,
+  })
+  const save = <T = SavedTxn>(over: Record<string, unknown> = {}) => call<T>(pg, user, 'save_transaction', txnArgs(over))
+
+  /** { account name: [current balance, cleared balance] } */
+  const balances = async () =>
+    Object.fromEntries(
+      (
+        await read<{ name: string; current_cents: number; cleared_cents: number }>(
+          pg,
+          user,
+          'select a.name, b.current_cents, b.cleared_cents from budget.account_balance b join budget.account a on a.id = b.account_id order by a.sort',
+        )
+      ).map((r) => [r.name, [r.current_cents, r.cleared_cents]]),
+    )
+
+  return { user, ledger, checking, savings, food, home, account, category, line, txnArgs, save, balances }
+}
 
 /** Every row of every table in `budget`, plus profiles, as JSON: for checking that nothing changed. */
 export async function everyRow(pg: PGlite): Promise<Record<string, unknown[]>> {
