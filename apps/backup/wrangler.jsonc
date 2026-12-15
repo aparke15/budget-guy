@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "budget-backup",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+
+  // No public address of any kind.
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // UTC. The second run is the retry: it does nothing when the first one stored its copy.
+  "triggers": { "crons": ["17 7,10 * * *"] },
+
+  // Private unless someone turns on public access for it. The name is only this account's.
+  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "budget-backups" }],
+
+  // Set with `wrangler secret put`. The URL names the project, so it isn't written here either.
+  "secrets": { "required": ["SUPABASE_URL", "SUPABASE_SECRET_KEY"] },
+
+  "observability": { "enabled": true }
+}
