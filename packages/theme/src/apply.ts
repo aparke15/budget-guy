@@ -79,7 +79,7 @@ export interface ThemeController {
 
 /**
  * Puts the saved theme on the page and keeps it there. Call it before the first render, so the
- * app never shows in the wrong colors.
+ * app never shows in the wrong colors. Until it's called, the page follows the device.
  */
 export function startTheme(store: ThemeStore): ThemeController {
   let choice = parseChoice(store.load())

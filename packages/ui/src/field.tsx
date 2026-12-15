@@ -1,7 +1,8 @@
 import { useId, type ReactNode } from 'react'
 
+// A field with an error keeps its red border while focused, so it gets a ring to show the focus.
 export const inputClass =
-  'min-h-12 w-full min-w-0 rounded-xl border border-line bg-base px-3 text-ink outline-none focus:border-ink aria-invalid:border-bad'
+  'min-h-12 w-full min-w-0 rounded-xl border border-line bg-base px-3 text-ink outline-none focus:border-ink aria-invalid:border-bad aria-invalid:focus:ring-2 aria-invalid:focus:ring-bad'
 
 /** What the control inside a field needs, so its label, hint and error are read out with it. */
 export interface ControlProps {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reloadOnChunkError } from './chunk-errors.ts'
 import { isMidEntry } from './mid-entry.ts'
 import { registered } from './pwa-register.stub.ts'
@@ -88,6 +88,11 @@ describe('a chunk that fails to load', () => {
 })
 
 describe('a new version', () => {
+  const controlledBy = (controller: object | null) =>
+    Object.defineProperty(navigator, 'serviceWorker', { value: { controller }, configurable: true })
+  beforeEach(() => controlledBy({}))
+  afterAll(() => Reflect.deleteProperty(navigator, 'serviceWorker'))
+
   it('waits until it is accepted', () => {
     const onUpdate = vi.fn<(accept: () => void) => void>()
     watchForUpdates(onUpdate)
@@ -96,6 +101,19 @@ describe('a new version', () => {
     expect(registered.activations).toBe(0)
     onUpdate.mock.lastCall?.[0]()
     expect(registered.activations).toBe(1)
+  })
+
+  it('is one reload away on a page no service worker controls, such as a first visit', () => {
+    controlledBy(null)
+    const reload = vi.fn()
+    vi.stubGlobal('location', { reload })
+    const onUpdate = vi.fn<(accept: () => void) => void>()
+    watchForUpdates(onUpdate)
+    registered.options.onNeedRefresh?.()
+    expect(reload).not.toHaveBeenCalled()
+    onUpdate.mock.lastCall?.[0]()
+    expect(reload).toHaveBeenCalledOnce()
+    expect(registered.activations).toBe(0)
   })
 
   it('accepted in another tab, is only offered in one that is mid-entry', () => {

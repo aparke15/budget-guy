@@ -7,6 +7,7 @@ import {
   checkCustomTheme,
   customFrom,
   customTokens,
+  ratio,
   schemeOf,
   systemTheme,
   type BuiltInTheme,
@@ -233,7 +234,7 @@ function CustomThemeEditor({
       <Preview tokens={customTokens(custom)} />
       <p className={cx('text-sm', check.ok ? 'text-dim' : 'font-semibold text-bad')} aria-live="polite">
         {check.ok
-          ? `readable: text ${check.text.toFixed(1)}:1, accent ${check.accent.toFixed(1)}:1.`
+          ? `readable: text ${ratio(check.text)}:1 or better, accent ${ratio(check.accent)}:1 or better.`
           : check.problems.join(' ')}
       </p>
       <div className="grid grid-cols-2 gap-2">

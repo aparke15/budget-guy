@@ -10,6 +10,7 @@ import {
   customTokens,
   MONEY_TOKENS,
   parseChoice,
+  ratio,
   schemeOf,
   SCHEMES,
   SYSTEM_THEMES,
@@ -88,7 +89,40 @@ describe('custom themes', () => {
     expect(grey.problems[0]).toMatch(/text is hard to read/)
   })
 
+  it('checks the colors it ends up with, not just the three that were picked', () => {
+    // 5.3:1 on the page, but not on a card, which is closer to the text color.
+    const midGray = { base: '#808080', ink: '#000000', accent: '#ffffff' }
+    expect(contrast(midGray.ink, midGray.base)).toBeGreaterThan(4.5)
+    expect(checkCustomTheme(midGray)).toMatchObject({ ok: false, problems: [expect.stringMatching(/text is hard to read/)] })
+
+    // Any theme it accepts is readable everywhere. The steps cover dark, light and everything between.
+    const steps = ['00', '33', '66', '80', '99', 'cc', 'ff']
+    const colors = steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`)))
+    let accepted = 0
+    for (const [i, base] of colors.entries()) {
+      const some = (step: number) => ['#000000', '#ffffff', colors[(i * step) % colors.length]!]
+      for (const theme of some(31).flatMap((ink) => some(17).map((accent) => ({ base, ink, accent })))) {
+        if (!checkCustomTheme(theme).ok) continue
+        accepted++
+        const tokens = customTokens(theme)
+        const worst = Math.min(
+          ...SURFACES.flatMap((s) => [tokens.ink, tokens.dim, tokens.bad, ...MONEY_TOKENS.map((m) => tokens[m])].map((c) => contrast(c, tokens[s]))),
+          ...SURFACES.flatMap((s) => MONEY_TOKENS.map((m) => contrast(tokens[m], mix(tokens[s], tokens[m], TINT_PERCENT / 100)))),
+        )
+        expect(worst, JSON.stringify(theme)).toBeGreaterThanOrEqual(4.5)
+        expect(Math.min(...SURFACES.map((s) => contrast(tokens.accent, tokens[s]))), JSON.stringify(theme)).toBeGreaterThanOrEqual(3)
+      }
+    }
+    expect(accepted).toBeGreaterThan(200)
+  })
+
+  it('never shows a ratio that falls short as if it were enough', () => {
+    expect(ratio(4.49)).toBe('4.4')
+    expect(ratio(4.5)).toBe('4.5')
+  })
+
   it.each(BUILT_IN_THEMES.map((t) => [t.id, t] as const))("works out every token from %s's colors", (_, theme) => {
+    expect(checkCustomTheme(customFrom(theme)).problems).toEqual([])
     const tokens = customTokens(customFrom(theme))
     expect(Object.keys(tokens)).toEqual([...THEME_TOKENS, ...MONEY_TOKENS])
     expect(contrast(tokens.dim, tokens.raised), 'dim').toBeGreaterThanOrEqual(4.5)
@@ -99,9 +133,10 @@ describe('custom themes', () => {
 
   // Pages too dark for the light colors and too light for the dark ones as they are.
   it.each([
-    { base: '#9a9a9a', ink: '#000000', accent: '#1d4ed8' },
+    { base: '#9a9a9a', ink: '#000000', accent: '#172554' },
     { base: '#4a4a4a', ink: '#ffffff', accent: '#a3e635' },
   ])('moves money colors toward the text until they read on $base', (custom) => {
+    expect(checkCustomTheme(custom).ok).toBe(true)
     const tokens = customTokens(custom)
     expectReadableMoney(tokens)
     expect(tokens.positive).not.toBe(SCHEMES[schemeOf(custom)].positive)

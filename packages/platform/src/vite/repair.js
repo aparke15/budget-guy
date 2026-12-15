@@ -14,12 +14,16 @@
     showing = true
     var box = document.createElement('div')
     box.setAttribute('role', 'alertdialog')
+    box.setAttribute('aria-modal', 'true')
     box.setAttribute('aria-label', 'repair')
+    box.setAttribute('aria-describedby', 'kit-repair-message')
     box.style.cssText =
       'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font:17px system-ui,sans-serif;background:#000;color:#fff'
     var text = document.createElement('p')
+    text.id = 'kit-repair-message'
     text.textContent = message
-    box.append(text, button('repair', '#fff', '#000', repairNow))
+    var start = button('repair', '#fff', '#000', repairNow)
+    box.append(text, start)
     if (canDismiss) {
       box.append(
         button('not now', '#000', '#fff', function () {
@@ -29,6 +33,8 @@
       )
     }
     document.body.append(box)
+    // It covers the page, so the keyboard has to move to it.
+    start.focus()
 
     function repairNow() {
       this.disabled = true
@@ -57,11 +63,16 @@
     // Never saved by the service worker, so this only works online. Offline, keep what there is.
     var live = await fetch('/sw.js', { cache: 'no-store' })
     if (!live.ok) throw new Error('offline')
-    var registrations = await navigator.serviceWorker.getRegistrations()
-    await Promise.all(registrations.map((r) => r.unregister()))
-    // Only the saved copy of the app. Any other cache is the app's own.
-    var names = (await caches.keys()).filter((n) => n.includes('-precache-'))
-    await Promise.all(names.map((n) => caches.delete(n)))
+    // A browser that can't save a copy has none to remove, and only needs the reload.
+    if ('serviceWorker' in navigator) {
+      var registrations = await navigator.serviceWorker.getRegistrations()
+      await Promise.all(registrations.map((r) => r.unregister()))
+    }
+    if ('caches' in window) {
+      // Only the saved copy of the app. Any other cache is the app's own.
+      var names = (await caches.keys()).filter((n) => n.includes('-precache-'))
+      await Promise.all(names.map((n) => caches.delete(n)))
+    }
     location.reload()
   }
 

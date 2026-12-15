@@ -70,8 +70,94 @@ describe('Sheet', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
+  it('skips what Tab cannot reach', () => {
+    render(
+      <Sheet title="add" onClose={() => undefined}>
+        <button>save</button>
+        <input type="hidden" name="id" />
+        <button tabIndex={-1}>skipped</button>
+        <fieldset disabled>
+          <input aria-label="off" />
+        </fieldset>
+      </Sheet>,
+    )
+    const save = screen.getByRole('button', { name: 'save' })
+    save.focus()
+    fireEvent.keyDown(save, { key: 'Tab' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'close' }))
+  })
+
+  it('still answers the keyboard when focus has dropped to the page', () => {
+    openSheet()
+    // As when the focused button disables itself while saving.
+    ;(document.activeElement as HTMLElement).blur()
+    expect(document.activeElement).toBe(document.body)
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'close' }))
+
+    ;(document.activeElement as HTMLElement).blur()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('is rendered on the body, clear of where it is used', () => {
     const { dialog } = openSheet()
     expect(dialog.closest('header')).toBeNull()
+  })
+})
+
+describe('a sheet opened from another', () => {
+  function Nested() {
+    const [open, setOpen] = useState<'none' | 'edit' | 'confirm'>('none')
+    return (
+      <>
+        <button onClick={() => setOpen('edit')}>open</button>
+        {open !== 'none' && (
+          <Sheet title="edit" onClose={() => setOpen('none')}>
+            <button onClick={() => setOpen('confirm')}>delete</button>
+            {open === 'confirm' && (
+              <Sheet title="sure?" onClose={() => setOpen('edit')}>
+                <button onClick={() => setOpen('none')}>yes</button>
+              </Sheet>
+            )}
+          </Sheet>
+        )}
+      </>
+    )
+  }
+
+  function openBoth() {
+    render(<Nested />)
+    for (const name of ['open', 'delete']) {
+      const button = screen.getByRole('button', { name })
+      button.focus()
+      fireEvent.click(button)
+    }
+    expect(screen.getAllByRole('dialog')).toHaveLength(2)
+  }
+
+  it('gives scrolling and focus back when both close at once', () => {
+    openBoth()
+    fireEvent.click(screen.getByRole('button', { name: 'yes' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.body.style.overflow).toBe('')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'open' }))
+  })
+
+  it('has the keyboard to itself, and Escape closes one at a time', () => {
+    openBoth()
+    const yes = screen.getByRole('button', { name: 'yes' })
+    yes.focus()
+    fireEvent.keyDown(yes, { key: 'Tab' })
+    expect(screen.getByRole('dialog', { name: 'sure?' }).contains(document.activeElement)).toBe(true)
+
+    fireEvent.keyDown(yes, { key: 'Escape' })
+    expect(screen.getAllByRole('dialog')).toEqual([screen.getByRole('dialog', { name: 'edit' })])
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'delete' }))
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.body.style.overflow).toBe('')
   })
 })

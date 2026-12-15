@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { Plugin } from 'vite'
 
 export interface SecurityHeadersOptions {
@@ -57,12 +58,21 @@ export function headersFile(options: SecurityHeadersOptions): string {
   ].join('\n')
 }
 
-/** Writes `_headers` into the build. Cloudflare applies it to every file it serves. */
+/**
+ * Writes `_headers` into the build. Cloudflare applies it to every file it serves.
+ *
+ * The service worker saves the app's page together with its headers, and only fetches it again when
+ * the page itself has changed. So the page carries a hash of the headers: without it, a deploy that
+ * fixes only the policy would never reach a device that already has the app.
+ */
 export function securityHeaders(options: SecurityHeadersOptions = {}): Plugin {
+  const headers = headersFile(options)
+  const hash = createHash('sha256').update(headers).digest('hex').slice(0, 12)
   return {
     name: 'kit:security-headers',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'headers', content: hash }, injectTo: 'head' }],
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile(options) })
+      this.emitFile({ type: 'asset', fileName: '_headers', source: headers })
     },
   }
 }

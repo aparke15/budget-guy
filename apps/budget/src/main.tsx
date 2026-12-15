@@ -8,7 +8,8 @@ import { RouterProvider } from 'react-router/dom'
 import './index.css'
 import { createRoutes } from './routes.tsx'
 
-// Before the first render, so the app never shows in the wrong colors.
+// Before the first render, so the app itself never shows in the wrong colors. The empty page before
+// this script runs follows the device.
 const theme = startTheme(localThemeStore())
 
 watchForUpdates((accept) => pinToast('a new version is ready.', { label: 'reload', run: accept }))

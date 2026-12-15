@@ -41,6 +41,16 @@ describe('repair.js', () => {
     failScript('module')
     expect(dialog()?.textContent).toContain("test app didn't start")
     expect(dialog()?.textContent).not.toContain('not now')
+    // It covers the page, so the keyboard moves to it.
+    expect(document.activeElement?.textContent).toBe('repair')
+  })
+
+  it('only reloads where the browser can’t save a copy', async () => {
+    vi.stubGlobal('navigator', {})
+    vi.stubGlobal('fetch', async () => new Response('', { status: 200 }))
+    failScript('module')
+    press('repair')
+    await vi.waitFor(() => expect(location.reload).toHaveBeenCalledOnce())
   })
 
   it('removes the saved copy of the app and nothing else', async () => {

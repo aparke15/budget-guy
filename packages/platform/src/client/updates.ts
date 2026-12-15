@@ -14,6 +14,12 @@ export function watchForUpdates(onUpdate: (accept: () => void) => void): void {
     immediate: true,
     onNeedRefresh() {
       onUpdate(() => {
+        // On a page no service worker controls, such as a first visit, the new version didn't wait:
+        // it has taken over already, and won't say so. Reloading is all that's left to do.
+        if (!navigator.serviceWorker.controller) {
+          location.reload()
+          return
+        }
         accepted = true
         void activate()
       })

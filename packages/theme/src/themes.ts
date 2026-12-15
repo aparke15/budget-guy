@@ -84,25 +84,46 @@ export const TINT_PERCENT = 14
 
 export interface ThemeCheck {
   ok: boolean
+  /** The lowest contrast any text has, on any surface it appears on. */
   text: number
+  /** The same for the accent. */
   accent: number
   problems: string[]
 }
 
+/**
+ * Whether a custom theme can be read. It checks the colors the theme ends up with, not just the
+ * three that were picked: cards are closer to the text color than the page is, and an amount can
+ * sit on its own tint.
+ */
 export function checkCustomTheme(t: CustomTheme): ThemeCheck {
-  const text = contrast(t.ink, t.base)
-  const accent = contrast(t.accent, t.base)
+  const tokens = customTokens(t)
+  const surfaces = [tokens.base, tokens.panel, tokens.raised]
+  const lowest = (color: string, backgrounds: string[]) => Math.min(...backgrounds.map((bg) => contrast(color, bg)))
+  const text = Math.min(
+    ...[tokens.ink, tokens.dim].map((color) => lowest(color, surfaces)),
+    ...[tokens.bad, ...MONEY_TOKENS.map((kind) => tokens[kind])].map((color) =>
+      lowest(color, [...surfaces, ...surfaces.map((bg) => tintOf(color, bg))]),
+    ),
+  )
+  const accent = lowest(tokens.accent, surfaces)
   const problems: string[] = []
   if (text < MIN_TEXT_CONTRAST)
     problems.push(
-      `text is hard to read on that background (${text.toFixed(1)}:1, needs ${MIN_TEXT_CONTRAST}:1).`,
+      `text is hard to read on that background (${ratio(text)}:1, needs ${MIN_TEXT_CONTRAST}:1).`,
     )
   if (accent < MIN_ACCENT_CONTRAST)
     problems.push(
-      `the accent doesn't stand out from the background (${accent.toFixed(1)}:1, needs ${MIN_ACCENT_CONTRAST}:1).`,
+      `the accent doesn't stand out from the background (${ratio(accent)}:1, needs ${MIN_ACCENT_CONTRAST}:1).`,
     )
   return { ok: problems.length === 0, text, accent, problems }
 }
+
+/** A contrast to show someone. Rounded down, so one that falls short never looks like enough. */
+export const ratio = (contrast: number): string => (Math.floor(contrast * 10) / 10).toFixed(1)
+
+/** A money color's tint, over a surface. */
+const tintOf = (color: string, surface: string): string => mix(surface, color, TINT_PERCENT / 100)
 
 /** Dark text on a lighter page is a light theme, whatever the page's own brightness. */
 export const schemeOf = ({ base, ink }: Pick<CustomTheme, 'base' | 'ink'>): Scheme =>
@@ -111,7 +132,7 @@ export const schemeOf = ({ base, ink }: Pick<CustomTheme, 'base' | 'ink'>): Sche
 /**
  * Every token for a custom theme, worked out from its three colors. The scheme's red and money
  * colors are picked for the built-in themes, so on a page they don't suit they move toward the
- * text color until they can be read.
+ * text color until they can be read. If even the text color can't be, checkCustomTheme says so.
  */
 export function customTokens(t: CustomTheme): Tokens {
   const scheme = schemeOf(t)
@@ -128,7 +149,7 @@ export function customTokens(t: CustomTheme): Tokens {
     for (let n = 0; n < 1; n += 0.1) {
       const c = mix(color, t.ink, n)
       const reads = (bg: string) => contrast(c, bg) >= MIN_TEXT_CONTRAST
-      if (surfaces.every((s) => reads(s) && reads(mix(s, c, TINT_PERCENT / 100)))) return c
+      if (surfaces.every((s) => reads(s) && reads(tintOf(c, s)))) return c
     }
     return t.ink
   }
