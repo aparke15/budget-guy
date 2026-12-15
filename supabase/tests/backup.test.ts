@@ -63,6 +63,19 @@ describe('restoring', () => {
     await expect(restoreAll(target, { ...backup, tables: { ...backup.tables, 'budget.other': [] } })).rejects.toThrow(/doesn't hold the tables/)
   })
 
+  it('refuses rows whose columns are not the ones the table has now', async () => {
+    const before = await everyRow(target)
+    const withLedger = (change: (row: Record<string, unknown>) => void) => {
+      const copy = structuredClone(backup)
+      change(copy.tables['budget.ledger']![0] as Record<string, unknown>)
+      return copy
+    }
+    const mismatch = /rows of budget\.ledger that don't match its columns/
+    await expect(restoreAll(target, withLedger((row) => (row.colour = 'red')))).rejects.toThrow(mismatch)
+    await expect(restoreAll(target, withLedger((row) => delete row.currency))).rejects.toThrow(mismatch)
+    expect(await everyRow(target)).toEqual(before)
+  })
+
   it('brings every row back exactly', async () => {
     // Through text, as a file would be.
     const counts = await restoreAll(target, JSON.parse(JSON.stringify(backup)))
@@ -81,6 +94,10 @@ describe('restoring', () => {
     const before = await everyRow(target)
     await expect(restoreAll(target, backup)).rejects.toThrow(/empty database, and public\.profile has rows/)
     expect(await everyRow(target)).toEqual(before)
+
+    // Any of the tables counts, not just the first.
+    await target.query('delete from public.profile')
+    await expect(restoreAll(target, backup)).rejects.toThrow(/empty database, and budget\.ledger has rows/)
   })
 })
 

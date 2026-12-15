@@ -17,11 +17,16 @@ Never edit one that has been applied. Add another.
 
 **A new command:**
 - `security definer set search_path = ''`, with `execute` granted to `authenticated`.
-- The first argument is `command_id`. Start with `budget.begin_command` and end every path with `budget.finish_command`, so a resend returns the first result.
+- The first argument is `command_id`. Start with `budget.begin_command`, passing it every other argument, and end every path with `budget.finish_command`. A resend then returns the first result, and an id that comes back with different arguments is refused.
+- An argument added later is optional and defaults to null. Otherwise a resend from before the change would be refused.
 - Check membership with `budget.my_ledger_ids()` before anything else. It skips row-level security, so nothing else will.
 - Return the new rows, keyed by table name, or `budget.refusal(budget.issue(code, message, path))`.
 
 The tests fail if a table is missing from the backup, and the security lint fails on missing row-level security or anything `anon` can reach.
+
+## Letting the app reach it
+
+The API only serves the schemas listed in the project's API settings, so `budget` has to be added there before the new app can connect. Change that setting and nothing else. Supabase's guide for it goes on to grant everything in the schema to `anon`, which would let anyone with the public key run `budget.export_all()` and read every budget. The migrations already grant what's needed.
 
 ## Backups
 

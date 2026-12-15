@@ -29,6 +29,13 @@ describe('ensure_ledger', () => {
     expect(await read(pg, me, 'select id from budget.ledger')).toEqual([])
   })
 
+  it('makes one for someone who is only an editor elsewhere', async () => {
+    const [me, her] = [await addUser(pg), await addUser(pg)]
+    const hers = await ensureLedger(pg, her)
+    await pg.query(`insert into budget.ledger_member values ($1, $2, 'editor')`, [hers.id, me])
+    expect((await ensureLedger(pg, me)).id).not.toBe(hers.id)
+  })
+
   it('needs a login that exists', async () => {
     await expect(asAnon(pg, (tx) => rpc(tx, 'budget.ensure_ledger', { time_zone: 'UTC' }))).rejects.toThrow(/permission denied/)
     // A token still works for a while after its login is deleted.
@@ -85,6 +92,8 @@ describe('delete_budget_data', () => {
     const command = { command_id: newId() }
     expect(await call(pg, me, 'delete_budget_data', command)).toEqual({ deleted_ledgers: [mine.id] })
     expect(await call(pg, her, 'delete_budget_data', command)).toEqual({ deleted_ledgers: [hers.id] })
+    // And hers didn't replace what mine answered.
+    expect(await call(pg, me, 'delete_budget_data', command)).toEqual({ deleted_ledgers: [mine.id] })
   })
 })
 
@@ -112,6 +121,8 @@ describe('deleting a login', () => {
     const [me, her] = [await addUser(pg), await addUser(pg)]
     const [mine, hers] = [await ensureLedger(pg, me), await ensureLedger(pg, her)]
     await pg.query('insert into public.profile (user_id) values ($1), ($2)', [me, her])
+    // An editor who stays behind doesn't keep it alive.
+    await pg.query(`insert into budget.ledger_member values ($1, $2, 'editor')`, [mine.id, her])
 
     await deleteLogin(me)
     expect(await rowsOf(me, mine.id)).toBe(0)
@@ -121,6 +132,18 @@ describe('deleting a login', () => {
   it('cannot be done without being signed in', async () => {
     await expect(asAnon(pg, (tx) => tx.query('select public.delete_account()'))).rejects.toThrow(/permission denied/)
   })
+})
+
+it('a ledger with two owners goes when the second one leaves', async () => {
+  const [me, her] = [await addUser(pg), await addUser(pg)]
+  const { id } = await ensureLedger(pg, me)
+  await pg.query(`insert into budget.ledger_member values ($1, $2, 'owner')`, [id, her])
+  const left = async () => (await pg.query('select id from budget.ledger where id = $1', [id])).rows
+
+  await asUser(pg, me, (tx) => tx.query('select public.delete_account()'))
+  expect(await left()).toEqual([{ id }])
+  await asUser(pg, her, (tx) => tx.query('select public.delete_account()'))
+  expect(await left()).toEqual([])
 })
 
 it('a ledger can change owner in one transaction', async () => {

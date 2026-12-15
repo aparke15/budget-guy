@@ -50,6 +50,7 @@ declare
   wanted text[] := budget.backup_tables();
   name text;
   has_rows boolean;
+  columns text[];
   missing text;
   loaded bigint;
   counts jsonb := '{}';
@@ -68,6 +69,17 @@ begin
     execute format('select exists (select from %s)', name::regclass) into has_rows;
     if has_rows then
       raise exception 'a backup can only be restored into an empty database, and % has rows.', name;
+    end if;
+
+    -- The insert below would drop a value whose column is gone, and leave a new column empty.
+    select array_agg(a.attname::text order by a.attname::text collate "C") into columns
+      from pg_catalog.pg_attribute a where a.attrelid = name::regclass and a.attnum > 0 and not a.attisdropped;
+    if exists (
+      select from jsonb_array_elements(payload -> 'tables' -> name) r
+      where (select array_agg(k order by k collate "C") from jsonb_object_keys(r) k) is distinct from columns
+    ) then
+      raise exception 'this backup has rows of % that don''t match its columns: %.', name, array_to_string(columns, ', ')
+        using hint = 'The table changed after the backup was made. Restore before applying the migration that changed it.';
     end if;
   end loop;
 

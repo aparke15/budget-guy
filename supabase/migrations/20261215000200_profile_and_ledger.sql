@@ -69,6 +69,8 @@ grant select on budget.ledger_member to authenticated;
 create function budget.delete_ownerless_ledger() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  -- One at a time, or two owners leaving at once would each still see the other.
+  perform from budget.ledger l where l.id = old.ledger_id for update;
   delete from budget.ledger l
   where l.id = old.ledger_id
     and not exists (select from budget.ledger_member m where m.ledger_id = l.id and m.role = 'owner');
@@ -90,6 +92,8 @@ create table budget.command_log (
   -- Set when the result holds a ledger's rows, so they are deleted with the ledger.
   ledger_id uuid references budget.ledger on delete cascade,
   command text not null,
+  -- Tells a resend from an id that was reused for a different change. See begin_command.
+  args_hash text not null,
   result jsonb,
   created_at timestamptz not null default now(),
   primary key (user_id, command_id)
@@ -124,20 +128,26 @@ end $$;
 
 -- The first line of every command. Returns null when the command should run, or else the result to
 -- return right away. If the same command is still running in another request, this waits for it.
-create function budget.begin_command(command_id uuid, command text) returns jsonb
+--
+-- `args` holds every other argument, by name. An id that comes back with different ones isn't a
+-- resend, and answering it with the first result would lose the change while reporting it saved. An
+-- argument that is null counts the same as one left out, so a command can gain an optional one later
+-- without refusing resends from before.
+create function budget.begin_command(command_id uuid, command text, args jsonb) returns jsonb
 language plpgsql set search_path = '' as $$
 declare
   caller uuid := budget.signed_in_user();
+  hash text := encode(sha256(convert_to(jsonb_strip_nulls(args)::text, 'UTF8')), 'hex');
   earlier budget.command_log;
 begin
-  insert into budget.command_log (user_id, command_id, command)
-    values (caller, begin_command.command_id, begin_command.command)
+  insert into budget.command_log (user_id, command_id, command, args_hash)
+    values (caller, begin_command.command_id, begin_command.command, hash)
     on conflict do nothing;
   if found then return null; end if;
 
   select * into earlier from budget.command_log l
     where l.user_id = caller and l.command_id = begin_command.command_id;
-  if earlier.command <> begin_command.command then
+  if (earlier.command, earlier.args_hash) is distinct from (begin_command.command, hash) then
     return budget.refusal(budget.issue('invalid-input', 'this command id was already used for something else.', '["command_id"]'));
   end if;
   return earlier.result;
@@ -189,10 +199,12 @@ grant execute on function budget.ensure_ledger(text) to authenticated;
 
 -- Deletes the ledgers the caller owns, with everything in them, and keeps the login. It needs a
 -- command id: without one, a resend that arrives after a fresh start would delete the new ledger.
+-- A ledger with a second owner goes for both. Nothing can add one yet. Decide whether that's right
+-- before something can: delete_account() leaves such a ledger to the other owner.
 create function budget.delete_budget_data(command_id uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  result jsonb := budget.begin_command(command_id, 'delete_budget_data');
+  result jsonb := budget.begin_command(command_id, 'delete_budget_data', '{}');
 begin
   if result is not null then return result; end if;
 
