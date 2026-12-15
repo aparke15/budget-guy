@@ -1,12 +1,17 @@
 name: test
 
 # Typecheck, lint, unit tests and build, for the current app (at the root) and for every workspace
-# package. No branch filter, so a pull request stacked on another one is checked too.
+# package, and browser tests for the new app. No branch filter, so a pull request stacked on another
+# one is checked too.
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      repeat:
+        description: How many times to run each browser test, to check that none of them flake
+        default: '1'
 
 # A new push to a pull request cancels the run for the one before.
 concurrency:
@@ -74,3 +79,32 @@ jobs:
       - run: pnpm -r run lint
       - run: pnpm -r run test
       - run: pnpm -r --if-present run build
+
+  browser:
+    name: browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The browsers Playwright drives, and the system libraries they need.
+      - run: pnpm --filter @app/budget exec playwright install --with-deps chromium webkit
+      # Builds the new app, serves it the way Cloudflare does, and starts the fake Supabase
+      # (apps/budget/playwright.config.ts). Nothing here reaches a real project.
+      - run: pnpm --filter @app/budget e2e --repeat-each=${{ inputs.repeat || 1 }}
+      # What a failed test left behind: a trace and a screenshot each, and the report.
+      - if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-results
+          path: |
+            apps/budget/test-results/
+            apps/budget/playwright-report/
+          retention-days: 7
