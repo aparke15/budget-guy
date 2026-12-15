@@ -50,7 +50,7 @@ type Fixtures = {
   person: Person
   site: Site | null
   problems: Problems
-  app: { open(path?: string): Promise<void>; tab(name: string): ReturnType<Page['getByRole']> }
+  app: { open(path?: string): Promise<void>; tab(name: string): ReturnType<Page['getByRole']>; goTo(name: string): Promise<void> }
 }
 
 let people = 0
@@ -125,6 +125,11 @@ export const test = base.extend<Fixtures>({
         await expect(tabs).toBeVisible()
       },
       tab: (name) => tabs.getByRole('link', { name, exact: true }),
+      /** Goes to a tab and waits for its screen. Until that has loaded, the one before it still takes taps. */
+      async goTo(name) {
+        await tabs.getByRole('link', { name, exact: true }).click()
+        await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
+      },
     })
   },
 })

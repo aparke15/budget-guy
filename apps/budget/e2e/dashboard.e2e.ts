@@ -25,7 +25,7 @@ test('shows everything at once, posts what is due, and opens offline', async ({ 
   await page.getByRole('main').getByRole('link', { name: 'accounts' }).click()
   await addAccount(page, 'everyday', '1000')
   await addRule(page, /^everyday/, 'gym', '10', inDays(-1), 'health')
-  await app.tab('dashboard').click()
+  await app.goTo('dashboard')
 
   const cash = page.getByRole('term').filter({ hasText: 'cash' }).locator('..').getByRole('definition')
   await expect(cash).toContainText('$1,000.00')
@@ -68,7 +68,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await expect(card).toBeHidden()
       await addRule(page, /^the-account/, 'a-rule-with-a-name-that-has-no-spaces-in-it-and-goes-on', '99999999999.99', inDays(-100), 'a-category-that-has-no-spaces-in-its-name-either')
 
-      await app.tab('plan').click()
+      await app.goTo('plan')
       await page.getByRole('button', { name: /^a-category/ }).click()
       const plan = page.getByRole('dialog', { name: /^plan for/ })
       await plan.getByLabel(/^a-category/).fill('1')
@@ -81,7 +81,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await form.getByRole('button', { name: 'save' }).click()
       await expect(form).toBeHidden()
 
-      await app.tab('dashboard').click()
+      await app.goTo('dashboard')
       await expect(page.getByRole('region', { name: /^plan for/ }).getByRole('link', { name: /^a-category/ })).toContainText('over')
       await expect(page.getByText('$77,777,776,777.77 over its limit')).toBeVisible()
       await expect(page.getByRole('region', { name: /^overdue/ })).toBeVisible()
