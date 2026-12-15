@@ -17,6 +17,7 @@ export const createRoutes = (theme: ThemeController): RouteObject[] => [
         children: [
           { index: true, Component: Dashboard },
           { path: 'accounts', lazy: async () => ({ Component: (await import('./screens/accounts.tsx')).Accounts }) },
+          { path: 'accounts/:accountId', lazy: async () => ({ Component: (await import('./screens/account.tsx')).Account }) },
           { path: 'plan', lazy: async () => ({ Component: (await import('./screens/plan.tsx')).Plan }) },
           {
             path: 'more',
@@ -25,6 +26,7 @@ export const createRoutes = (theme: ThemeController): RouteObject[] => [
               return { element: <More theme={theme} /> }
             },
           },
+          { path: 'more/categories', lazy: async () => ({ Component: (await import('./screens/categories.tsx')).Categories }) },
           { path: '*', Component: NotFound },
         ],
       },

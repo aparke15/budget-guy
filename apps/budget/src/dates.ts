@@ -1,0 +1,32 @@
+/*
+ * Dates are YYYY-MM-DD text, as the database has them. They sort as text, and no time zone can move
+ * one to the day before.
+ */
+
+/** The current date where the ledger is kept, whatever the device's own time zone is. */
+export function todayIn(timeZone: string, now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+const DAY_MS = 86_400_000
+const DAYS: Record<number, string> = { [-1]: 'yesterday', 0: 'today', 1: 'tomorrow' }
+
+/** A date to read, such as "today" or "fri, dec 18", with the year when it isn't this one. */
+export function formatDate(date: string, today: string): string {
+  const day = DAYS[(Date.parse(date) - Date.parse(today)) / DAY_MS]
+  if (day) return day
+  const year = date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric'
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year })
+    .format(Date.parse(date))
+    .toLowerCase()
+}
+
+/** When something was read, to the minute, on this device's clock: "9:41 am", or with its date if that isn't today. */
+export function formatTime(time: number, now = Date.now()): string {
+  const sameDay = new Date(time).toDateString() === new Date(now).toDateString()
+  return new Intl.DateTimeFormat('en-US', { ...(!sameDay && { month: 'short', day: 'numeric' }), hour: 'numeric', minute: '2-digit' })
+    .format(time)
+    .toLowerCase()
+}

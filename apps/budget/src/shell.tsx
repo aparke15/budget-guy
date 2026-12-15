@@ -2,6 +2,7 @@ import { BottomNav, Toaster } from '@kit/ui'
 import { useState } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { ChangesStatus } from './changes.tsx'
+import { useOfflineCopies } from './data/hooks.ts'
 import { Icon, type IconName } from './icon.tsx'
 import { QuickAdd } from './quick-add.tsx'
 
@@ -18,6 +19,7 @@ const isUnder = (pathname: string, to: string) => pathname === to || (to !== '/'
 export function Shell() {
   const { pathname } = useLocation()
   const [adding, setAdding] = useState(false)
+  useOfflineCopies()
   return (
     <>
       <main className="mx-auto min-h-dvh max-w-md px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+2rem)]">

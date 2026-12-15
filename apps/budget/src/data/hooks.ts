@@ -1,11 +1,12 @@
 import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { createContext, use, useMemo, useSyncExternalStore } from 'react'
+import { createContext, use, useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { Budget } from './budget.ts'
+import { checkAccount, checkCategory } from './checks.ts'
 import * as commands from './commands.ts'
 import { isSetAside, type Entry } from './device.ts'
 import type { Outcome, OutboxState } from './outbox.ts'
 import { accountsChangedSince, registerWithChanges, withChanges, type Shown, type ShownRegisterRow } from './overlay.ts'
-import type { Account, Balance, Category, Ledger, RegisterRow, Snapshot, Transaction } from './rows.ts'
+import type { Account, Balance, Category, Issue, Ledger, RegisterRow, Snapshot, Transaction } from './rows.ts'
 import type { Server, TroubleKind } from './server.ts'
 
 /** Set by `BudgetProvider`, once the person's ledger is known. */
@@ -127,6 +128,30 @@ export function useRegister(accountId: string): Read<ShownRegisterRow[]> & { mor
   }
 }
 
+/**
+ * Reads everything once on a new device, so that every screen opens offline before it has been
+ * visited. After that, each screen keeps its own copy up to date.
+ */
+export function useOfflineCopies(): void {
+  const {
+    budget: { server, queries },
+    ledger,
+  } = useBudget()
+  const { data: accounts } = useQuery(accountsQuery(server, ledger.id), queries)
+  useEffect(() => {
+    if (!accounts) return
+    const isMissing = (key: readonly unknown[]) => queries.getQueryData(key) === undefined
+    const categories = categoriesQuery(server, ledger.id)
+    if (isMissing(categories.queryKey)) void queries.prefetchQuery(categories)
+    const balances = balancesQuery(server, ledger.id)
+    if (isMissing(balances.queryKey)) void queries.prefetchQuery(balances)
+    for (const { id } of accounts.rows) {
+      const register = registerQuery(server, ledger.id, id)
+      if (isMissing(register.queryKey)) void queries.prefetchInfiniteQuery(register)
+    }
+  }, [accounts, server, queries, ledger.id])
+}
+
 // Changes --------------------------------------------------------------------------------------------
 
 function useEntries(): OutboxState {
@@ -167,11 +192,40 @@ export function useChanges(): Changes {
 export function useCommands() {
   const { budget, ledger } = useBudget()
   return useMemo(() => {
-    const send = (command: commands.Command): Promise<Outcome> => budget.outbox.send(command)
+    /** Refuses what the server would refuse, without sending it. See checks.ts. */
+    const send = async (command: commands.Command, issues: Issue[] = []): Promise<Outcome> =>
+      issues.length > 0 ? { status: 'refused', issues } : budget.outbox.send(command)
     return {
-      saveAccount: (input: commands.AccountInput, before?: Account) => send(commands.saveAccount(ledger.id, input, before)),
+      saveAccount: (input: commands.AccountInput, before?: Account) =>
+        send(commands.saveAccount(ledger.id, input, before), checkAccount(input)),
+      /** A new account, and what was in it on a date. An amount below zero is owed. */
+      addAccount: async (input: commands.AccountInput, opening: { date: string; amount_cents: number } | null): Promise<Outcome> => {
+        const issues = checkAccount(input)
+        if (issues.length > 0) return { status: 'refused', issues }
+        const account = commands.saveAccount(ledger.id, input)
+        // Both are kept right away, so closing the app now can't lose the second. They go in order.
+        const outcomes = await Promise.all([
+          send(account),
+          ...(opening
+            ? [
+                send(
+                  commands.saveTransaction(ledger.id, {
+                    kind: 'opening',
+                    date: opening.date,
+                    // It's what the bank said.
+                    cleared: true,
+                    lines: [{ account_id: account.rows.account!.id, amount_cents: opening.amount_cents }],
+                  }),
+                ),
+              ]
+            : []),
+        ])
+        return outcomes.find((outcome) => outcome.status === 'refused') ?? outcomes[0]
+      },
       archiveAccount: (account: Account, archived?: boolean) => send(commands.archiveAccount(account, archived)),
-      saveCategory: (input: commands.CategoryInput, before?: Category) => send(commands.saveCategory(ledger.id, input, before)),
+      /** `others` is every category, so a name that's taken can be refused offline too. */
+      saveCategory: (input: commands.CategoryInput, others: Category[], before?: Category) =>
+        send(commands.saveCategory(ledger.id, input, before), checkCategory(input, others, before)),
       archiveCategory: (category: Category, archived?: boolean) => send(commands.archiveCategory(category, archived)),
       saveTransaction: (input: commands.TransactionInput, before?: Transaction) =>
         send(commands.saveTransaction(ledger.id, input, before)),
