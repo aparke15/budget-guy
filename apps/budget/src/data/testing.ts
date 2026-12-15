@@ -2,7 +2,21 @@ import { vi } from 'vitest'
 import { addUser, asUser, rpc, startDatabase, type PGlite } from '@kit/testing'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Account, Balance, Category, Ledger, Line, Occurrence, OccurrenceSkip, Projection, RecurringRule, Rows, Txn } from './rows.ts'
+import type {
+  Account,
+  Actual,
+  Balance,
+  Category,
+  Ledger,
+  Line,
+  Occurrence,
+  OccurrenceSkip,
+  PlannedAmount,
+  Projection,
+  RecurringRule,
+  Rows,
+  Txn,
+} from './rows.ts'
 import { OCCURRENCES_READ, REGISTER_PAGE, registerRows, Trouble, type Server } from './server.ts'
 
 export interface TestServer extends Server {
@@ -48,7 +62,7 @@ export function testServer(pg: PGlite, userId: string): TestServer {
       await server.beforeCommand?.(name)
       return request<Rows>(async (tx) => {
         server.ran.push({ name, command_id: args['command_id'] as string })
-        const sent = Object.fromEntries(Object.entries(args).map(([key, value]) => [key, key === 'lines' ? JSON.stringify(value) : value]))
+        const sent = Object.fromEntries(Object.entries(args).map(([key, value]) => [key, Array.isArray(value) ? JSON.stringify(value) : value]))
         return rpc<Rows>(tx, `budget.${name}`, sent)
       })
     },
@@ -68,6 +82,8 @@ export function testServer(pg: PGlite, userId: string): TestServer {
         [id],
       ),
     projections: (id) => select<Projection>('select * from budget.account_projection(30) where ledger_id = $1', [id]),
+    plan: (id, month) => select<PlannedAmount>('select * from budget.plan where ledger_id = $1 and month = $2', [id, month]),
+    actuals: (id, month) => select<Actual>('select * from budget.plan_vs_actual($2) where ledger_id = $1', [id, month]),
     async register(accountId, below) {
       const rows = await select<Parameters<typeof registerRows>[0][number]>(
         `select txn_id, amount_cents, balance_cents, position from budget.account_register

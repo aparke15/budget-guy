@@ -1,5 +1,5 @@
 import { newId } from './ids.ts'
-import type { Account, Category, Line, Occurrence, OccurrenceSkip, RecurringRule, Rows, Transaction, Txn } from './rows.ts'
+import type { Account, Category, Line, Occurrence, OccurrenceSkip, PlannedAmount, RecurringRule, Rows, Transaction, Txn } from './rows.ts'
 
 /**
  * One change to the ledger, ready to send. `rows` is what the records will look like once the server
@@ -215,6 +215,23 @@ export const unskipOccurrence = (occurrence: OccurrenceSkip): Command => ({
   rows: { deleted_occurrence_skip: occurrenceOf(occurrence) },
 })
 
+export interface PlanInput extends Pick<PlannedAmount, 'category_id' | 'planned_cents'> {
+  /** The amount it replaces, as the person saw it when they started. */
+  before?: PlannedAmount
+}
+
+/** Sets planned amounts in one month, given as its first day. The other categories keep theirs. */
+export function setPlan(ledgerId: string, month: string, amounts: PlanInput[]): Command {
+  const plan = amounts.map(({ category_id, planned_cents, before }): PlannedAmount =>
+    before ? next(before, { planned_cents }) : { ledger_id: ledgerId, category_id, month, planned_cents, version: 1, updated_at: now() },
+  )
+  return { name: 'set_plan', args: { ledger_id: ledgerId, month, amounts: plannedArgs(plan) }, rows: { plan } }
+}
+
+/** How `set_plan` takes the amounts it's to end up with. The first version of one replaces nothing. */
+export const plannedArgs = (plan: PlannedAmount[]) =>
+  plan.map(({ category_id, planned_cents, version }) => ({ category_id, planned_cents, expected_version: version - 1 || null }))
+
 /** An occurrence has no id of its own: it's a rule and a date. */
 export const occurrenceKey = ({ rule_id, occurrence_date }: { rule_id: string | null; occurrence_date: string | null }): string => `${rule_id} ${occurrence_date}`
 
@@ -230,6 +247,8 @@ export function changedRecord({ account, category, txn, recurring_rule, ...rows 
   // A skip is there or it isn't. It has no version.
   const skip = rows.occurrence_skip ?? rows.deleted_occurrence_skip
   if (skip) return { table: null, id: occurrenceKey(skip) }
+  // Each planned amount has a version, but they're sent together, so a month's changes wait for each other.
+  if (rows.plan?.[0]) return { table: null, id: `plan ${rows.plan[0].month}` }
   throw new Error('a command has to change something')
 }
 

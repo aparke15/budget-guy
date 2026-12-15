@@ -1,4 +1,4 @@
-import { changedRecord, type Command } from './commands.ts'
+import { changedRecord, plannedArgs, type Command } from './commands.ts'
 import { channelName, isSetAside, type Device, type Entry, type Message, type NewEntry } from './device.ts'
 import { newId } from './ids.ts'
 import type { Issue, Rows } from './rows.ts'
@@ -216,23 +216,33 @@ export class Outbox {
     const isMine = (e: Entry) => isSetAside(e) && e.record === record
     const first = (await this.#device.entries()).find(isMine)
     if (!first) return
-    const { table } = changedRecord(first.rows)
-    const version = table && (await this.#server.version(table, record))
+    const versions = await this.#versions(first.rows)
 
     await this.#device.rewrite((entries) => {
       const mine = entries.filter(isMine)
       return {
         remove: mine,
         // A refusal is final for its id, so each is a new command.
-        add: mine.map(({ seq: _seq, issues: _issues, ...entry }, i) => ({
-          ...rebase(entry, version === null ? null : version + i),
-          id: newId(),
-          state: 'waiting',
-        })),
+        add: onTopOf(
+          versions,
+          mine.map(({ seq: _seq, issues: _issues, ...entry }) => ({ ...entry, id: newId(), state: 'waiting' })),
+        ),
       }
     })
     await this.#changed()
     void this.flush()
+  }
+
+  /** The versions the server has now of what a change is about: a record by its id, or planned amounts by category. */
+  async #versions(rows: Rows): Promise<Map<string, number>> {
+    const [planned] = rows.plan ?? []
+    if (planned) {
+      const plan = await this.#server.plan(planned.ledger_id, planned.month)
+      return new Map(plan.map((amount) => [amount.category_id, amount.version]))
+    }
+    const { table, id } = changedRecord(rows)
+    const version = table && (await this.#server.version(table, id))
+    return new Map(version === null ? [] : [[id, version]])
   }
 
   /** Forgets saved changes that everything on screen is already newer than. */
@@ -283,9 +293,27 @@ export class Outbox {
   }
 }
 
+/** The same changes, one after another, made to what the server has now. */
+function onTopOf(versions: Map<string, number>, entries: NewEntry[]): NewEntry[] {
+  const latest = new Map(versions)
+  return entries.map((entry, i) => {
+    if (!entry.rows.plan) {
+      const version = versions.get(entry.record)
+      // The record is gone. Sent as it is, the change is refused for that.
+      return version === undefined ? entry : rebase(entry, version + i)
+    }
+    const plan = entry.rows.plan.map((amount) => {
+      const version = (latest.get(amount.category_id) ?? 0) + 1
+      latest.set(amount.category_id, version)
+      return { ...amount, version }
+    })
+    return { ...entry, args: { ...entry.args, amounts: plannedArgs(plan) }, rows: { plan } }
+  })
+}
+
 /** The same change, made to a different version of the record. A command that creates one has none. */
-function rebase(entry: NewEntry, version: number | null): NewEntry {
-  if (entry.args['expected_version'] == null || version === null) return entry
+function rebase(entry: NewEntry, version: number): NewEntry {
+  if (entry.args['expected_version'] == null) return entry
   const { account, category, txn, recurring_rule } = entry.rows
   return {
     ...entry,

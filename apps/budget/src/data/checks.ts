@@ -1,4 +1,4 @@
-import type { AccountInput, CategoryInput, PostInput, RuleInput, TransactionInput } from './commands.ts'
+import type { AccountInput, CategoryInput, PlanInput, PostInput, RuleInput, TransactionInput } from './commands.ts'
 import type { Category, Issue, Occurrence } from './rows.ts'
 
 /*
@@ -122,6 +122,12 @@ export function checkRule(input: RuleInput): Issue[] {
     ),
   ]
 }
+
+/** Everything but whether the categories still exist. */
+export const checkPlan = (amounts: PlanInput[]): Issue[] =>
+  amounts.flatMap(({ planned_cents: cents }, n) =>
+    cents < 0 || cents > MOST_CENTS ? [issue('a planned amount is whole cents, from zero to 100 billion.', 'amounts', n, 'planned_cents')] : [],
+  )
 
 /** Everything but whether the occurrence is still pending. */
 export function checkPost({ kind }: Pick<Occurrence, 'kind'>, { amount_cents: cents, date }: PostInput): Issue[] {

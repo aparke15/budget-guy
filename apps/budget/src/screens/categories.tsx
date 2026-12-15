@@ -48,7 +48,7 @@ export function Categories() {
         if (some.length === 0) return null
         return (
           <Section key={kind} title={kind === 'expense' ? 'expenses' : 'income'}>
-            {byGroup(some).map(([group, categories]) => (
+            {byGroup(some, (category) => category.group_name).map(([group, categories]) => (
               <div key={group ?? ''} className="flex flex-col gap-1">
                 {group && <h3 className="text-sm font-semibold text-dim">{group}</h3>}
                 {list(categories)}

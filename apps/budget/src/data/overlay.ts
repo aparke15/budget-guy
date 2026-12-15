@@ -1,6 +1,6 @@
 import { occurrenceKey, toTransaction } from './commands.ts'
 import type { Entry } from './device.ts'
-import type { Occurrence, OccurrenceSkip, RecurringRule, RegisterRow, Rows, Snapshot, Transaction } from './rows.ts'
+import type { Occurrence, OccurrenceSkip, PlannedAmount, RecurringRule, RegisterRow, Rows, Snapshot, Transaction } from './rows.ts'
 import { nextOn } from './schedule.ts'
 
 /*
@@ -26,6 +26,11 @@ const missingFrom = (asOf: number, entries: Entry[]): Entry[] =>
  * change got there and only its reply was lost, or someone else's came first and this one is about
  * to be refused.
  */
+function cover<T extends { version: number }>(records: Map<string, Shown<T>>, id: string, changed: T, { state }: Entry): void {
+  if ((records.get(id)?.version ?? 0) >= changed.version) return
+  records.set(id, state === 'waiting' ? { ...changed, waiting: true } : changed)
+}
+
 function lay<T extends { id: string; version: number }>(
   records: Map<string, Shown<T>>,
   entries: Entry[],
@@ -33,8 +38,7 @@ function lay<T extends { id: string; version: number }>(
 ): void {
   for (const entry of entries) {
     const changed = pick(entry.rows)
-    if (!changed || (records.get(changed.id)?.version ?? 0) >= changed.version) continue
-    records.set(changed.id, entry.state === 'waiting' ? { ...changed, waiting: true } : changed)
+    if (changed) cover(records, changed.id, changed, entry)
   }
 }
 
@@ -138,3 +142,19 @@ export function skipsWithChanges({ asOf, rows: read }: Snapshot<OccurrenceSkip>,
   }
   return [...skips.values()]
 }
+
+/** A month's planned amounts by category, with this device's changes. */
+export function planWithChanges({ asOf, rows }: Snapshot<PlannedAmount>, entries: Entry[], month: string): Map<string, Shown<PlannedAmount>> {
+  const plan = new Map<string, Shown<PlannedAmount>>(rows.map((amount) => [amount.category_id, amount]))
+  for (const entry of missingFrom(asOf, entries)) {
+    for (const amount of entry.rows.plan ?? []) if (amount.month === month) cover(plan, amount.category_id, amount, entry)
+  }
+  return plan
+}
+
+/**
+ * Whether what happened in a month, read at `asOf`, may be missing this device's changes. Any change
+ * to a transaction with a category counts: it doesn't say which month or category it was in before.
+ */
+export const actualsChangedSince = (asOf: number, entries: Entry[]): boolean =>
+  missingFrom(asOf, entries).some(({ rows }) => rows.txn_line?.some((line) => line.category_id !== null))

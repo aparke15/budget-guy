@@ -8,6 +8,7 @@ import {
   saveAccount,
   saveCategory,
   saveTransaction,
+  setPlan,
   toTransaction,
   type Command,
 } from './commands.ts'
@@ -28,7 +29,7 @@ beforeAll(async () => {
  * Only the server can know the times and places. Lines come back in the order of their ids. A column
  * with nothing in it counts as missing, so a migration can add one that this app doesn't use yet.
  */
-const comparable = ({ account, category, txn, txn_line }: Rows) => {
+const comparable = ({ account, category, txn, txn_line, plan }: Rows) => {
   const timeless = (record: object | undefined) =>
     record &&
     Object.fromEntries(
@@ -40,6 +41,7 @@ const comparable = ({ account, category, txn, txn_line }: Rows) => {
     account: timeless(account),
     category: timeless(category),
     txn: timeless(txn),
+    plan: plan && [...plan].sort((a, b) => (a.category_id < b.category_id ? -1 : 1)).map(timeless),
     lines: txn_line && [...txn_line].sort((a: Line, b: Line) => (a.id < b.id ? -1 : 1)).map(timeless),
   }
 }
@@ -116,4 +118,21 @@ it('makes ids that sort in the order they were made', () => {
   const ids = Array.from({ length: 2000 }, newId)
   expect([...ids].sort()).toEqual(ids)
   expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+})
+
+it('shows planned amounts as the server saves them', async () => {
+  const { category: rent } = await run(saveCategory(ledgerId, { name: 'the flat', kind: 'expense' }))
+  const { category: pay } = await run(saveCategory(ledgerId, { name: 'pay', kind: 'income' }))
+  const made = (
+    await run(
+      setPlan(ledgerId, '2026-12-01', [
+        { category_id: rent!.id, planned_cents: 90_000 },
+        { category_id: pay!.id, planned_cents: 300_000 },
+      ]),
+    )
+  ).plan!
+  const before = made.find((amount) => amount.category_id === rent!.id)
+  const [edited] = (await run(setPlan(ledgerId, '2026-12-01', [{ category_id: rent!.id, planned_cents: 0, before }]))).plan!
+  expect(edited).toMatchObject({ planned_cents: 0, version: 2 })
+  expect(await server.plan(ledgerId, '2026-12-01')).toHaveLength(2)
 })

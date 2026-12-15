@@ -66,6 +66,18 @@ it('reads what is pending, the latest first', async () => {
   expect(Object.fromEntries(requests[0]!.url.searchParams)).toEqual({ ledger_id: `eq.${LEDGER}`, order: 'occurrence_date.desc', limit: '500' })
 })
 
+it("reads a month's plan and what happened in it", async () => {
+  const { server, requests } = connect(() => json([]))
+  await server.plan(LEDGER, '2026-12-01')
+  await server.actuals(LEDGER, '2026-12-01')
+  const [plan, actuals] = requests
+  expect(plan!.url.pathname).toBe('/rest/v1/plan')
+  expect(Object.fromEntries(plan!.url.searchParams)).toEqual({ select: '*', ledger_id: `eq.${LEDGER}`, month: 'eq.2026-12-01' })
+  expect(actuals).toMatchObject({ method: 'POST', body: { month: '2026-12-01' } })
+  expect(actuals!.url.pathname).toBe('/rest/v1/rpc/plan_vs_actual')
+  expect(Object.fromEntries(actuals!.url.searchParams)).toEqual({ ledger_id: `eq.${LEDGER}` })
+})
+
 it("never sends one person's changes as someone else, or as nobody", async () => {
   for (const session of [null, { user: { id: 'someone else' }, access_token: 'their-token' }]) {
     const { server, requests } = connect(() => json({}), session)

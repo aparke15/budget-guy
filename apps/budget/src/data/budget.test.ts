@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import type { PGlite } from '@kit/testing'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openBudget, type Budget } from './budget.ts'
-import { saveAccount, saveCategory, saveTransaction, toTransaction } from './commands.ts'
+import { saveAccount, saveCategory, saveTransaction, setPlan, toTransaction } from './commands.ts'
 import { deviceData, Device, isSetAside } from './device.ts'
 import type { Account, Category, RegisterRow, Snapshot, Transaction } from './rows.ts'
 import { registerWithChanges } from './overlay.ts'
@@ -170,6 +170,35 @@ describe('a change that is refused later', () => {
     await budget.outbox.discard(record)
     expect(budget.outbox.state.entries.filter(isSetAside)).toEqual([])
     expect(await saved()).toEqual(['another', 'theirs'])
+    expect(await deviceData.unsavedChanges()).toBe(0)
+  })
+
+  it("goes through for a month's planned amounts too, each on top of what is there", async () => {
+    const [JUNE, JULY] = ['2026-06-01', '2026-07-01']
+    const other = await budget.outbox.send(saveCategory(ledgerId, { name: 'rent', kind: 'expense' }))
+    const rent = other.status === 'saved' ? other.rows.category!.id : ''
+    const food = category.id
+    const planned = async (month: string) =>
+      Object.fromEntries((await server.plan(ledgerId, month)).map((row) => [row.category_id === food ? 'food' : 'rent', row.planned_cents]))
+
+    server.fault = 'down'
+    const mine = setPlan(ledgerId, JUNE, [{ category_id: food, planned_cents: 100 }, { category_id: rent, planned_cents: 200 }])
+    const [first] = mine.rows.plan!
+    await budget.outbox.send(mine)
+    await budget.outbox.send(setPlan(ledgerId, JUNE, [{ category_id: food, planned_cents: 150, before: first! }]))
+    await budget.outbox.send(setPlan(ledgerId, JULY, [{ category_id: food, planned_cents: 300 }]))
+    const theirs = setPlan(ledgerId, JUNE, [{ category_id: food, planned_cents: 999 }])
+    await testServer(pg, userId).command(theirs.name, { ...theirs.args, command_id: crypto.randomUUID() })
+    server.fault = null
+    await budget.outbox.flush()
+    // All of June waits for the person. July doesn't depend on it.
+    expect(await planned(JUNE)).toEqual({ food: 999 })
+    expect(await planned(JULY)).toEqual({ food: 300 })
+    expect(budget.outbox.state.entries.filter(isSetAside).map((e) => e.state)).toEqual(['refused', 'held'])
+
+    await budget.outbox.retry(`plan ${JUNE}`)
+    await budget.outbox.flush()
+    expect(await planned(JUNE)).toEqual({ food: 150, rent: 200 })
     expect(await deviceData.unsavedChanges()).toBe(0)
   })
 
