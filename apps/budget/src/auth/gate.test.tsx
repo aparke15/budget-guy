@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+import 'fake-indexeddb/auto'
 import { connect, type DeviceData } from '@kit/auth'
 import { FAKE_ANON_KEY, FAKE_SESSION_KEY, FAKE_URL, fakeServer } from '@kit/auth/testing'
 import { startTheme } from '@kit/theme'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { deviceData } from './device-data.ts'
+import { deviceData } from '../data/device.ts'
+import { emptyServer } from '../empty-server.ts'
 import { Gate } from './gate.tsx'
 import { SignedIn } from './signed-in.tsx'
 
@@ -49,7 +51,7 @@ function open(device: DeviceData = deviceData) {
   theme.set({ name: 'forest' })
   render(
     <Gate auth={connection.auth} theme={theme}>
-      <SignedIn theme={theme} />
+      <SignedIn theme={theme} serverFor={emptyServer} />
     </Gate>,
   )
   return server
@@ -84,12 +86,14 @@ it('says who is signed in under more, and signs out from there', async () => {
   expect(account.textContent).toContain(`signed in as ${ANN}`)
   expect(within(account).getByRole('button', { name: 'delete account' })).toBeTruthy()
   expect(storedKeys()).toContain(FAKE_SESSION_KEY)
+  expect(await indexedDB.databases()).toHaveLength(1)
 
   fireEvent.click(within(account).getByRole('button', { name: 'sign out' }))
   expect(await screen.findByRole('button', { name: 'email me a code' })).toBeTruthy()
   expect(screen.queryByRole('navigation', { name: 'main' })).toBeNull()
   // Nothing of theirs is left on the device. The theme they picked may stay.
   expect(storedKeys()).toEqual(['theme'])
+  expect(await indexedDB.databases()).toEqual([])
 })
 
 it('asks before signing out over changes the data layer has not saved', async () => {

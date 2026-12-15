@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import type { PGlite } from '@kit/testing'
 import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode } from 'react'
-import { afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { ChangesStatus } from '../changes.tsx'
 import { formatCents } from '../money.ts'
 import { saveAccount, saveCategory, saveTransaction } from './commands.ts'
@@ -144,9 +144,15 @@ it('lists a change that was refused later, until it is sorted out', async () => 
 it('says what it needs when a new device has no connection', async () => {
   server.fault = 'down'
   open()
-  const title = await screen.findByRole('heading', { name: "you're offline" })
-  expect(title).toBeTruthy()
+  // The device is online, so it's the server.
+  await screen.findByRole('heading', { name: "your budget can't be reached" })
+  cleanup()
+
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  open()
+  await screen.findByRole('heading', { name: "you're offline" })
+  vi.restoreAllMocks()
   server.fault = null
   fireEvent.click(screen.getByRole('button', { name: 'try again' }))
   await screen.findByText('balance: $100.00')
-}, 12_000)
+})

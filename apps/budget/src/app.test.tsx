@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
+import 'fake-indexeddb/auto'
 import { startTheme } from '@kit/theme'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { BudgetProvider } from './data/provider.tsx'
+import { emptyServer } from './empty-server.ts'
 import { createRoutes } from './routes.tsx'
+
+const server = emptyServer()
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined }))
@@ -15,18 +20,23 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function open(path = '/') {
+async function open(path = '/') {
   const save = vi.fn()
   const routes = createRoutes(startTheme({ load: () => null, save }))
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<RouterProvider router={router} />)
+  render(
+    <BudgetProvider userId="ann" server={server}>
+      <RouterProvider router={router} />
+    </BudgetProvider>,
+  )
+  await screen.findByRole('navigation', { name: 'main' })
   return { router, save }
 }
 
 const tabs = () => within(screen.getByRole('navigation', { name: 'main' }))
 
 it('opens each tab from the tab bar and marks it', async () => {
-  const { router } = open()
+  const { router } = await open()
   expect(await screen.findByRole('heading', { name: 'dashboard' })).toBeTruthy()
   for (const name of ['accounts', 'plan', 'more', 'dashboard']) {
     fireEvent.click(tabs().getByRole('link', { name }))
@@ -37,17 +47,17 @@ it('opens each tab from the tab bar and marks it', async () => {
 })
 
 it('opens a page straight from its address', async () => {
-  open('/plan')
+  await open('/plan')
   expect(await screen.findByRole('heading', { level: 1, name: 'plan' })).toBeTruthy()
 })
 
 it('says so when there is nothing at an address', async () => {
-  open('/nowhere')
+  await open('/nowhere')
   expect(await screen.findByRole('heading', { name: 'not found' })).toBeTruthy()
 })
 
 it('opens quick add over the screen and gives focus back', async () => {
-  open('/accounts')
+  await open('/accounts')
   await screen.findByRole('heading', { level: 1, name: 'accounts' })
   const add = screen.getByRole('button', { name: 'add transaction' })
   add.focus()
@@ -59,7 +69,7 @@ it('opens quick add over the screen and gives focus back', async () => {
 })
 
 it('changes the theme from the more tab', async () => {
-  const { save } = open('/more')
+  const { save } = await open('/more')
   fireEvent.click(await screen.findByRole('button', { name: 'theme: system. change it' }))
   fireEvent.click(screen.getByRole('button', { name: 'forest theme' }))
   expect(document.documentElement.dataset['theme']).toBe('forest')

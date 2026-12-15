@@ -50,9 +50,11 @@ function WithLedger({ budget, children }: { budget: Budget; children: ReactNode 
   if (ledger) return <BudgetContext value={{ budget, ledger }}>{children}</BudgetContext>
   // Only ever on a device that hasn't opened this budget before.
   if (isError || isPaused) {
+    const offline = isPaused || !navigator.onLine
     return (
-      <Notice title="you're offline" retry={() => void refetch()}>
-        the first time on a device, the app needs a connection to get your budget. after that it opens without one.
+      <Notice title={offline ? "you're offline" : "your budget can't be reached"} retry={() => void refetch()}>
+        {offline ? '' : "the server isn't answering the way it should. "}the first time on a device, the app needs a connection to get
+        your budget. after that it opens without one.
       </Notice>
     )
   }
