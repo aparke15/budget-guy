@@ -48,6 +48,9 @@ export interface Txn {
   payee: string | null
   memo: string | null
   cleared: boolean
+  /** The rule it was posted from, and the date the rule fell on. That date stays when `date` is changed. */
+  rule_id: string | null
+  occurrence_date: string | null
   deleted_at: string | null
   version: number
   updated_at: string
@@ -117,6 +120,29 @@ export interface RecurringRule {
   updated_at: string
 }
 
+/** A date a recurring rule falls on that was neither posted nor skipped, with what the rule says then. */
+export interface Occurrence
+  extends Pick<RecurringRule, 'kind' | 'name' | 'payee' | 'account_id' | 'to_account_id' | 'category_id' | 'amount_cents' | 'posting'> {
+  rule_id: string
+  occurrence_date: string
+}
+
+export interface OccurrenceSkip {
+  rule_id: string
+  occurrence_date: string
+}
+
+/** Where an account's balance is heading over the next 30 days. */
+export interface Projection {
+  account_id: string
+  current_cents: number
+  /** On the last of those days. */
+  projected_cents: number
+  /** The lowest it gets on the way, today included, and the first date it does. */
+  low_cents: number
+  low_date: string
+}
+
 /** What a command changed, by table name. A list of changed records has at most one of each today. */
 export interface Rows {
   account?: Account
@@ -124,6 +150,9 @@ export interface Rows {
   txn?: Txn
   txn_line?: Line[]
   recurring_rule?: RecurringRule
+  occurrence_skip?: OccurrenceSkip
+  /** A skip that was undone. */
+  deleted_occurrence_skip?: OccurrenceSkip
 }
 
 export interface Issue {

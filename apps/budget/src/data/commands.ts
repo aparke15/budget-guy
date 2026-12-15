@@ -1,5 +1,5 @@
 import { newId } from './ids.ts'
-import type { Account, Category, Line, RecurringRule, Rows, Transaction, Txn } from './rows.ts'
+import type { Account, Category, Line, Occurrence, OccurrenceSkip, RecurringRule, Rows, Transaction, Txn } from './rows.ts'
 
 /**
  * One change to the ledger, ready to send. `rows` is what the records will look like once the server
@@ -98,7 +98,7 @@ export function saveTransaction(ledgerId: string, input: TransactionInput, befor
   const { lines: _, ...stored }: Partial<Transaction> = before ?? {}
   const txn: Txn = before
     ? next(stored as Txn, fields)
-    : { id: newId(), ledger_id: ledgerId, ...fields, deleted_at: null, version: 1, updated_at: now() }
+    : { id: newId(), ledger_id: ledgerId, ...fields, rule_id: null, occurrence_date: null, deleted_at: null, version: 1, updated_at: now() }
   // A save replaces the lines, so they get new ids.
   const lines = input.lines.map((line) => ({
     id: newId(),
@@ -175,15 +175,61 @@ export function removeRule(rule: RecurringRule): Command {
   }
 }
 
+/** What really happened, where it isn't what the rule said. The amount has the rule's sign. */
+export type PostInput = Pick<Txn, 'date'> & Pick<Line, 'amount_cents'>
+
+/** Makes the transaction an occurrence stands for. It's edited and deleted like any other from then on. */
+export function postOccurrence(ledgerId: string, occurrence: Occurrence, { date, amount_cents }: PostInput): Command {
+  const { rule_id, occurrence_date, kind, account_id, to_account_id, category_id, payee } = occurrence
+  const txn: Txn = {
+    ...{ id: newId(), ledger_id: ledgerId, kind, date, payee, memo: null, cleared: false, rule_id, occurrence_date },
+    ...{ deleted_at: null, version: 1, updated_at: now() },
+  }
+  const line = (account_id: string, category_id: string | null, amount_cents: number): Line => ({
+    ...{ id: newId(), ledger_id: ledgerId, txn_id: txn.id, account_id, category_id, amount_cents, memo: null },
+  })
+  return {
+    name: 'post_occurrence',
+    args: { rule_id, occurrence_date, txn_id: txn.id, amount_cents, date },
+    rows: {
+      txn,
+      txn_line:
+        kind === 'transfer' ? [line(account_id, null, -amount_cents), line(to_account_id ?? '', null, amount_cents)] : [line(account_id, category_id, amount_cents)],
+    },
+  }
+}
+
+const occurrenceOf = ({ rule_id, occurrence_date }: OccurrenceSkip): OccurrenceSkip => ({ rule_id, occurrence_date })
+
+/** Says an occurrence won't happen. */
+export const skipOccurrence = (occurrence: OccurrenceSkip): Command => ({
+  name: 'skip_occurrence',
+  args: { ...occurrenceOf(occurrence) },
+  rows: { occurrence_skip: occurrenceOf(occurrence) },
+})
+
+/** Undoes a skip, so the occurrence is pending again. */
+export const unskipOccurrence = (occurrence: OccurrenceSkip): Command => ({
+  name: 'unskip_occurrence',
+  args: { ...occurrenceOf(occurrence) },
+  rows: { deleted_occurrence_skip: occurrenceOf(occurrence) },
+})
+
+/** An occurrence has no id of its own: it's a rule and a date. */
+export const occurrenceKey = ({ rule_id, occurrence_date }: { rule_id: string | null; occurrence_date: string | null }): string => `${rule_id} ${occurrence_date}`
+
 /** The tables whose records have a version. */
 export type RecordTable = 'account' | 'category' | 'txn' | 'recurring_rule'
 
 /** The one record a command changes. Commands for the same record depend on each other. */
-export function changedRecord({ account, category, txn, recurring_rule }: Rows): { table: RecordTable; id: string; version: number } {
-  if (account) return { table: 'account', id: account.id, version: account.version }
-  if (category) return { table: 'category', id: category.id, version: category.version }
-  if (txn) return { table: 'txn', id: txn.id, version: txn.version }
-  if (recurring_rule) return { table: 'recurring_rule', id: recurring_rule.id, version: recurring_rule.version }
+export function changedRecord({ account, category, txn, recurring_rule, ...rows }: Rows): { table: RecordTable | null; id: string } {
+  if (account) return { table: 'account', id: account.id }
+  if (category) return { table: 'category', id: category.id }
+  if (txn) return { table: 'txn', id: txn.id }
+  if (recurring_rule) return { table: 'recurring_rule', id: recurring_rule.id }
+  // A skip is there or it isn't. It has no version.
+  const skip = rows.occurrence_skip ?? rows.deleted_occurrence_skip
+  if (skip) return { table: null, id: occurrenceKey(skip) }
   throw new Error('a command has to change something')
 }
 

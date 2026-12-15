@@ -2,12 +2,14 @@ import { Button } from '@kit/ui'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { AccountSheet } from '../accounts/account-sheet.tsx'
+import { ComingUp } from '../accounts/coming-up.tsx'
 import { Register } from '../accounts/register.tsx'
 import { ACCOUNT_TYPES } from '../accounts/types.ts'
 import { Amount } from '../amount.tsx'
-import { useAccounts, useBalances, useLedger, useRegister, useRules } from '../data/hooks.ts'
+import { useAccounts, useBalances, useLedger, usePending, useProjections, useRegister, useRules } from '../data/hooks.ts'
 import type { Shown } from '../data/overlay.ts'
 import type { Account as AccountRecord } from '../data/rows.ts'
+import { formatDate, todayIn } from '../dates.ts'
 import { Freshness, Late } from '../freshness.tsx'
 import { formatCents } from '../money.ts'
 import { touches } from '../data/schedule.ts'
@@ -31,12 +33,18 @@ export function Account() {
 }
 
 function OneAccount({ account }: { account: Shown<AccountRecord> }) {
-  const { currency } = useLedger()
+  const { currency, time_zone } = useLedger()
+  const today = todayIn(time_zone)
   const balances = useBalances()
+  const projections = useProjections()
   const register = useRegister(account.id)
+  const pending = usePending()
   const rules = useRules().data?.filter((rule) => touches(rule, account.id)) ?? []
   const [editing, setEditing] = useState(false)
   const balance = balances.data?.get(account.id)
+  const projection = projections.data?.get(account.id)
+  // With nothing coming up, it would only say the same again.
+  const isMoving = projection && [projection.projected_cents, projection.low_cents].some((cents) => cents !== projection.current_cents)
   return (
     <Screen
       title={account.name}
@@ -67,12 +75,34 @@ function OneAccount({ account }: { account: Shown<AccountRecord> }) {
                 <Amount cents={balance.cleared_cents} className="text-2xl font-semibold" />
               </dd>
             </div>
+            {isMoving && (
+              <>
+                <div className="basis-full border-t border-line" />
+                <div className="flex-1">
+                  <dt className="text-sm text-dim">in 30 days</dt>
+                  <dd>
+                    <Amount cents={projection.projected_cents} className="text-lg font-semibold" />
+                  </dd>
+                </div>
+                <div className="flex-1">
+                  <dt className="text-sm text-dim">low point, {formatDate(projection.low_date, today, { weekday: false })}</dt>
+                  <dd>
+                    <Amount cents={projection.low_cents} className="text-lg font-semibold" />
+                  </dd>
+                </div>
+              </>
+            )}
           </dl>
-          {balance.outdated && <Late>missing your latest changes</Late>}
+          {(balance.outdated || (isMoving && projection.outdated)) && <Late>missing your latest changes</Late>}
         </div>
       )}
       <RowLink to={`/accounts/${account.id}/recurring`}>recurring rules{rules.length > 0 && ` (${rules.length})`}</RowLink>
-      <Freshness reads={[balances, register]} />
+      <Freshness reads={[balances, projections, pending, register]} />
+      <ComingUp
+        accountId={account.id}
+        pending={pending.data?.filter((occurrence) => touches(occurrence, account.id)) ?? []}
+        later={register.data?.filter((row) => row.transaction.date > today) ?? []}
+      />
       <Register accountId={account.id} register={register} outdated={balance?.outdated ?? false} />
       {editing && <AccountSheet account={account} onClose={() => setEditing(false)} />}
     </Screen>

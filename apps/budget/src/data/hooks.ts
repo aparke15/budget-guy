@@ -1,12 +1,35 @@
-import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery, type FetchQueryOptions, type InfiniteData } from '@tanstack/react-query'
 import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { Budget } from './budget.ts'
-import { checkAccount, checkCategory, checkRule, checkTransaction } from './checks.ts'
+import { addDays, todayIn } from '../dates.ts'
+import { checkAccount, checkCategory, checkPost, checkRule, checkTransaction } from './checks.ts'
 import * as commands from './commands.ts'
 import { isSetAside, type Entry } from './device.ts'
 import type { Outcome, OutboxState } from './outbox.ts'
-import { accountsChangedSince, registerWithChanges, withChanges, type Shown, type ShownRegisterRow } from './overlay.ts'
-import type { Account, Balance, Category, Issue, Ledger, RecurringRule, RegisterRow, Snapshot, Transaction } from './rows.ts'
+import {
+  accountsChangedSince,
+  pendingWithChanges,
+  projectionsChangedSince,
+  registerWithChanges,
+  skipsWithChanges,
+  withChanges,
+  type Shown,
+  type ShownRegisterRow,
+} from './overlay.ts'
+import type {
+  Account,
+  Balance,
+  Category,
+  Issue,
+  Ledger,
+  Occurrence,
+  OccurrenceSkip,
+  Projection,
+  RecurringRule,
+  RegisterRow,
+  Snapshot,
+  Transaction,
+} from './rows.ts'
 import type { Server, TroubleKind } from './server.ts'
 
 /** Set by `BudgetProvider`, once the person's ledger is known. */
@@ -47,6 +70,18 @@ const balancesQuery = (server: Server, ledgerId: string) =>
 
 const rulesQuery = (server: Server, ledgerId: string) =>
   queryOptions({ queryKey: ['rules', ledgerId], queryFn: () => snapshot(server.rules(ledgerId)) })
+
+/** As far ahead as the projections look. */
+const AHEAD_DAYS = 30
+
+const pendingQuery = (server: Server, { id, time_zone }: Ledger) =>
+  queryOptions({ queryKey: ['pending', id], queryFn: () => snapshot(server.pending(id, addDays(todayIn(time_zone), AHEAD_DAYS))) })
+
+const skipsQuery = (server: Server, ledgerId: string) =>
+  queryOptions({ queryKey: ['skips', ledgerId], queryFn: () => snapshot(server.skips(ledgerId)) })
+
+const projectionsQuery = (server: Server, ledgerId: string) =>
+  queryOptions({ queryKey: ['projections', ledgerId], queryFn: () => snapshot(server.projections(ledgerId)) })
 
 const registerQuery = (server: Server, ledgerId: string, accountId: string) =>
   infiniteQueryOptions({
@@ -93,6 +128,15 @@ export function useCategories(): Read<Shown<Category>[]> {
   return { data: categories, stuck: isError || isPaused, asOf: data?.asOf }
 }
 
+const namesOf = (rows: { id: string; name: string }[] = []) => new Map(rows.map((row) => [row.id, row.name]))
+
+/** What accounts and categories are called, by id. */
+export function useNames(): { accounts: Map<string, string>; categories: Map<string, string> } {
+  const { data: accounts } = useAccounts()
+  const { data: categories } = useCategories()
+  return useMemo(() => ({ accounts: namesOf(accounts), categories: namesOf(categories) }), [accounts, categories])
+}
+
 /**
  * Each account's balance, by account id, as the server last worked it out. `outdated` says that this
  * device has changes to the account that aren't in it yet. A new account has no balance at first.
@@ -123,6 +167,48 @@ export function useRules(): Read<Shown<RecurringRule>[]> {
     [data, entries],
   )
   return { data: rules, stuck: isError || isPaused, asOf: data?.asOf }
+}
+
+/** What rules say should have happened by now or will in the next 30 days, soonest first. */
+export function usePending(): Read<Occurrence[]> {
+  const { budget, ledger } = useBudget()
+  const { data, isError, isPaused } = useQuery(pendingQuery(budget.server, ledger), budget.queries)
+  const { entries } = useEntries()
+  const pending = useMemo(
+    () =>
+      data &&
+      pendingWithChanges(data, entries).sort((a, b) =>
+        a.occurrence_date === b.occurrence_date ? a.name.localeCompare(b.name) : a.occurrence_date < b.occurrence_date ? -1 : 1,
+      ),
+    [data, entries],
+  )
+  return { data: pending, stuck: isError || isPaused, asOf: data?.asOf }
+}
+
+/** What was skipped, latest first. */
+export function useSkips(): Read<OccurrenceSkip[]> {
+  const { budget, ledger } = useBudget()
+  const { data, isError, isPaused } = useQuery(skipsQuery(budget.server, ledger.id), budget.queries)
+  const { entries } = useEntries()
+  const skips = useMemo(
+    () => data && skipsWithChanges(data, entries).sort((a, b) => (a.occurrence_date < b.occurrence_date ? 1 : -1)),
+    [data, entries],
+  )
+  return { data: skips, stuck: isError || isPaused, asOf: data?.asOf }
+}
+
+/** Where each account's balance is heading, by account id. `outdated` is as in `useBalances`. */
+export function useProjections(): Read<Map<string, Projection & { outdated: boolean }>> {
+  const { budget, ledger } = useBudget()
+  const { data, isError, isPaused } = useQuery(projectionsQuery(budget.server, ledger.id), budget.queries)
+  const { entries } = useEntries()
+  const { data: rules } = useRules()
+  const projections = useMemo(() => {
+    if (!data) return undefined
+    const changed = projectionsChangedSince(data.asOf, entries, rules ?? [])
+    return new Map(data.rows.map((row) => [row.account_id, { ...row, outdated: changed.has(row.account_id) }]))
+  }, [data, entries, rules])
+  return { data: projections, stuck: isError || isPaused, asOf: data?.asOf }
 }
 
 /** An account's transactions, newest first. `more` loads older ones, and is missing when there are none. */
@@ -191,17 +277,20 @@ export function useOfflineCopies(): void {
   useEffect(() => {
     if (!accounts) return
     const isMissing = (key: readonly unknown[]) => queries.getQueryData(key) === undefined
-    const categories = categoriesQuery(server, ledger.id)
-    if (isMissing(categories.queryKey)) void queries.prefetchQuery(categories)
-    const balances = balancesQuery(server, ledger.id)
-    if (isMissing(balances.queryKey)) void queries.prefetchQuery(balances)
-    const rules = rulesQuery(server, ledger.id)
-    if (isMissing(rules.queryKey)) void queries.prefetchQuery(rules)
+    const copy = <T, K extends readonly unknown[]>(query: FetchQueryOptions<T, Error, T, K>) => {
+      if (isMissing(query.queryKey)) void queries.prefetchQuery(query)
+    }
+    copy(categoriesQuery(server, ledger.id))
+    copy(balancesQuery(server, ledger.id))
+    copy(rulesQuery(server, ledger.id))
+    copy(pendingQuery(server, ledger))
+    copy(skipsQuery(server, ledger.id))
+    copy(projectionsQuery(server, ledger.id))
     for (const { id } of accounts.rows) {
       const register = registerQuery(server, ledger.id, id)
       if (isMissing(register.queryKey)) void queries.prefetchInfiniteQuery(register)
     }
-  }, [accounts, server, queries, ledger.id])
+  }, [accounts, server, queries, ledger])
 }
 
 // Changes --------------------------------------------------------------------------------------------
@@ -286,6 +375,10 @@ export function useCommands() {
       saveRule: (input: commands.RuleInput, before?: RecurringRule) => send(commands.saveRule(ledger.id, input, before), checkRule(input)),
       stopRule: (rule: RecurringRule, lastDate: string) => send(commands.stopRule(rule, lastDate)),
       removeRule: (rule: RecurringRule) => send(commands.removeRule(rule)),
+      postOccurrence: (occurrence: Occurrence, input: commands.PostInput) =>
+        send(commands.postOccurrence(ledger.id, occurrence, input), checkPost(occurrence, input)),
+      skipOccurrence: (occurrence: OccurrenceSkip) => send(commands.skipOccurrence(occurrence)),
+      unskipOccurrence: (occurrence: OccurrenceSkip) => send(commands.unskipOccurrence(occurrence)),
     }
   }, [budget, ledger.id])
 }

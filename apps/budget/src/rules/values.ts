@@ -109,7 +109,8 @@ export function toInput(values: Values, edited?: { rule: RecurringRule; opened: 
 
 const sameSchedule = ({ frequency, start_date, day_of_month, day_of_week }: RecurringRule) => ({ frequency, start_date, day_of_month, day_of_week })
 
-function isRescheduled(values: Values, { rule, opened, today }: { rule: RecurringRule; opened: Values; today: string }): boolean {
+/** Whether saving this makes the rule count from its next date. */
+export function isRescheduled(values: Values, { rule, opened, today }: { rule: RecurringRule; opened: Values; today: string }): boolean {
   const startsAgain = rule.end_date !== null && rule.end_date < today && (values.end === '' || values.end > rule.end_date)
   return startsAgain || (['frequency', 'next', 'lastDay'] as const).some((field) => values[field] !== opened[field])
 }

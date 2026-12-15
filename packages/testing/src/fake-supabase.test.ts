@@ -208,6 +208,20 @@ describe('commands and reads', () => {
     expect((await client.from('account').select('id').eq('id', newId()).single()).error).toMatchObject({ code: 'PGRST116' })
   })
 
+  it('filters, orders and limits the rows a function returns', async () => {
+    const { client, ledger } = await withLedger()
+    const ids = [newId(), newId(), newId()].sort()
+    for (const [i, id] of ids.entries()) await saveAccount(client, ledger, { id, name: `account ${i}` })
+    const projections = () => client.rpc('account_projection', { days: 30 }).eq('ledger_id', ledger)
+    expect((await projections()).data).toHaveLength(3)
+    expect((await projections().neq('account_id', ids[2]!).order('account_id', { ascending: false }).limit(1)).data).toMatchObject([
+      { account_id: ids[1], projected_cents: 0 },
+    ])
+    expect((await client.rpc('account_projection', { days: 30 }).eq('ledger_id', newId())).data).toEqual([])
+    // One value has nothing to filter.
+    expect((await client.rpc('ensure_ledger', { time_zone: 'UTC' }).eq('id', ledger)).status).toBe(501)
+  })
+
   it("answers in PostgREST's words when the database is behind the app", async () => {
     const { client } = await withLedger()
     const failed = async (query: PromiseLike<{ status: number; error: { code: string } | null }>) => {

@@ -1,7 +1,7 @@
 import { Button, cx } from '@kit/ui'
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Amount } from '../amount.tsx'
-import { useAccounts, useCategories, useLedger, type Read } from '../data/hooks.ts'
+import { useLedger, useNames, type Read } from '../data/hooks.ts'
 import type { ShownRegisterRow } from '../data/overlay.ts'
 import type { Transaction } from '../data/rows.ts'
 import { formatDate, todayIn } from '../dates.ts'
@@ -9,11 +9,13 @@ import { Late } from '../freshness.tsx'
 import { formatCents } from '../money.ts'
 import { Empty } from '../screens/screen.tsx'
 import { TransactionSheet } from '../transactions/transaction-sheet.tsx'
-import { describe, namesOf } from './describe.ts'
+import { describe } from './describe.ts'
+import { Group } from './group.tsx'
 
 /**
- * An account's transactions, newest first, under their dates. A tap opens one to edit. `outdated` says that the balance after
- * each one is from before this device's latest changes, so it isn't shown.
+ * An account's transactions up to today, newest first, under their dates. A tap opens one to edit.
+ * `outdated` says that the balance after each one is from before this device's latest changes, so it
+ * isn't shown. Later ones are in `ComingUp`.
  */
 export function Register({
   accountId,
@@ -24,9 +26,7 @@ export function Register({
   register: Read<ShownRegisterRow[]> & { more?: () => void; loadingMore: boolean }
   outdated: boolean
 }) {
-  const { data: accounts } = useAccounts()
-  const { data: categories } = useCategories()
-  const names = useMemo(() => ({ accounts: namesOf(accounts), categories: namesOf(categories) }), [accounts, categories])
+  const names = useNames()
   const today = todayIn(useLedger().time_zone)
   // As it was when it was opened, so a change that arrives meanwhile isn't overwritten unseen.
   const [editing, setEditing] = useState<Transaction | null>(null)
@@ -34,15 +34,18 @@ export function Register({
   if (register.data.length === 0) return <Empty>nothing here yet.</Empty>
 
   const days = new Map<string, ShownRegisterRow[]>()
-  for (const row of register.data) days.set(row.transaction.date, [...(days.get(row.transaction.date) ?? []), row])
+  for (const row of register.data) {
+    const { date } = row.transaction
+    if (date <= today) days.set(date, [...(days.get(date) ?? []), row])
+  }
   return (
     <div className="flex flex-col gap-4">
       {[...days].map(([date, rows]) => (
-        <Day key={date} title={date > today ? `${formatDate(date, today)}, coming up` : formatDate(date, today)}>
+        <Group key={date} title={formatDate(date, today)}>
           {rows.map((row) => (
             <RegisterRow key={row.transaction.id} row={row} outdated={outdated} onOpen={() => setEditing(row.transaction)} {...describe(row.transaction, accountId, names)} />
           ))}
-        </Day>
+        </Group>
       ))}
       {register.more && (
         <Button disabled={register.loadingMore} onClick={register.more}>
@@ -51,18 +54,6 @@ export function Register({
       )}
       {editing && <TransactionSheet key={editing.id} transaction={editing} onClose={() => setEditing(null)} />}
     </div>
-  )
-}
-
-function Day({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-1">
-      <h2 id={id} className="text-sm font-semibold text-dim">
-        {title}
-      </h2>
-      <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-panel">{children}</ul>
-    </section>
   )
 }
 

@@ -2,8 +2,8 @@ import { vi } from 'vitest'
 import { addUser, asUser, rpc, startDatabase, type PGlite } from '@kit/testing'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Account, Balance, Category, Ledger, Line, RecurringRule, Rows, Txn } from './rows.ts'
-import { REGISTER_PAGE, registerRows, Trouble, type Server } from './server.ts'
+import type { Account, Balance, Category, Ledger, Line, Occurrence, OccurrenceSkip, Projection, RecurringRule, Rows, Txn } from './rows.ts'
+import { OCCURRENCES_READ, REGISTER_PAGE, registerRows, Trouble, type Server } from './server.ts'
 
 export interface TestServer extends Server {
   /** `down`: no request gets there. `deaf`: it gets there and is done, but the answer is lost. */
@@ -57,6 +57,17 @@ export function testServer(pg: PGlite, userId: string): TestServer {
     categories: (id) => select<Category>('select * from budget.category where ledger_id = $1 order by name', [id]),
     balances: (id) => select<Balance>('select account_id, current_cents, cleared_cents from budget.account_balance where ledger_id = $1', [id]),
     rules: (id) => select<RecurringRule>('select * from budget.recurring_rule where ledger_id = $1 and removed_at is null order by name, id', [id]),
+    pending: (id, through) =>
+      select<Occurrence>(
+        `select * from budget.pending_occurrences('-infinity', $2) where ledger_id = $1 order by occurrence_date desc limit ${OCCURRENCES_READ}`,
+        [id, through],
+      ),
+    skips: (id) =>
+      select<OccurrenceSkip>(
+        `select rule_id, occurrence_date from budget.occurrence_skip where ledger_id = $1 order by occurrence_date desc limit ${OCCURRENCES_READ}`,
+        [id],
+      ),
+    projections: (id) => select<Projection>('select * from budget.account_projection(30) where ledger_id = $1', [id]),
     async register(accountId, below) {
       const rows = await select<Parameters<typeof registerRows>[0][number]>(
         `select txn_id, amount_cents, balance_cents, position from budget.account_register

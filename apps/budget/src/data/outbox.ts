@@ -216,7 +216,8 @@ export class Outbox {
     const isMine = (e: Entry) => isSetAside(e) && e.record === record
     const first = (await this.#device.entries()).find(isMine)
     if (!first) return
-    const version = await this.#server.version(changedRecord(first.rows).table, record)
+    const { table } = changedRecord(first.rows)
+    const version = table && (await this.#server.version(table, record))
 
     await this.#device.rewrite((entries) => {
       const mine = entries.filter(isMine)

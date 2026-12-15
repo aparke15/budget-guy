@@ -1,7 +1,8 @@
 import type { RecurringRule } from './rows.ts'
 
 /** Whether a rule does anything to an account. A transfer does something to both. */
-export const touches = (rule: RecurringRule, accountId: string): boolean => rule.account_id === accountId || rule.to_account_id === accountId
+export const touches = (rule: Pick<RecurringRule, 'account_id' | 'to_account_id'>, accountId: string): boolean =>
+  rule.account_id === accountId || rule.to_account_id === accountId
 
 /*
  * The dates a rule falls on, worked out the way budget.rule_dates does it. schedule.test.ts compares

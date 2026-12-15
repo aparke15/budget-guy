@@ -58,6 +58,14 @@ it('reads a page of a register, then its transactions', async () => {
   expect(requests[0]!.headers.get('accept-profile')).toBe('budget')
 })
 
+it('reads what is pending, the latest first', async () => {
+  const { server, requests } = connect(() => json([]))
+  await server.pending(LEDGER, '2027-01-14')
+  expect(requests[0]).toMatchObject({ method: 'POST', body: { from_date: '-infinity', to_date: '2027-01-14' } })
+  expect(requests[0]!.url.pathname).toBe('/rest/v1/rpc/pending_occurrences')
+  expect(Object.fromEntries(requests[0]!.url.searchParams)).toEqual({ ledger_id: `eq.${LEDGER}`, order: 'occurrence_date.desc', limit: '500' })
+})
+
 it("never sends one person's changes as someone else, or as nobody", async () => {
   for (const session of [null, { user: { id: 'someone else' }, access_token: 'their-token' }]) {
     const { server, requests } = connect(() => json({}), session)

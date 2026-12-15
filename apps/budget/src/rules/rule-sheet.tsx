@@ -1,14 +1,15 @@
 import { Button, Field, Segmented, Sheet, showToast } from '@kit/ui'
 import { useState, type FormEvent } from 'react'
-import { useAccounts, useCategories, useCommands, useLedger } from '../data/hooks.ts'
+import { useAccounts, useCategories, useCommands, useLedger, usePending, useSkips } from '../data/hooks.ts'
 import type { Outcome } from '../data/outbox.ts'
 import type { Frequency, RecurringRule } from '../data/rows.ts'
-import { todayIn } from '../dates.ts'
+import { nextOn } from '../data/schedule.ts'
+import { formatDate, todayIn } from '../dates.ts'
 import { FormEnd } from '../form-end.tsx'
 import { issueAt, undoing, useSubmit } from '../submit.ts'
 import { AccountSelect, CategorySelect } from '../transactions/selects.tsx'
 import { SIDES, type Side } from '../transactions/values.ts'
-import { blankValues, canBeLastDay, toInput, valuesOf, type Values } from './values.ts'
+import { blankValues, canBeLastDay, isRescheduled, toInput, valuesOf, type Values } from './values.ts'
 
 const FREQUENCIES: Record<Frequency, string> = {
   weekly: 'every week',
@@ -32,6 +33,11 @@ export function RuleSheet({ rule, accountId = '', onClose }: { rule?: RecurringR
   const isTransfer = values.side === 'transfer'
   const isIncoming = values.side === 'in'
 
+  const edited = rule && { rule, opened: opened.values, today: opened.today }
+  const { data: pending = [] } = usePending()
+  const left =
+    edited && isRescheduled(values, edited) ? pending.filter((one) => one.rule_id === rule.id && one.occurrence_date < today && one.occurrence_date < values.next).length : 0
+
   const { submit, busy, issues } = useSubmit((outcome) => {
     const saved = 'rows' in outcome && outcome.rows.recurring_rule
     if (saved && !rule) showToast(`added ${saved.name}.`, undoing(() => removeRule(saved)))
@@ -39,7 +45,7 @@ export function RuleSheet({ rule, accountId = '', onClose }: { rule?: RecurringR
   })
 
   async function save(): Promise<Outcome> {
-    const form = toInput(values, rule && { rule, opened: opened.values, today: opened.today })
+    const form = toInput(values, edited)
     return 'issues' in form ? { status: 'refused', ...form } : saveRule(form.input, rule)
   }
 
@@ -131,6 +137,11 @@ export function RuleSheet({ rule, accountId = '', onClose }: { rule?: RecurringR
             {(control) => <input {...control} type="date" value={values.next} onChange={(e) => set({ next: e.target.value })} />}
           </Field>
         </div>
+        {left > 0 && (
+          <p role="status" className="text-sm text-dim">
+            it will count from the next date, so {left === 1 ? 'the overdue one goes' : `the ${left} overdue ones go`} away. post {left === 1 ? 'it' : 'them'} first if {left === 1 ? 'it' : 'they'} happened.
+          </p>
+        )}
         {canBeLastDay(values) && (
           <Check checked={values.lastDay} onChange={(lastDay) => set({ lastDay })}>
             on the last day of every month
@@ -152,24 +163,60 @@ export function RuleSheet({ rule, accountId = '', onClose }: { rule?: RecurringR
             ...['day_of_month', 'day_of_week'],
           ]}
         />
+        {rule && <Skipped rule={rule} today={today} busy={busy} submit={submit} />}
         {rule && <EndRule rule={rule} today={today} busy={busy} submit={submit} />}
       </form>
     </Sheet>
   )
 }
 
-/** The two ways to be done with a rule. Stopping can be undone. Removing can't, so it asks first. */
-function EndRule({
-  rule,
-  today,
-  busy,
-  submit,
-}: {
+interface PartProps {
   rule: RecurringRule
   today: string
   busy: boolean
   submit: (send: () => Promise<Outcome>) => Promise<void>
-}) {
+}
+
+/** The dates that were skipped, each with a way back. */
+function Skipped({ rule, today, busy, submit }: PartProps) {
+  const { unskipOccurrence } = useCommands()
+  const { data = [] } = useSkips()
+  // A date it no longer falls on wouldn't come back.
+  const skips = data.filter((skip) => skip.rule_id === rule.id && nextOn(rule, skip.occurrence_date) === skip.occurrence_date)
+  if (skips.length === 0) return null
+  return (
+    <details>
+      <summary className="flex min-h-12 items-center font-semibold text-dim">skipped ({skips.length})</summary>
+      <ul className="flex flex-col gap-2">
+        {skips.map((skip) => {
+          const date = formatDate(skip.occurrence_date, today)
+          return (
+            <li key={skip.occurrence_date} className="flex items-center justify-between gap-3">
+              {date}
+              <Button
+                size="sm"
+                disabled={busy}
+                aria-label={`bring back ${date}`}
+                onClick={() =>
+                  void submit(async () => {
+                    const outcome = await unskipOccurrence(skip)
+                    if (outcome.status !== 'refused') showToast(`${rule.name}, ${date} is back.`)
+                    return outcome
+                  })
+                }
+              >
+                bring back
+              </Button>
+            </li>
+          )
+        })}
+      </ul>
+    </details>
+  )
+}
+
+/** The two ways to be done with a rule. Stopping can be undone. Removing can't, so it asks first. */
+function EndRule({ rule, today, busy, submit }: PartProps) {
   const { saveRule, stopRule, removeRule } = useCommands()
   const [asking, setAsking] = useState(false)
   const isGoing = rule.start_date <= today && (rule.end_date === null || rule.end_date > today)

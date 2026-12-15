@@ -182,12 +182,14 @@ it("shows an account's transactions under their dates, with the balance after ea
     ...within(section).getAllByRole('listitem').map((row) => row.textContent),
   ])
   expect(days).toEqual([
-    ['tomorrow, coming up', 'transfer to savings-$100.00balance $370.00'],
+    ['coming up', 'transfer to savingstomorrow-$100.00'],
     ['today', 'corner shopfood, home · for the party-$30.00cleared · balance $470.00'],
     ['yesterday', 'opening balance+$500.00balance $500.00'],
   ])
-  // Tomorrow's transfer isn't in it yet.
+  // Tomorrow's transfer isn't in it yet. It's in where the balance is heading.
   expect((await screen.findByText('current balance')).parentElement!.textContent).toBe('current balance$470.00')
+  expect((await screen.findByText('in 30 days')).parentElement!.textContent).toBe('in 30 days$370.00')
+  expect(screen.getByText('low point, tomorrow').parentElement!.textContent).toBe('low point, tomorrow$370.00')
 })
 
 it('says how old a balance is when it cannot be read again', async () => {

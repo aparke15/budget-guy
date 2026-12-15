@@ -127,33 +127,36 @@ async function embedded(pg: PGlite, schemaName: string, parent: string, child: s
   return `coalesce((select json_agg(e) from (select ${columnList(columns, 'the embedded column')} from "${schemaName}"."${child}" c where ${joined}) e), '[]'::json) as "${child}"`
 }
 
+/** A request's filters, order and limit, to go after a `from`. `select` is left to whoever asks. */
+function clauses(params: URLSearchParams): string {
+  const where: string[] = []
+  let tail = ''
+  let limit = ''
+  for (const [key, value] of params) {
+    if (key === 'select') continue
+    else if (key === 'order') tail = ` order by ${ordering(value)}`
+    else if (key === 'limit') limit += ` limit ${wholeNumber(value, 'limit')}`
+    else if (key === 'offset') limit += ` offset ${wholeNumber(value, 'offset')}`
+    else where.push(condition(key, value))
+  }
+  return `${where.length ? ` where ${where.join(' and ')}` : ''}${tail}${limit}`
+}
+
 /** The SQL for `GET /rest/v1/<relation>?select=...&<column>=<filter>&order=...&limit=...&offset=...`. */
 async function readSql(pg: PGlite, schemaName: string, relation: string, params: URLSearchParams): Promise<string> {
   const table = `"${schemaName}".${identifier(relation, 'the table')}`
   const exists = await pg.query<{ found: boolean }>(`select to_regclass($1) is not null as found`, [table])
   if (!exists.rows[0]?.found) throw new Refused(404, 'PGRST205', `Could not find the table '${schemaName}.${relation}' in the schema cache`)
 
-  const where: string[] = []
-  let columns = '*'
-  let tail = ''
-  let limit = ''
-  for (const [key, value] of params) {
-    if (key === 'select') {
-      // Commas inside the brackets of an embedded table belong to it.
-      const parts = value.match(/[^,(]+(\([^)]*\))?/g) ?? []
-      const selected = await Promise.all(
-        parts.map((part) => {
-          const embed = /^(\w+)\(([^)]*)\)$/.exec(part.trim())
-          return embed ? embedded(pg, schemaName, relation, embed[1]!, embed[2]!) : columnList(part, 'the selected column')
-        }),
-      )
-      columns = selected.join(', ')
-    } else if (key === 'order') tail = ` order by ${ordering(value)}`
-    else if (key === 'limit') limit += ` limit ${wholeNumber(value, 'limit')}`
-    else if (key === 'offset') limit += ` offset ${wholeNumber(value, 'offset')}`
-    else where.push(condition(key, value))
-  }
-  return `select ${columns} from ${table}${where.length ? ` where ${where.join(' and ')}` : ''}${tail}${limit}`
+  // Commas inside the brackets of an embedded table belong to it.
+  const parts = (params.get('select') ?? '*').match(/[^,(]+(\([^)]*\))?/g) ?? []
+  const selected = await Promise.all(
+    parts.map((part) => {
+      const embed = /^(\w+)\(([^)]*)\)$/.exec(part.trim())
+      return embed ? embedded(pg, schemaName, relation, embed[1]!, embed[2]!) : columnList(part, 'the selected column')
+    }),
+  )
+  return `select ${selected.join(', ')} from ${table}${clauses(params)}`
 }
 
 /** What a query answers with: a list of rows, a list of plain values, or one value. */
@@ -246,8 +249,12 @@ export function createRest({ pg, schemas }: { pg: PGlite; schemas: string[] }) {
       if (isCall) {
         const fn = path.slice('rpc/'.length)
         identifier(fn, 'the function')
-        if (url.search) throw new Unsupported(`query parameters on a function call (${url.search})`)
         query = await callSql(pg, schemaName, fn, call.body)
+        if (url.search) {
+          if (query.shape !== 'rows') throw new Unsupported(`filters on a function that doesn't return rows (${url.search})`)
+          if (url.searchParams.has('select')) throw new Unsupported('picking columns of what a function returns')
+          query.sql = `select * from (${query.sql}) f${clauses(url.searchParams)}`
+        }
       } else {
         query = { sql: await readSql(pg, schemaName, path, url.searchParams), shape: 'rows', nothing: false }
       }

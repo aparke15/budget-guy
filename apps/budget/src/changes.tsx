@@ -1,7 +1,8 @@
 import { Button, Sheet, showToast } from '@kit/ui'
 import { useState } from 'react'
 import type { Entry } from './data/device.ts'
-import { useChanges, useLedger } from './data/hooks.ts'
+import { useChanges, useLedger, useRules } from './data/hooks.ts'
+import { formatDate, todayIn } from './dates.ts'
 import { formatCents } from './money.ts'
 
 const count = (n: number) => (n === 1 ? '1 change' : `${n} changes`)
@@ -77,8 +78,15 @@ function ChangesSheet({ onClose }: { onClose: () => void }) {
 
 /** A change in a few words, such as "coffee shop, -$4.50". */
 function Description({ entry: { name, rows } }: { entry: Entry }) {
-  const { currency } = useLedger()
+  const { currency, time_zone } = useLedger()
+  const rules = useRules().data
   const { account, category, recurring_rule: rule, txn, txn_line = [] } = rows
+  const skip = rows.occurrence_skip ?? rows.deleted_occurrence_skip
+  if (skip) {
+    const name = rules?.find(({ id }) => id === skip.rule_id)?.name ?? 'a recurring rule'
+    const date = formatDate(skip.occurrence_date, todayIn(time_zone))
+    return <>{[name, date, rows.occurrence_skip ? 'skipped' : 'no longer skipped'].join(', ')}</>
+  }
   const what =
     account?.name ?? category?.name ?? rule?.name ?? (txn?.payee || { standard: 'transaction', transfer: 'transfer', opening: 'opening balance', adjustment: 'adjustment' }[txn?.kind ?? 'standard'])
   // A transfer's lines cancel out, so its amount is what arrived.
