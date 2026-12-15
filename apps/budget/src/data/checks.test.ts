@@ -1,13 +1,15 @@
 import type { PGlite } from '@kit/testing'
 import { beforeAll, expect, it } from 'vitest'
-import { checkAccount, checkCategory, checkTransaction } from './checks.ts'
+import { checkAccount, checkCategory, checkRule, checkTransaction } from './checks.ts'
 import {
   saveAccount,
   saveCategory,
+  saveRule,
   saveTransaction,
   type AccountInput,
   type CategoryInput,
   type Command,
+  type RuleInput,
   type TransactionInput,
 } from './commands.ts'
 import { newId } from './ids.ts'
@@ -62,12 +64,13 @@ it('checks a category the way the server does', async () => {
   expect(await save({ name: 'rent', kind: 'expense', group_name: 'x'.repeat(201) })).toHaveLength(1)
 })
 
+async function made(command: Command) {
+  const answer = await server.command(command.name, { ...command.args, command_id: newId() })
+  if ('issues' in answer) throw new Error(answer.issues[0]?.message)
+  return answer
+}
+
 it('checks a transaction the way the server does', async () => {
-  const made = async (command: Command) => {
-    const answer = await server.command(command.name, { ...command.args, command_id: newId() })
-    if ('issues' in answer) throw new Error(answer.issues[0]?.message)
-    return answer
-  }
   const account_id = (await made(saveAccount(ledgerId, { name: 'one', type: 'checking' }))).account!.id
   const other = (await made(saveAccount(ledgerId, { name: 'two', type: 'savings' }))).account!.id
   const category_id = (await made(saveCategory(ledgerId, { name: 'for checks', kind: 'expense' }))).category!.id
@@ -111,4 +114,49 @@ it('checks a transaction the way the server does', async () => {
   }
   // The database can't even read this one as a date.
   expect(checkTransaction({ ...good, date: '' })).toMatchObject([{ path: ['date'] }])
+})
+
+it('checks a recurring rule the way the server does', async () => {
+  const account_id = (await made(saveAccount(ledgerId, { name: 'three', type: 'checking' }))).account!.id
+  const other = (await made(saveAccount(ledgerId, { name: 'four', type: 'savings' }))).account!.id
+  const category_id = (await made(saveCategory(ledgerId, { name: 'for rules', kind: 'expense' }))).category!.id
+  const nothing = null as unknown as string
+  const good = { account_id, kind: 'standard', name: 'rent', category_id, amount_cents: -100, frequency: 'monthly', day_of_month: 1, start_date: '2026-12-01' } satisfies RuleInput
+  const transfer = { ...good, kind: 'transfer', category_id: null, to_account_id: other, amount_cents: 100 } satisfies RuleInput
+  const weekly = { ...good, frequency: 'weekly', day_of_month: null, day_of_week: 0 } satisfies RuleInput
+
+  const fine: RuleInput[] = [
+    good,
+    transfer,
+    weekly,
+    { ...weekly, frequency: 'biweekly', day_of_week: 6 },
+    { ...good, frequency: 'yearly', day_of_month: null },
+    { ...good, payee: 'landlord', end_date: '2026-12-01', posting: 'auto' },
+  ]
+  const wrong: RuleInput[] = [
+    { ...good, name: ' ' },
+    { ...good, name: 'x'.repeat(201), payee: 'x'.repeat(201) },
+    { ...good, account_id: nothing, category_id: null, amount_cents: 0 },
+    { ...good, to_account_id: other },
+    { ...good, amount_cents: 10_000_000_000_001 },
+    { ...transfer, to_account_id: null },
+    { ...transfer, to_account_id: account_id, payee: 'me' },
+    { ...transfer, category_id, amount_cents: -100 },
+    { ...good, day_of_month: null },
+    { ...good, day_of_month: 32 },
+    { ...good, frequency: 'yearly' },
+    { ...weekly, day_of_week: null },
+    { ...weekly, day_of_week: 7 },
+    { ...good, day_of_week: 1 },
+    { ...good, start_date: '1899-12-31' },
+    { ...good, end_date: '2026-11-30' },
+    { ...good, end_date: '3000-01-01' },
+  ]
+  for (const input of [...fine, ...wrong]) {
+    const found = checkRule(input)
+    expect(found, JSON.stringify(input).slice(0, 300)).toEqual(await refusal(saveRule(ledgerId, input)))
+    expect(found.length > 0).toBe(wrong.includes(input))
+  }
+  // The database can't even read this one as a date.
+  expect(checkRule({ ...good, start_date: '' })).toMatchObject([{ path: ['start_date'] }])
 })

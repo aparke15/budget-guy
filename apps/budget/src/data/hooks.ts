@@ -1,12 +1,12 @@
 import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query'
 import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { Budget } from './budget.ts'
-import { checkAccount, checkCategory, checkTransaction } from './checks.ts'
+import { checkAccount, checkCategory, checkRule, checkTransaction } from './checks.ts'
 import * as commands from './commands.ts'
 import { isSetAside, type Entry } from './device.ts'
 import type { Outcome, OutboxState } from './outbox.ts'
 import { accountsChangedSince, registerWithChanges, withChanges, type Shown, type ShownRegisterRow } from './overlay.ts'
-import type { Account, Balance, Category, Issue, Ledger, RegisterRow, Snapshot, Transaction } from './rows.ts'
+import type { Account, Balance, Category, Issue, Ledger, RecurringRule, RegisterRow, Snapshot, Transaction } from './rows.ts'
 import type { Server, TroubleKind } from './server.ts'
 
 /** Set by `BudgetProvider`, once the person's ledger is known. */
@@ -44,6 +44,9 @@ const categoriesQuery = (server: Server, ledgerId: string) =>
 
 const balancesQuery = (server: Server, ledgerId: string) =>
   queryOptions({ queryKey: ['balances', ledgerId], queryFn: () => snapshot(server.balances(ledgerId)) })
+
+const rulesQuery = (server: Server, ledgerId: string) =>
+  queryOptions({ queryKey: ['rules', ledgerId], queryFn: () => snapshot(server.rules(ledgerId)) })
 
 const registerQuery = (server: Server, ledgerId: string, accountId: string) =>
   infiniteQueryOptions({
@@ -104,6 +107,22 @@ export function useBalances(): Read<Map<string, Balance & { outdated: boolean }>
     return new Map(data.rows.map((row) => [row.account_id, { ...row, outdated: changed.has(row.account_id) }]))
   }, [data, entries])
   return { data: balances, stuck: isError || isPaused, asOf: data?.asOf }
+}
+
+/** Every recurring rule in use, the ended ones included, by name. */
+export function useRules(): Read<Shown<RecurringRule>[]> {
+  const { budget, ledger } = useBudget()
+  const { data, isError, isPaused } = useQuery(rulesQuery(budget.server, ledger.id), budget.queries)
+  const { entries } = useEntries()
+  const rules = useMemo(
+    () =>
+      data &&
+      withChanges(data, entries, (rows) => rows.recurring_rule)
+        .filter((rule) => rule.removed_at === null)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [data, entries],
+  )
+  return { data: rules, stuck: isError || isPaused, asOf: data?.asOf }
 }
 
 /** An account's transactions, newest first. `more` loads older ones, and is missing when there are none. */
@@ -176,6 +195,8 @@ export function useOfflineCopies(): void {
     if (isMissing(categories.queryKey)) void queries.prefetchQuery(categories)
     const balances = balancesQuery(server, ledger.id)
     if (isMissing(balances.queryKey)) void queries.prefetchQuery(balances)
+    const rules = rulesQuery(server, ledger.id)
+    if (isMissing(rules.queryKey)) void queries.prefetchQuery(rules)
     for (const { id } of accounts.rows) {
       const register = registerQuery(server, ledger.id, id)
       if (isMissing(register.queryKey)) void queries.prefetchInfiniteQuery(register)
@@ -262,6 +283,9 @@ export function useCommands() {
         send(commands.saveTransaction(ledger.id, input, before), checkTransaction(input)),
       deleteTransaction: (transaction: Transaction) => send(commands.deleteTransaction(transaction)),
       restoreTransaction: (transaction: Transaction) => send(commands.restoreTransaction(transaction)),
+      saveRule: (input: commands.RuleInput, before?: RecurringRule) => send(commands.saveRule(ledger.id, input, before), checkRule(input)),
+      stopRule: (rule: RecurringRule, lastDate: string) => send(commands.stopRule(rule, lastDate)),
+      removeRule: (rule: RecurringRule) => send(commands.removeRule(rule)),
     }
   }, [budget, ledger.id])
 }

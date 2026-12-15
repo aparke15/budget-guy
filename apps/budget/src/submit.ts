@@ -41,6 +41,12 @@ export function useSubmit(onSaved: (outcome: Outcome) => void) {
   return { submit, busy, issues }
 }
 
+/** For a toast's undo. Undoing is a change like any other, and can be refused: the toast says so when this throws. */
+export const undoing = (send: () => Promise<Outcome>) => async (): Promise<void> => {
+  const outcome = await send()
+  if (outcome.status === 'refused') throw new Error(outcome.issues[0]?.message)
+}
+
 /** What's wrong with one field, to go with it. The path is where the issue points. */
 export const issueAt = (issues: Issue[], ...path: (string | number)[]): string | undefined =>
   issues.find((issue) => issue.path?.join() === path.join())?.message

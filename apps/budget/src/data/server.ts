@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Account, Balance, Category, Issue, Ledger, Line, RegisterRow, Rows, Txn } from './rows.ts'
+import type { RecordTable } from './commands.ts'
+import type { Account, Balance, Category, Issue, Ledger, Line, RecurringRule, RegisterRow, Rows, Txn } from './rows.ts'
 
 /** The most register rows read at a time. Their transactions are then asked for by id, in the URL. */
 export const REGISTER_PAGE = 100
@@ -15,10 +16,12 @@ export interface Server {
   accounts(ledgerId: string): Promise<Account[]>
   categories(ledgerId: string): Promise<Category[]>
   balances(ledgerId: string): Promise<Balance[]>
+  /** Every recurring rule that wasn't removed. */
+  rules(ledgerId: string): Promise<RecurringRule[]>
   /** An account's newest transactions first, from below a position. */
   register(accountId: string, below: number | null): Promise<RegisterRow[]>
   /** A record's version now, or null if it's gone. */
-  version(table: 'account' | 'category' | 'txn', id: string): Promise<number | null>
+  version(table: RecordTable, id: string): Promise<number | null>
 }
 
 /**
@@ -95,6 +98,8 @@ export function supabaseServer(client: SupabaseClient, userId: string): Server {
     categories: (ledgerId) => ask((db) => db.from('category').select('*').eq('ledger_id', ledgerId).order('name')),
     balances: (ledgerId) =>
       ask((db) => db.from('account_balance').select('account_id, current_cents, cleared_cents').eq('ledger_id', ledgerId)),
+    rules: (ledgerId) =>
+      ask((db) => db.from('recurring_rule').select('*').eq('ledger_id', ledgerId).is('removed_at', null).order('name').order('id')),
     register: async (accountId, below) => {
       const rows = await ask<{ txn_id: string; amount_cents: number; balance_cents: number; position: number }[]>((db) => {
         const all = db.from('account_register').select('txn_id, amount_cents, balance_cents, position').eq('account_id', accountId)

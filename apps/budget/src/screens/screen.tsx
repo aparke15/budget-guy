@@ -33,6 +33,18 @@ export function Screen({
   )
 }
 
+/** A row that opens another screen. */
+export function RowLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link to={to} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 font-semibold active:bg-pressed">
+      {children}
+      <span aria-hidden="true" className="text-2xl text-dim">
+        ›
+      </span>
+    </Link>
+  )
+}
+
 /** Stands where a screen's content will be. */
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-2xl border border-dashed border-line p-6 text-center text-dim">{children}</p>

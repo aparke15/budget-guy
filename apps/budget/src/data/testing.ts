@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 import { addUser, asUser, rpc, startDatabase, type PGlite } from '@kit/testing'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Account, Balance, Category, Ledger, Line, Rows, Txn } from './rows.ts'
+import type { Account, Balance, Category, Ledger, Line, RecurringRule, Rows, Txn } from './rows.ts'
 import { REGISTER_PAGE, registerRows, Trouble, type Server } from './server.ts'
 
 export interface TestServer extends Server {
@@ -56,6 +56,7 @@ export function testServer(pg: PGlite, userId: string): TestServer {
     accounts: (id) => select<Account>('select * from budget.account where ledger_id = $1 order by sort, id', [id]),
     categories: (id) => select<Category>('select * from budget.category where ledger_id = $1 order by name', [id]),
     balances: (id) => select<Balance>('select account_id, current_cents, cleared_cents from budget.account_balance where ledger_id = $1', [id]),
+    rules: (id) => select<RecurringRule>('select * from budget.recurring_rule where ledger_id = $1 and removed_at is null order by name, id', [id]),
     async register(accountId, below) {
       const rows = await select<Parameters<typeof registerRows>[0][number]>(
         `select txn_id, amount_cents, balance_cents, position from budget.account_register

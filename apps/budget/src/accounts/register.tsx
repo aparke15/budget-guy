@@ -9,9 +9,7 @@ import { Late } from '../freshness.tsx'
 import { formatCents } from '../money.ts'
 import { Empty } from '../screens/screen.tsx'
 import { TransactionSheet } from '../transactions/transaction-sheet.tsx'
-import { describe } from './describe.ts'
-
-const namesOf = (rows: { id: string; name: string }[] = []) => new Map(rows.map((row) => [row.id, row.name]))
+import { describe, namesOf } from './describe.ts'
 
 /**
  * An account's transactions, newest first, under their dates. A tap opens one to edit. `outdated` says that the balance after

@@ -87,12 +87,43 @@ export interface RegisterRow {
   transaction: Transaction
 }
 
+export type Frequency = 'weekly' | 'biweekly' | 'monthly' | 'yearly'
+
+/** What happens to an account on a schedule. schedule.ts says which dates that comes to. */
+export interface RecurringRule {
+  id: string
+  ledger_id: string
+  /** The account it belongs to. For a transfer, where the money leaves. */
+  account_id: string
+  kind: 'standard' | 'transfer'
+  to_account_id: string | null
+  category_id: string | null
+  name: string
+  payee: string | null
+  /** Negative is money out. A transfer's is always positive. */
+  amount_cents: number
+  frequency: Frequency
+  /** Only for a monthly rule. In a month without that day, it's the last one. */
+  day_of_month: number | null
+  /** Only for a weekly or biweekly rule. 0 is Sunday. */
+  day_of_week: number | null
+  start_date: string
+  /** The last date it can fall on. */
+  end_date: string | null
+  /** Whether it makes its transactions by itself, or each one waits to be confirmed. */
+  posting: 'confirm' | 'auto'
+  removed_at: string | null
+  version: number
+  updated_at: string
+}
+
 /** What a command changed, by table name. A list of changed records has at most one of each today. */
 export interface Rows {
   account?: Account
   category?: Category
   txn?: Txn
   txn_line?: Line[]
+  recurring_rule?: RecurringRule
 }
 
 export interface Issue {

@@ -285,7 +285,7 @@ export class Outbox {
 /** The same change, made to a different version of the record. A command that creates one has none. */
 function rebase(entry: NewEntry, version: number | null): NewEntry {
   if (entry.args['expected_version'] == null || version === null) return entry
-  const { account, category, txn } = entry.rows
+  const { account, category, txn, recurring_rule } = entry.rows
   return {
     ...entry,
     args: { ...entry.args, expected_version: version },
@@ -294,6 +294,7 @@ function rebase(entry: NewEntry, version: number | null): NewEntry {
       ...(account && { account: { ...account, version: version + 1 } }),
       ...(category && { category: { ...category, version: version + 1 } }),
       ...(txn && { txn: { ...txn, version: version + 1 } }),
+      ...(recurring_rule && { recurring_rule: { ...recurring_rule, version: version + 1 } }),
     },
   }
 }

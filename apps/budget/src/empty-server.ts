@@ -6,6 +6,7 @@ export const emptyServer = (): Server => ({
   accounts: () => Promise.resolve([]),
   categories: () => Promise.resolve([]),
   balances: () => Promise.resolve([]),
+  rules: () => Promise.resolve([]),
   register: () => Promise.resolve([]),
   version: () => Promise.resolve(null),
   command: () => Promise.reject(new Error('this test was not meant to change anything')),
