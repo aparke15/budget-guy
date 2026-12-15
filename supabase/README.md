@@ -31,4 +31,4 @@ To restore into a new project:
 
 1. Apply the migrations up to the backup's `schema_version`, and no further.
 2. Recreate the logins with the same ids. They live in Supabase's `auth` schema, so the backup has only their ids. `restore_all` names any that are missing.
-3. Run `restore_all`, then apply the remaining migrations.
+3. Run `restore_all` over a direct database connection, because the API gives up on slow requests. Then apply the remaining migrations.

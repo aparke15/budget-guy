@@ -99,6 +99,15 @@ describe("the current app's user_snapshots", () => {
     expect(await asAnon(pg, async (tx) => (await tx.query('select * from public.user_snapshots')).rows)).toEqual([])
   })
 
+  it('goes when its owner deletes their account, and nobody else\'s does', async () => {
+    const leaver = await addUser(pg)
+    await insert(pg, leaver, leaver, 'leaving')
+    const owners = async () => (await pg.query<{ user_id: string }>('select user_id from public.user_snapshots')).rows.map((r) => r.user_id).sort()
+    expect(await owners()).toEqual([me, her, leaver].sort())
+    await asUser(pg, leaver, (tx) => tx.query('select public.delete_account()'))
+    expect(await owners()).toEqual([me, her].sort())
+  })
+
   it("loses Supabase's automatic RLS function and the trigger that calls it", async () => {
     expect((await pg.query(`select evtname from pg_event_trigger union all select proname from pg_proc where proname = 'rls_auto_enable'`)).rows).toEqual([])
   })
