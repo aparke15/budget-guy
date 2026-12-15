@@ -1,5 +1,6 @@
 import type { Plugin } from 'vite'
 import { VitePWA, type ManifestOptions } from 'vite-plugin-pwa'
+import { MISSING_FILE_PAGE } from './missing-files.ts'
 
 /**
  * An installable app that opens offline. A new version waits until the person accepts it (see
@@ -21,6 +22,7 @@ export function pwa(manifest: Partial<ManifestOptions> & Pick<ManifestOptions, '
     },
     workbox: {
       globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+      globIgnores: [`**/${MISSING_FILE_PAGE}`],
       // Any page of the app opens offline. Files and the privacy page are never answered with it.
       navigateFallback: '/index.html',
       navigateFallbackDenylist: [/^\/privacy\b/, /^[^?]*\.\w+(\?|$)/],

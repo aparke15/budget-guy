@@ -9,6 +9,8 @@ A personal budgeting app. It is being rebuilt in place, so two things live here 
 
 The current app stays at the root and keeps working as it is until the rebuild replaces it. `main` deploys it.
 
+One Cloudflare Pages project builds both, with `pnpm build` at the root: `main` is the current app, and every other branch is a preview of the new one (see `scripts/build.sh`).
+
 ## Commands
 
 `pnpm install` once, at the root, installs everything.

@@ -5,8 +5,7 @@
   "type": "module",
   "exports": {
     "./client": "./src/client/index.ts",
-    "./vite": "./src/vite/index.ts",
-    "./worker": "./src/worker.ts"
+    "./vite": "./src/vite/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.vite.json",
