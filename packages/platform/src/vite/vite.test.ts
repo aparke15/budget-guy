@@ -1,4 +1,6 @@
+import { build, type Rollup } from 'vite'
 import { describe, expect, it } from 'vitest'
+import { missingFiles } from './missing-files.ts'
 import { renderPrivacyPage } from './privacy-page.ts'
 import { contentSecurityPolicy, headersFile, securityHeaders, type SecurityHeadersOptions } from './security-headers.ts'
 
@@ -50,5 +52,27 @@ describe('the privacy page', () => {
     const html = renderPrivacyPage(template, { updated: '1 May 2026' })
     expect(html).toContain('the developer (no contact address was set for this build)')
     expect(html).not.toContain('%')
+  })
+})
+
+describe('missing files', () => {
+  it('get a 404 page in the folder the code is in, and nowhere else', async () => {
+    const entry = {
+      name: 'entry',
+      resolveId: (id: string) => (id === 'entry' ? id : null),
+      load: (id: string) => (id === 'entry' ? 'console.log(1)' : null),
+    }
+    const built = async (assetsDir?: string) => {
+      const result = await build({
+        configFile: false,
+        logLevel: 'silent',
+        plugins: [entry, missingFiles()],
+        build: { write: false, ...(assetsDir && { assetsDir }), rollupOptions: { input: 'entry' } },
+      })
+      return (result as Rollup.RollupOutput).output.map((file) => file.fileName).filter((name) => name.endsWith('.html'))
+    }
+    // One at the top level would make Cloudflare Pages answer the app's own pages with it.
+    expect(await built()).toEqual(['assets/404.html'])
+    expect(await built('code')).toEqual(['code/404.html'])
   })
 })

@@ -1,4 +1,4 @@
-import { privacyPage, pwa, repairScript, securityHeaders } from '@kit/platform/vite'
+import { missingFiles, privacyPage, pwa, repairScript, securityHeaders } from '@kit/platform/vite'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
@@ -13,6 +13,7 @@ export default defineConfig(({ mode }) => ({
     tailwindcss(),
     securityHeaders(),
     repairScript(NAME),
+    missingFiles(),
     privacyPage({
       html: resolve(here, 'src/legal/privacy.html'),
       css: resolve(here, 'src/legal/privacy.css'),

@@ -4,5 +4,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "vite-plugin-pwa/vanillajs"]
   },
-  "include": ["src", "worker.ts"]
+  "include": ["src"]
 }
