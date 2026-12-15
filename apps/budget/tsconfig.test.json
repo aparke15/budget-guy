@@ -1,0 +1,6 @@
+{
+  // Tests of the data layer run the real SQL, so they need Node's types as well as the browser's.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node", "vite/client", "vite-plugin-pwa/vanillajs"] },
+  "include": ["src/data"]
+}

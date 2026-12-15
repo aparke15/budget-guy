@@ -1,0 +1,132 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Account, Balance, Category, Issue, Ledger, Line, RegisterRow, Rows, Txn } from './rows.ts'
+
+/** The most register rows read at a time. Their transactions are then asked for by id, in the URL. */
+export const REGISTER_PAGE = 100
+
+const TIMEOUT_MS = 15_000
+
+/** What the data layer needs from the server. Tests run it on the real SQL without a network. */
+export interface Server {
+  /** Runs a command. Sending the same `command_id` again returns the first answer. */
+  command(name: string, args: Record<string, unknown>): Promise<Rows | { issues: Issue[] }>
+  /** The person's ledger, made the first time. */
+  ledger(timeZone: string): Promise<Ledger>
+  accounts(ledgerId: string): Promise<Account[]>
+  categories(ledgerId: string): Promise<Category[]>
+  balances(ledgerId: string): Promise<Balance[]>
+  /** An account's newest transactions first, from below a position. */
+  register(accountId: string, below: number | null): Promise<RegisterRow[]>
+  /** A record's version now, or null if it's gone. */
+  version(table: 'account' | 'category' | 'txn', id: string): Promise<number | null>
+}
+
+/**
+ * Why a request got no answer.
+ * - unreachable: no connection, or the server is having trouble. Worth trying again as it is.
+ * - signed-out: the server doesn't accept this person's session. Worth trying after signing in.
+ * - broken: the server won't ever take this request.
+ */
+export type TroubleKind = 'unreachable' | 'signed-out' | 'broken'
+
+export class Trouble extends Error {
+  readonly kind: TroubleKind
+  constructor(kind: TroubleKind, message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'Trouble'
+    this.kind = kind
+  }
+}
+
+interface Answer {
+  data: unknown
+  error: { message: string; code?: string } | null
+  status: number
+}
+
+// The database doesn't have what was asked for yet: an app that is newer than the migrations.
+const NOT_THERE_YET = ['PGRST106', 'PGRST202', 'PGRST205']
+
+function troubleKind({ status, error }: Answer): TroubleKind {
+  if (status === 401 || status === 403) return 'signed-out'
+  if (status === 0 || status === 408 || status === 429 || status >= 500) return 'unreachable'
+  return error?.code && NOT_THERE_YET.includes(error.code) ? 'unreachable' : 'broken'
+}
+
+export function supabaseServer(client: SupabaseClient, userId: string): Server {
+  /*
+   * Sends a request as this person and nobody else. Every tab shares one session, so after someone
+   * else signs in in another tab, the client would send this person's changes as theirs. And with no
+   * session it would send them as nobody. Naming the token on the request rules out both.
+   */
+  async function ask<T>(
+    request: (db: ReturnType<typeof client.schema>) => {
+      setHeader(name: string, value: string): { abortSignal(signal: AbortSignal): PromiseLike<Answer> }
+    },
+  ): Promise<T> {
+    const signal = AbortSignal.timeout(TIMEOUT_MS)
+    const timedOut = new Promise<never>((_, reject) => {
+      signal.addEventListener('abort', () => reject(new Trouble('unreachable', 'the server took too long to answer.')))
+    })
+    const answered = (async () => {
+      const { data, error } = await client.auth.getSession()
+      if (signal.aborted) throw new Trouble('unreachable', 'the server took too long to answer.')
+      // Offline with an expired token. The person is still signed in.
+      if (error?.name === 'AuthRetryableFetchError') throw new Trouble('unreachable', error.message, { cause: error })
+      if (data.session?.user.id !== userId) throw new Trouble('signed-out', 'this person is not signed in.')
+
+      const answer = await request(client.schema('budget'))
+        .setHeader('Authorization', `Bearer ${data.session.access_token}`)
+        .abortSignal(signal)
+      if (answer.error) throw new Trouble(troubleKind(answer), answer.error.message, { cause: answer.error })
+      return answer.data as T
+    })()
+    return Promise.race([answered, timedOut])
+  }
+
+  return {
+    command: (name, args) => ask((db) => db.rpc(name, args)),
+    ledger: async (time_zone) => {
+      const answer = await ask<{ ledger: Ledger } | { issues: Issue[] }>((db) => db.rpc('ensure_ledger', { time_zone }))
+      if ('issues' in answer) throw new Trouble('broken', answer.issues[0]?.message ?? 'no ledger')
+      return answer.ledger
+    },
+    accounts: (ledgerId) => ask((db) => db.from('account').select('*').eq('ledger_id', ledgerId).order('sort').order('id')),
+    categories: (ledgerId) => ask((db) => db.from('category').select('*').eq('ledger_id', ledgerId).order('name')),
+    balances: (ledgerId) =>
+      ask((db) => db.from('account_balance').select('account_id, current_cents, cleared_cents').eq('ledger_id', ledgerId)),
+    register: async (accountId, below) => {
+      const rows = await ask<{ txn_id: string; amount_cents: number; balance_cents: number; position: number }[]>((db) => {
+        const all = db.from('account_register').select('txn_id, amount_cents, balance_cents, position').eq('account_id', accountId)
+        return (below === null ? all : all.lt('position', below)).order('position', { ascending: false }).limit(REGISTER_PAGE)
+      })
+      if (rows.length === 0) return []
+      const txns = await ask<(Txn & { txn_line: Line[] })[]>((db) =>
+        db
+          .from('txn')
+          .select('*, txn_line(*)')
+          .in(
+            'id',
+            rows.map((row) => row.txn_id),
+          ),
+      )
+      return registerRows(rows, txns)
+    },
+    version: async (table, id) => {
+      const rows = await ask<{ version: number }[]>((db) => db.from(table).select('version').eq('id', id))
+      return rows[0]?.version ?? null
+    },
+  }
+}
+
+/** Puts each transaction on its row. One that was deleted between the two reads is left out. */
+export function registerRows(
+  rows: { txn_id: string; amount_cents: number; balance_cents: number; position: number }[],
+  txns: (Txn & { txn_line: Line[] })[],
+): RegisterRow[] {
+  const byId = new Map(txns.map(({ txn_line, ...txn }) => [txn.id, { ...txn, lines: txn_line }]))
+  return rows.flatMap(({ txn_id, ...row }) => {
+    const transaction = byId.get(txn_id)
+    return transaction ? [{ ...row, transaction }] : []
+  })
+}
