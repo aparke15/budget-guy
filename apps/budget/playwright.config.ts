@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
+import { FAKE_ANON_KEY } from '@kit/testing/control'
+
 import { APP_PORT, APP_URL, SUPABASE_PORT, SUPABASE_URL } from './e2e/addresses.ts'
 
 const CI = Boolean(process.env['CI'])
@@ -40,8 +42,12 @@ export default defineConfig({
       // --ip keeps it to this machine and to one address: "localhost" can mean two.
       command: `pnpm build && wrangler pages dev dist --ip 127.0.0.1 --port ${APP_PORT}`,
       url: APP_URL,
-      // What the build needs to know to talk to the fake goes here.
-      env: { CONTACT_EMAIL: 'privacy@example.test', WRANGLER_SEND_METRICS: 'false' },
+      env: {
+        CONTACT_EMAIL: 'privacy@example.test',
+        VITE_SUPABASE_URL: SUPABASE_URL,
+        VITE_SUPABASE_ANON_KEY: FAKE_ANON_KEY,
+        WRANGLER_SEND_METRICS: 'false',
+      },
       reuseExistingServer: !CI,
       timeout: 120_000,
     },

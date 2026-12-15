@@ -32,8 +32,22 @@ To work on the new app, run `pnpm dev` in `apps/budget`. `pnpm preview` there bu
 | --- | --- |
 | `@kit/theme` | Color themes as JSON, the CSS tokens written from them, and the theme picker. After changing the JSON, run `pnpm --filter @kit/theme tokens`. |
 | `@kit/ui` | Sheet, toast, button, field, segmented control and bottom nav. Styled only with `@kit/theme`'s color tokens. |
+| `@kit/auth` | Sign-in for every app: an email code or Google, the gate that keeps an app closed until someone is signed in, and signing out, which clears the device. |
 | `@kit/platform` | What every app needs around it: Vite plugins for security headers, the privacy page and installing as an app, and what to do when part of the app won't load. |
 | `@kit/testing` | For tests only: the real migrations running in PGlite, and a fake Supabase in front of them that `supabase-js` can't tell from a project. |
+
+### Settings for the new app
+
+A build reads these from its environment. All of them end up in the page, so none is a secret. Without the first two the app still opens, and says that sign-in isn't set up.
+
+| Name | What it's for |
+| --- | --- |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | The Supabase project. |
+| `VITE_GOOGLE_CLIENT_ID` | Google's OAuth client id for the site. Unset: no Google sign-in. |
+| `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile's site key. Unset: no check before a code is emailed. |
+| `CONTACT_EMAIL` | The address on the privacy page. |
+
+Each one also opens up the security headers for what it turns on, and nothing more. The tests run sign-in against a stand-in for the server, so none of this is needed to work on it: `pnpm --filter @kit/auth test`.
 
 Why things are the way they are: [`docs/adr/`](docs/adr/).
 

@@ -26,15 +26,36 @@ describe('security headers', () => {
     expect(headersFile({ googleSignIn: true })).toContain('Cross-Origin-Opener-Policy: same-origin-allow-popups\n')
   })
 
+  it('let Turnstile load and run in its frame only when it is on', () => {
+    const csp = contentSecurityPolicy({ turnstile: true })
+    expect(csp).toContain("script-src 'self' https://challenges.cloudflare.com;")
+    expect(csp).toContain('frame-src https://challenges.cloudflare.com;')
+    // It needs nothing else: no inline styles, and no pop-up.
+    expect(csp).toContain("style-src 'self';")
+    expect(headersFile({ turnstile: true })).toContain('Cross-Origin-Opener-Policy: same-origin\n')
+    expect(contentSecurityPolicy({ googleSignIn: true })).not.toContain('challenges.cloudflare.com')
+  })
+
+  it('allow the frames of both together', () => {
+    const csp = contentSecurityPolicy({ googleSignIn: true, turnstile: true })
+    expect(csp).toContain('frame-src https://accounts.google.com/gsi/ https://challenges.cloudflare.com;')
+    expect(csp).toContain("script-src 'self' https://accounts.google.com/gsi/client https://challenges.cloudflare.com;")
+  })
+
   it('change the page when they change, so a saved copy of it is fetched again', () => {
     const tags = (options?: SecurityHeadersOptions) => (securityHeaders(options).transformIndexHtml as () => unknown)()
     expect(tags()).toEqual([expect.objectContaining({ tag: 'meta' })])
     expect(tags({ googleSignIn: true })).not.toEqual(tags())
     expect(tags({ googleSignIn: true })).toEqual(tags({ googleSignIn: true }))
+    expect(tags({ turnstile: true })).not.toEqual(tags())
   })
 
   it('fit Cloudflare’s limit of 2,000 characters a line', () => {
-    const file = headersFile({ supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co', googleSignIn: true })
+    const file = headersFile({
+      supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co',
+      googleSignIn: true,
+      turnstile: true,
+    })
     expect(Math.max(...file.split('\n').map((l) => l.length))).toBeLessThan(2000)
   })
 })

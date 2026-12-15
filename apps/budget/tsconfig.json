@@ -4,5 +4,7 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "vite-plugin-pwa/vanillajs"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  // These are checked by tsconfig.test.json.
+  "exclude": ["src/data/*.test.ts", "src/data/*.test.tsx", "src/data/testing.ts"]
 }

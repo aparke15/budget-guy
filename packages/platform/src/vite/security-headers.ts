@@ -6,28 +6,37 @@ export interface SecurityHeadersOptions {
   supabaseUrl?: string
   /** Allows Google's sign-in button and its pop-up. */
   googleSignIn?: boolean
+  /** Allows Cloudflare Turnstile, the check before a sign-in code is emailed. */
+  turnstile?: boolean
 }
 
 const GSI = 'https://accounts.google.com/gsi/'
+// Turnstile's script, and the frame its widget runs in.
+const TURNSTILE = 'https://challenges.cloudflare.com'
 
 /**
  * The content security policy only lets the page talk to its own site, the build's own Supabase
- * project and, if it's on, Google's sign-in. Injected markup can't load scripts or send the session
- * anywhere else.
+ * project and, where they're on, Google's sign-in and Turnstile. Injected markup can't load scripts
+ * or send the session anywhere else.
  */
-export function contentSecurityPolicy({ supabaseUrl, googleSignIn = false }: SecurityHeadersOptions): string {
+export function contentSecurityPolicy({
+  supabaseUrl,
+  googleSignIn = false,
+  turnstile = false,
+}: SecurityHeadersOptions): string {
   const supabase = supabaseUrl ? new URL(supabaseUrl).origin : undefined
   const google = (value: string) => (googleSignIn ? [value] : [])
+  const frames = [...google(GSI), ...(turnstile ? [TURNSTILE] : [])]
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
-    'script-src': ["'self'", ...google(`${GSI}client`)],
+    'script-src': ["'self'", ...google(`${GSI}client`), ...(turnstile ? [TURNSTILE] : [])],
     // Google's button styles itself inline. Scripts stay locked down, and the other rules still
     // keep styles from loading or sending anything elsewhere.
     'style-src': ["'self'", ...google(`${GSI}style`), ...google("'unsafe-inline'")],
     'img-src': ["'self'", 'data:', 'blob:'],
     'font-src': ["'self'"],
     'connect-src': ["'self'", ...(supabase ? [supabase, supabase.replace(/^http/, 'ws')] : []), ...google(GSI)],
-    'frame-src': googleSignIn ? [GSI] : ["'none'"],
+    'frame-src': frames.length ? frames : ["'none'"],
     'worker-src': ["'self'"],
     'manifest-src': ["'self'"],
     'object-src': ["'none'"],

@@ -1,7 +1,7 @@
 import { addUser, asAnon, asService, asUser, rpc, startDatabase, type PGlite } from '@kit/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { call, day, ensureLedger, everyRow, newId, openBudget, read } from './helpers.ts'
+import { call, day, ensureLedger, everyRow, newId, openBudget, read, rows } from './helpers.ts'
 
 type Backup = { schema_version: number; exported_at: string; tables: Record<string, unknown[]> }
 
@@ -15,10 +15,12 @@ let her: string
 let deletion: string
 let backup: Backup
 
-/** What the app shows `user`: every balance, and the register. */
+/** What the app shows `user`: every balance, the register, and what is coming. */
 const numbers = async (pg: PGlite, user: string) => ({
   balances: await read(pg, user, 'select * from budget.account_balance order by account_id'),
   register: await read(pg, user, 'select * from budget.account_register order by account_id, position'),
+  coming: await rows(pg, user, 'coming_up($1, $2)', ['-infinity', day(60)]),
+  projection: await rows(pg, user, 'account_projection()'),
 })
 
 beforeAll(async () => {
@@ -35,6 +37,13 @@ beforeAll(async () => {
   const { txn } = await b.save()
   await call(source, me, 'delete_transaction', { command_id: newId(), id: txn.id, expected_version: 1 })
   await call(source, me, 'archive_category', { command_id: newId(), id: b.home, expected_version: 1 })
+  // A rule with one occurrence posted, one skipped and the rest pending, next to one that was removed.
+  const weekday = new Date(day(0)).getUTCDay()
+  const pay = await b.rule({ name: 'pay', amount_cents: 250_000, payee: 'Café “Ünï”', posting: 'auto', frequency: 'biweekly', day_of_month: undefined, day_of_week: weekday, start_date: day(-28), end_date: day(200) })
+  await b.post(pay.id, day(-28), { amount_cents: 251_200, date: day(-27) })
+  await b.skip(pay.id, day(-14))
+  const gone = await b.rule({ name: 'gone', kind: 'transfer', to_account_id: b.savings, category_id: undefined, amount_cents: 5 })
+  await call(source, me, 'remove_rule', { command_id: newId(), id: gone.id, expected_version: 1 })
 
   her = await addUser(source)
   await ensureLedger(source, her, 'Asia/Tokyo')
@@ -106,7 +115,9 @@ describe('restoring', () => {
   it('brings every balance back exactly', async () => {
     const before = await numbers(source, me)
     expect(before.balances).toHaveLength(2)
-    expect(before.register).toHaveLength(5)
+    expect(before.register).toHaveLength(6)
+    expect(before.coming).toHaveLength(6)
+    expect(before.projection).toMatchObject([{ overdue_count: 0 }, { overdue_count: 0 }])
     expect(await numbers(target, me)).toEqual(before)
   })
 

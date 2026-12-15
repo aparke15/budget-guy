@@ -15,6 +15,8 @@ Never edit one that has been applied. Add another.
 
 **A new view:** `with (security_invoker = true)`, so row-level security still applies.
 
+**A new read that takes arguments:** a `stable` SQL function with `set search_path = ''` and no `security definer`, so it runs as the caller and row-level security still applies. Grant `execute` to `authenticated`, on it and on any function it calls.
+
 **A new command:**
 - `security definer set search_path = ''`, with `execute` granted to `authenticated`.
 - The first argument is `command_id`. Start with `budget.begin_command`, passing it every other argument, and end every path with `budget.finish_command`. A resend then returns the first result, and an id that comes back with different arguments is refused.
@@ -24,6 +26,35 @@ Never edit one that has been applied. Add another.
 
 The tests fail if a table is missing from the backup, and the security lint fails on missing row-level security or anything `anon` can reach.
 
+## Recurring rules
+
+A recurring rule belongs to an account and says what should happen there and when. The dates it falls on are occurrences. They are worked out from the rule each time and never stored. An occurrence is pending until it is posted, which makes a transaction with `rule_id` and `occurrence_date` on it, or skipped, which makes a row in `occurrence_skip`.
+
+The commands are `save_rule`, `stop_rule`, `remove_rule`, `post_occurrence`, `skip_occurrence` and `unskip_occurrence`. Besides the usual codes, a refusal can carry `already-posted` or `skipped`.
+
+What the app reads, all as the caller. `from_date` and `to_date` are both included, and `'-infinity'` reaches back to every rule's start. Amounts follow the rule's convention unless a column says otherwise: negative is money out, and a transfer's amount is positive, leaving `account_id` for `to_account_id`.
+
+| Read | One row for each | Columns |
+| --- | --- | --- |
+| `pending_occurrences(from_date, to_date)` | pending occurrence | `ledger_id`, `rule_id`, `occurrence_date`, `kind`, `name`, `payee`, `account_id`, `to_account_id`, `category_id`, `amount_cents`, `posting` |
+| `coming_up(from_date, to_date)` | pending occurrence, and transaction dated after today | the same, and `date`, `pending`, `overdue`, `txn_id`. A transaction has `pending` false, and a rule only if it was posted from one. `overdue` is a pending occurrence from before today. |
+| `coming_up_by_account(from_date, to_date)` | account each of those touches, so a transfer is two rows | `account_id`, `amount_cents` as it changes that account's balance, `other_account_id` for a transfer's other side, and the rest of `coming_up` |
+| `account_forecast(days)` | account and date with something coming up, from today to today + `days` | `ledger_id`, `account_id`, `date`, `change_cents`, `balance_cents` after that date, `overdue_count`. Overdue occurrences are on today's row. |
+| `account_projection(days)` | account | `ledger_id`, `account_id`, `today`, `through`, `current_cents`, `projected_cents` on `through`, `low_cents`, `low_date`, `overdue_count` |
+| `txn_summary` (a view) | transaction | `ledger_id`, `txn_id`, `kind`, `date`, `payee`, `memo`, `cleared`, `rule_id`, `occurrence_date`, `account_id`, `to_account_id`, `category_id` (null for a split across categories), `amount_cents`, `line_count` |
+
+`days` is 30 when left out. The low point is the lesser of the current balance and the lowest projected balance through that day. `low_date` is the first date the balance is that low, and today if it never drops below the current balance.
+
+### The job that posts automatic rules
+
+`budget.post_due_occurrences()` posts what rules with `posting = 'auto'` have due, by the date in each ledger's time zone. Only `service_role` and the database owner can run it. Nothing schedules it yet: PGlite has no `pg_cron`, so no migration can set it up and be tested. To turn it on, enable the `pg_cron` extension in the project and run this once, as `postgres`:
+
+```sql
+select cron.schedule('budget-post-due-occurrences', '*/15 * * * *', 'select budget.post_due_occurrences()');
+```
+
+Every 15 minutes, because a day starts at a different moment in each time zone, some of them on the half or quarter hour. Running it more or less often is safe: it never posts an occurrence twice, and a run after an outage catches up. Until it is scheduled, automatic rules behave like the others: their occurrences stay pending and can be posted by hand.
+
 ## Letting the app reach it
 
 The API only serves the schemas listed in the project's API settings, so `budget` has to be added there before the new app can connect. Change that setting and nothing else. Supabase's guide for it goes on to grant everything in the schema to `anon`, which would let anyone with the public key run `budget.export_all()` and read every budget. The migrations already grant what's needed.
@@ -31,6 +62,8 @@ The API only serves the schemas listed in the project's API settings, so `budget
 ## Backups
 
 `budget.export_all()` returns every row as JSON and `budget.restore_all(payload)` loads that into an empty database. Only `service_role` can run them.
+
+[The nightly backup](../apps/backup) stores an export in R2 every night, and its README says how to get a copy back.
 
 To restore into a new project:
 

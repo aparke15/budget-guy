@@ -3,14 +3,18 @@ import { localThemeStore, startTheme } from '@kit/theme'
 import { pinToast } from '@kit/ui'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter } from 'react-router'
-import { RouterProvider } from 'react-router/dom'
+import { deviceData } from './auth/device-data.ts'
+import { Gate } from './auth/gate.tsx'
+import { SignedIn } from './auth/signed-in.tsx'
 import './index.css'
-import { createRoutes } from './routes.tsx'
+import { auth, googleClientId, turnstileSiteKey } from './supabase.ts'
 
 // Before the first render, so the app itself never shows in the wrong colors. The empty page before
 // this script runs follows the device.
 const theme = startTheme(localThemeStore())
+
+// Also before the first render: someone already signed in on this device goes straight in.
+auth?.start(deviceData)
 
 watchForUpdates((accept) => pinToast('a new version is ready.', { label: 'reload', run: accept }))
 reloadOnChunkError({
@@ -21,6 +25,8 @@ const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root')
 createRoot(root).render(
   <StrictMode>
-    <RouterProvider router={createBrowserRouter(createRoutes(theme))} />
+    <Gate auth={auth} theme={theme} googleClientId={googleClientId} turnstileSiteKey={turnstileSiteKey}>
+      <SignedIn theme={theme} />
+    </Gate>
   </StrictMode>,
 )

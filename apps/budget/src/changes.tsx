@@ -1,0 +1,89 @@
+import { Button, Sheet, showToast } from '@kit/ui'
+import { useState } from 'react'
+import type { Entry } from './data/device.ts'
+import { useChanges, useLedger } from './data/hooks.ts'
+import { formatCents } from './money.ts'
+
+const count = (n: number) => (n === 1 ? '1 change' : `${n} changes`)
+
+/**
+ * Says when something the person entered is only on this device. Shows nothing while changes are
+ * going through, which is nearly always.
+ */
+export function ChangesStatus() {
+  const { waiting, setAside, trouble } = useChanges()
+  const [open, setOpen] = useState(false)
+  const stuck = trouble ? waiting.length : 0
+  return (
+    <>
+      {setAside.length + stuck > 0 && (
+        <div role="status">
+          <Button size="sm" className="w-full text-left" onClick={() => setOpen(true)}>
+            {setAside.length > 0 ? `${count(setAside.length)} couldn't be saved` : `${count(stuck)} waiting to be sent`}
+          </Button>
+        </div>
+      )}
+      {open && <ChangesSheet onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function ChangesSheet({ onClose }: { onClose: () => void }) {
+  const { waiting, setAside, trouble, retry, discard } = useChanges()
+  return (
+    <Sheet title="unsaved changes" onClose={onClose}>
+      <div className="flex flex-col gap-6">
+        {setAside.map(({ record, entries }) => (
+          <section key={record} className="flex flex-col gap-2">
+            <h3 className="font-semibold">
+              <Description entry={entries.at(-1)!} />
+            </h3>
+            {entries[0]!.issues?.map((issue, i) => (
+              <p key={i} className="text-sm text-bad">
+                {issue.message}
+              </p>
+            ))}
+            <div className="flex gap-2">
+              <Button size="sm" onClick={() => void retry(record).catch(() => showToast("you're offline. try again later."))}>
+                try again
+              </Button>
+              <Button size="sm" variant="danger" onClick={() => void discard(record)}>
+                discard
+              </Button>
+            </div>
+          </section>
+        ))}
+        {waiting.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <p className="text-dim">
+              {trouble === 'signed-out'
+                ? 'these are safe on this device. sign in again to send them.'
+                : 'these are safe on this device, and go out as soon as there is a connection.'}
+            </p>
+            <ul className="flex flex-col gap-1">
+              {waiting.map((entry) => (
+                <li key={entry.id}>
+                  <Description entry={entry} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {waiting.length + setAside.length === 0 && <p className="text-dim">everything is saved.</p>}
+      </div>
+    </Sheet>
+  )
+}
+
+/** A change in a few words, such as "coffee shop, -$4.50". */
+function Description({ entry: { name, rows } }: { entry: Entry }) {
+  const { currency } = useLedger()
+  const { account, category, txn, txn_line = [] } = rows
+  const what =
+    account?.name ?? category?.name ?? (txn?.payee || { standard: 'transaction', transfer: 'transfer', opening: 'opening balance', adjustment: 'adjustment' }[txn?.kind ?? 'standard'])
+  // A transfer's lines cancel out, so its amount is what arrived.
+  const lines = txn?.kind === 'transfer' ? txn_line.filter((line) => line.amount_cents > 0) : txn_line
+  const amount = txn && formatCents(lines.reduce((sum, line) => sum + line.amount_cents, 0), currency)
+  const done = { archive_account: 'archived or brought back', archive_category: 'archived or brought back', delete_transaction: 'deleted', restore_transaction: 'restored' }[name]
+  return <>{[what, amount, done].filter(Boolean).join(', ')}</>
+}
