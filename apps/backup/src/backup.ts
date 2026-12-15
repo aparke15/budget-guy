@@ -10,6 +10,7 @@
 /** What this uses of an R2 bucket. The real binding fits it. */
 export type Bucket = {
   head(key: string): Promise<object | null>
+  get(key: string, options: { range: { suffix: number } }): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>
   createMultipartUpload(key: string, options?: { httpMetadata?: { contentType?: string } }): Promise<Upload>
   delete(key: string): Promise<void>
 }
@@ -38,7 +39,9 @@ export type Options = {
   partBytes?: number
 }
 
-export type Outcome = { stored: string[]; bytes?: number; exportedAt?: string; schemaVersion?: number }
+/** `stored` is empty when the night's copy was already there. The rest is about the copy either way. */
+export type Outcome = { stored: string[]; bytes?: number } & Envelope
+type Envelope = { exportedAt: string; schemaVersion: number }
 
 /** The keys for one night. Each prefix has its own lifecycle rule, so R2 does the deleting. */
 export function keysFor(scheduledTime: number): string[] {
@@ -56,7 +59,7 @@ export async function backUp({ bucket, settings, scheduledTime, fetch = globalTh
   // Nothing to do on a retry, or when the cron fires twice. Not asking also keeps export_log honest.
   const missing: string[] = []
   for (const key of keysFor(scheduledTime)) if (!(await bucket.head(key))) missing.push(key)
-  if (missing.length === 0) return { stored: [] }
+  if (missing.length === 0) return { stored: [], ...(await envelopeOf(bucket, keysFor(scheduledTime)[0]!)) }
 
   const signal = AbortSignal.timeout(timeoutMs)
   const late = new Promise<never>((_, reject) => {
@@ -65,12 +68,7 @@ export async function backUp({ bucket, settings, scheduledTime, fetch = globalTh
   late.catch(() => {})
   const inTime = <T>(work: Promise<T>) => Promise.race([work, late])
 
-  const key = settings.SUPABASE_SECRET_KEY
-  const headers: Record<string, string> = { apikey: key, 'Content-Profile': 'budget', 'Content-Type': 'application/json', Accept: 'application/json' }
-  // The older key is a JWT, and PostgREST reads it from here. An sb_secret_ key is refused here.
-  if (!key.startsWith('sb_')) headers.Authorization = `Bearer ${key}`
-
-  const response = await inTime(fetch(new URL('/rest/v1/rpc/export_all', settings.SUPABASE_URL), { method: 'POST', headers, body: '{}', signal }))
+  const response = await inTime(fetch(...callTo(settings, 'export_all', {}, signal)))
   if (!response.ok) throw new Error(`Supabase answered ${response.status}: ${(await inTime(response.text())).slice(0, 300)}`)
   if (!response.body) throw new Error('Supabase answered with nothing')
 
@@ -126,6 +124,23 @@ export async function backUp({ bucket, settings, scheduledTime, fetch = globalTh
   }
 }
 
+/** One call to a function in the budget schema, as arguments for `fetch`. */
+function callTo({ SUPABASE_URL, SUPABASE_SECRET_KEY: key }: Settings, name: string, args: object, signal: AbortSignal): [URL, RequestInit] {
+  const headers: Record<string, string> = { apikey: key, 'Content-Profile': 'budget', 'Content-Type': 'application/json', Accept: 'application/json' }
+  // The older key is a JWT, and PostgREST reads it from here. An sb_secret_ key is refused here.
+  if (!key.startsWith('sb_')) headers.Authorization = `Bearer ${key}`
+  return [new URL(`/rest/v1/rpc/${name}`, SUPABASE_URL), { method: 'POST', headers, body: JSON.stringify(args), signal }]
+}
+
+/**
+ * Tells the database that the export made at `exportedAt` is stored. The app's "last backup" goes by
+ * this. Safe to repeat.
+ */
+export async function confirm(settings: Settings, exportedAt: string, fetch: typeof globalThis.fetch = globalThis.fetch): Promise<void> {
+  const response = await fetch(...callTo(settings, 'confirm_export', { exported_at: exportedAt }, AbortSignal.timeout(30_000)))
+  if (!response.ok) throw new Error(`the copy is stored, but Supabase couldn't record that. it answered ${response.status}: ${(await response.text()).slice(0, 300)}`)
+}
+
 const EDGE = 256
 
 // jsonb puts shorter keys first, so an export starts with its tables and ends with the other two.
@@ -139,7 +154,7 @@ const END = /\}\s*,\s*"exported_at"\s*:\s*"([^"\\]+)"\s*,\s*"schema_version"\s*:
  *
  * It can't tell that the middle is intact, or that what Postgres sent was right. Only a restore can.
  */
-function check(head: Uint8Array, tail: Uint8Array, total: number, headers: Headers): { exportedAt: string; schemaVersion: number } {
+function check(head: Uint8Array, tail: Uint8Array, total: number, headers: Headers): Envelope {
   if (total === 0) throw new Error('Supabase answered with nothing')
   // A compressed answer's length is of the compressed bytes, and the runtime checks that one.
   const declared = headers.get('content-length')
@@ -150,6 +165,14 @@ function check(head: Uint8Array, tail: Uint8Array, total: number, headers: Heade
   if (!START.test(text.decode(head))) throw new Error(`the answer isn't an export: it has no tables at the start`)
   const end = END.exec(text.decode(tail))
   if (!end) throw new Error(`the answer isn't a whole export: after ${total} bytes it doesn't end with exported_at and schema_version`)
+  return { exportedAt: end[1]!, schemaVersion: Number(end[2]) }
+}
+
+/** When a stored copy was exported, and its schema version. It passed `check` before it was stored. */
+async function envelopeOf(bucket: Bucket, key: string): Promise<Envelope> {
+  const tail = await (await bucket.get(key, { range: { suffix: EDGE } }))?.arrayBuffer()
+  const end = tail && END.exec(new TextDecoder().decode(tail))
+  if (!end) throw new Error(`${key} is there, but it doesn't end like an export`)
   return { exportedAt: end[1]!, schemaVersion: Number(end[2]) }
 }
 

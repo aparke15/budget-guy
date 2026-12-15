@@ -137,7 +137,9 @@ The API only serves the schemas listed in the project's API settings, so `budget
 
 ## Backups
 
-`budget.export_all()` returns every row as JSON and `budget.restore_all(payload)` loads that into an empty database. Only `service_role` can run them.
+`budget.export_all()` returns every row as JSON and `budget.restore_all(payload)` loads that into an empty database. Whoever stores an export calls `budget.confirm_export(exported_at)` once it's safe, with the time that's in the export. Only `service_role` can run them.
+
+`budget.export_log` has a row for each export, which everyone signed in can read. `stored_at` is null until the export is confirmed, so the last backup is the newest row that has one. An export holds its own row too, always unconfirmed.
 
 [The nightly backup](../apps/backup) stores an export in R2 every night, and its README says how to get a copy back.
 

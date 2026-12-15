@@ -144,9 +144,29 @@ describe('restoring', () => {
   })
 })
 
-it('only service_role can back up or restore', async () => {
-  for (const fn of ['budget.export_all', 'budget.restore_all'] as const) {
-    const args = fn === 'budget.restore_all' ? { payload: backup } : {}
+it('knows which exports were stored', async () => {
+  const log = () => read<{ exported_at: Date; stored_at: Date | null }>(source, me, 'select exported_at, stored_at from budget.export_log order by exported_at')
+  const confirm = (exported_at: string | null) => asService(source, (tx) => rpc(tx, 'budget.confirm_export', { exported_at }))
+  const later = await exportAll(source)
+  expect((await log()).map((run) => run.stored_at)).toEqual([null, null])
+
+  await confirm(later.exported_at)
+  const [first, second] = await log()
+  expect(first?.stored_at).toBeNull()
+  expect(second?.exported_at).toEqual(new Date(later.exported_at))
+  expect(second?.stored_at).toBeInstanceOf(Date)
+
+  // A second time it keeps the first answer.
+  await confirm(later.exported_at)
+  expect(await log()).toEqual([first, second])
+
+  await expect(confirm('2026-01-01T00:00:00Z')).rejects.toThrow(/no export was made at 2026-01-01/)
+  await expect(confirm(null)).rejects.toThrow(/no export was made/)
+})
+
+it('only service_role can back up, confirm or restore', async () => {
+  const calls = { 'budget.export_all': {}, 'budget.confirm_export': { exported_at: backup.exported_at }, 'budget.restore_all': { payload: backup } }
+  for (const [fn, args] of Object.entries(calls) as [keyof typeof calls, Record<string, unknown>][]) {
     await expect(asUser(source, me, (tx) => rpc(tx, fn, args))).rejects.toThrow(/permission denied/)
     await expect(asAnon(source, (tx) => rpc(tx, fn, args))).rejects.toThrow(/permission denied/)
   }

@@ -41,9 +41,9 @@ beforeAll(async () => {
         if (request.url === HEARTBEAT) return (pings++, new Response('OK'))
         if (supabase) return supabase(request)
         const response = await api(request)
-        if (response.ok) sent = await response.clone().text()
+        if (response.ok && request.url.endsWith('/export_all')) sent = await response.clone().text()
         // Compressed on the way, as an API behind a CDN may send it. Miniflare does the compressing.
-        response.headers.set('content-encoding', 'gzip')
+        if (response.body) response.headers.set('content-encoding', 'gzip')
         return response
       },
     }),
@@ -69,8 +69,11 @@ it('stores a backup that restores to the same budget', async () => {
   const target = await startDatabase()
   await addUser(target, user)
   const counts = await restore(target, copy)
-  // The export ran inside the source, so its own row in export_log is in the copy too.
+  // The export ran inside the source, so its own row in export_log is in the copy too. But the copy
+  // was made before anyone could know that it would be stored.
   const rows = await everyRow(source)
+  expect(rows['budget.export_log']).toEqual([expect.stringMatching(/"stored_at": "\d{4}-/)])
+  rows['budget.export_log'] = rows['budget.export_log']!.map((row) => row.replace(/"stored_at": "[^"]+"/, '"stored_at": null'))
   expect(await everyRow(target)).toEqual(rows)
   expect(counts).toEqual(Object.fromEntries(Object.entries(rows).map(([name, r]) => [name, r.length])))
   expect(rows['budget.txn_line']).toHaveLength(2)
@@ -80,10 +83,28 @@ it('stores a backup that restores to the same budget', async () => {
 it('does nothing more on the second run of a night, and still reports in', async () => {
   await worker.scheduled(night)
   const first = (await bucket.head('daily/2026-11-30.json'))!.uploaded
-  supabase = async () => new Response('should not be asked', { status: 500 })
+  const asked: string[] = []
+  supabase = async (request) => (asked.push(new URL(request.url).pathname), new Response(null, { status: 204 }))
   expect(await worker.scheduled(night)).toMatchObject({ outcome: 'ok' })
   expect((await bucket.head('daily/2026-11-30.json'))!.uploaded).toEqual(first)
+  // It only says again that the copy is there.
+  expect(asked).toEqual(['/rest/v1/rpc/confirm_export'])
   expect(pings).toBe(2)
+})
+
+it('keeps a copy it could not confirm, and confirms it on the second run', async () => {
+  const api = supabaseApi(source)
+  const lastRun = async () => (await source.query<{ stored_at: Date | null }>('select stored_at from budget.export_log order by exported_at desc limit 1')).rows[0]!
+  supabase = async (request) => (request.url.endsWith('/confirm_export') ? new Response('busy', { status: 503 }) : api(request))
+  expect(await worker.scheduled(night)).toMatchObject({ outcome: 'exception' })
+  expect((await bucket.list()).objects).toHaveLength(2)
+  expect(await lastRun()).toEqual({ stored_at: null })
+  expect(pings).toBe(0)
+
+  supabase = undefined
+  expect(await worker.scheduled(night)).toMatchObject({ outcome: 'ok' })
+  expect((await lastRun()).stored_at).toBeInstanceOf(Date)
+  expect(pings).toBe(1)
 })
 
 it.each([
