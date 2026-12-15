@@ -1,7 +1,7 @@
 import { addUser, asAnon, asOwner, asUser, rpc, startDatabase, type PGlite } from '@kit/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { call, ensureLedger, everyRow, newId, read } from './helpers.ts'
+import { call, ensureLedger, everyRow, newId, openBudget, read } from './helpers.ts'
 
 let pg: PGlite
 
@@ -66,11 +66,14 @@ describe('delete_budget_data', () => {
   })
 
   it('a resend returns the first result and leaves a ledger made since alone', async () => {
-    const me = await addUser(pg)
-    const old = await ensureLedger(pg, me)
+    const old = await openBudget(pg)
+    const me = old.user
+    await old.save()
+    await old.save({ kind: 'transfer', lines: [old.line(old.checking, -5), old.line(old.savings, 5)] })
     const command = { command_id: newId() }
     const first = await call<object>(pg, me, 'delete_budget_data', command)
-    expect(first).toEqual({ deleted_ledgers: [old.id] })
+    expect(first).toEqual({ deleted_ledgers: [old.ledger] })
+    expect(JSON.stringify(await everyRow(pg))).not.toContain(old.checking) // not even in the command log
 
     const fresh = await ensureLedger(pg, me)
     const before = await everyRow(pg)
@@ -89,16 +92,13 @@ describe('delete_budget_data', () => {
 })
 
 describe('deleting a login', () => {
-  const rowsOf = async (user: string, ledger: string) =>
-    (
-      await pg.query<{ n: number }>(
-        `select (select count(*) from auth.users where id = $1) + (select count(*) from public.profile where user_id = $1)
-              + (select count(*) from budget.ledger where id = $2) + (select count(*) from budget.ledger_member where user_id = $1 or ledger_id = $2)
-              + (select count(*) from budget.command_log where user_id = $1) as n`,
-        [user, ledger],
-      )
-    ).rows[0]!.n
-
+  /** Every row that belongs to someone, by table. */
+  const rowsAbout = async ({ user, ledger }: { user: string; ledger: string }) =>
+    Object.fromEntries(
+      Object.entries(await everyRow(pg))
+        .map(([name, rows]) => [name, rows.filter((row) => [user, ledger].some((id) => JSON.stringify(row).includes(id)))] as const)
+        .filter(([, rows]) => rows.length > 0),
+    )
   it.each<[string, (user: string) => Promise<unknown>]>([
     ['delete_account()', (user) => asUser(pg, user, (tx) => tx.query('select public.delete_account()'))],
     [
@@ -109,13 +109,19 @@ describe('deleting a login', () => {
       }),
     ],
   ])(`through %s takes its profile and ledger with it, and nothing of anyone else's`, async (_, deleteLogin) => {
-    const [me, her] = [await addUser(pg), await addUser(pg)]
-    const [mine, hers] = [await ensureLedger(pg, me), await ensureLedger(pg, her)]
-    await pg.query('insert into public.profile (user_id) values ($1), ($2)', [me, her])
+    const [mine, hers] = [await openBudget(pg), await openBudget(pg)]
+    for (const b of [mine, hers]) {
+      await b.save()
+      await b.save({ kind: 'transfer', lines: [b.line(b.checking, -5), b.line(b.savings, 5)] })
+      await pg.query('insert into public.profile (user_id) values ($1)', [b.user])
+    }
+    const [mineBefore, hersBefore] = [await rowsAbout(mine), await rowsAbout(hers)]
+    expect(Object.keys(mineBefore).sort()).toEqual(Object.keys(await everyRow(pg)).filter((name) => name !== 'budget.export_log'))
 
-    await deleteLogin(me)
-    expect(await rowsOf(me, mine.id)).toBe(0)
-    expect(await rowsOf(her, hers.id)).toBe(4)
+    await deleteLogin(mine.user)
+    expect(await rowsAbout(mine)).toEqual({})
+    expect(await rowsAbout(hers)).toEqual(hersBefore)
+    expect((await pg.query('select id from auth.users where id = any ($1)', [[mine.user, hers.user]])).rows).toEqual([{ id: hers.user }])
   })
 
   it('cannot be done without being signed in', async () => {
