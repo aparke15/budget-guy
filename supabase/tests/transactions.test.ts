@@ -50,6 +50,28 @@ describe('saving', () => {
     expect(await b.balances()).toMatchObject({ checking: [75, 0] })
   })
 
+  it('an edit replaces everything: what it leaves out is cleared', async () => {
+    const { txn } = await b.save({ payee: 'shop', memo: 'note' })
+    const second = await b.save({ id: txn.id, expected_version: 1, kind: 'adjustment', cleared: true, lines: [b.line(b.checking, 5)] })
+    expect(second.txn).toMatchObject({ kind: 'adjustment', cleared: true, payee: null, memo: null, version: 2 })
+    expect((await b.save({ id: txn.id, expected_version: 2, payee: 'shop' })).txn).toMatchObject({ kind: 'standard', cleared: false, payee: 'shop', version: 3 })
+  })
+
+  it('takes a whole amount however it is written', async () => {
+    // As JSON text, because JSON.stringify would write 5.0 as 5.
+    const lines = (amount: string) => JSON.stringify([b.line(b.checking, 0, b.food)]).replace('"amount_cents":0', `"amount_cents":${amount}`)
+    for (const [amount, cents] of [['-5.0', -5], ['"-1250.00"', -1250], ['-1e3', -1000]] as const) {
+      const saved = await b.save({ lines: lines(amount) })
+      expect(saved.txn_line?.map((l) => l.amount_cents), amount).toEqual([cents])
+    }
+  })
+
+  it('drops whitespace around text, of any kind', async () => {
+    const saved = await b.save({ payee: '\u00a0corner shop\n', memo: '\t\u3000', lines: [{ ...b.line(b.checking, -5, b.food), memo: '\ufeff lunch\r\n' }] })
+    expect(saved.txn).toMatchObject({ payee: 'corner shop', memo: null })
+    expect(saved.txn_line[0]).toMatchObject({ memo: 'lunch' })
+  })
+
   it('an edit replaces the lines and raises the version', async () => {
     const first = await b.save({ lines: [b.line(b.checking, -700, b.food), b.line(b.checking, -300, b.home)] })
     const kept = { id: first.txn_line[0]!.id, account_id: b.savings, category_id: b.food, amount_cents: -900 }
@@ -80,6 +102,16 @@ describe('refuses', () => {
     ['an unknown category', () => ({ lines: [b.line(b.checking, -700, newId())] }), refused('not-found', 'that category no longer exists.', 'lines', 0, 'category_id')],
     ['part of a cent', () => ({ lines: [b.line(b.checking, -0.5, b.food)] }), invalid('amounts must be whole cents, and at most 100 billion.', 'lines', 0, 'amount_cents')],
     ['more than JavaScript can add up', () => ({ lines: [b.line(b.checking, 1e15, b.food)] }), invalid('amounts must be whole cents, and at most 100 billion.', 'lines', 0, 'amount_cents')],
+    ['less than JavaScript can add up', () => ({ lines: [b.line(b.checking, -1e15, b.food)] }), invalid('amounts must be whole cents, and at most 100 billion.', 'lines', 0, 'amount_cents')],
+    ['one cent too many', () => ({ lines: [b.line(b.checking, 10_000_000_000_001, b.food)] }), invalid('amounts must be whole cents, and at most 100 billion.', 'lines', 0, 'amount_cents')],
+    ['a split in too many parts', () => ({ lines: Array.from({ length: 101 }, () => b.line(b.checking, -1, b.food)) }), invalid('a split can have at most 100 parts.', 'lines')],
+    ['a payee that goes on and on', () => ({ payee: 'x'.repeat(201) }), invalid("that's too long. use at most 200 characters.", 'payee')],
+    ['a memo that goes on and on', () => ({ memo: 'x'.repeat(2001) }), invalid("that's too long. use at most 2000 characters.", 'memo')],
+    ['a line with a memo that goes on and on', () => ({ lines: [{ ...b.line(b.checking, -1, b.food), memo: 'x'.repeat(2001) }] }), invalid("that's too long. use at most 2000 characters.", 'lines', 0, 'memo')],
+    ['a line without an id', () => ({ lines: [{ ...b.line(b.checking, -1, b.food), id: null }] }), invalid('each line needs an id of its own.', 'lines', 0, 'id')],
+    ['one without an id', () => ({ id: null }), invalid('a transaction needs an id.', 'id')],
+    ['one that may or may not have cleared', () => ({ cleared: null }), invalid('say whether this transaction has cleared.', 'cleared')],
+    ['a mistyped year', () => ({ date: '0026-01-01' }), invalid('pick a date for this transaction.', 'date')],
     ['an unknown kind', () => ({ kind: 'refund' }), invalid('pick what kind of transaction this is.', 'kind')],
     ['a date that never comes', () => ({ date: 'infinity' }), invalid('pick a date for this transaction.', 'date')],
     ['lines that are not lines', () => ({ lines: { oops: true } }), invalid("that transaction's lines couldn't be read.", 'lines')],
@@ -103,6 +135,12 @@ describe('refuses', () => {
   it('with every issue at once, so a form can show them all', async () => {
     const { issues } = await b.save<Refusal>({ lines: [b.line(b.checking, 0, b.food), b.line(b.savings, -1)] })
     expect(issues.map((i) => i.path)).toEqual([['lines'], ['lines', 0, 'amount_cents'], ['lines', 1, 'category_id']])
+  })
+
+  it('nothing that is just within the limits', async () => {
+    const lines = Array.from({ length: 100 }, () => ({ ...b.line(b.checking, -100_000_000_000, b.food), memo: 'x'.repeat(2000) }))
+    expect((await b.save({ payee: 'x'.repeat(200), memo: 'x'.repeat(2000), lines })).txn_line).toHaveLength(100)
+    expect((await b.save({ lines: [b.line(b.checking, -10_000_000_000_000, b.food)], date: '2999-12-31' })).txn_line).toHaveLength(1)
   })
 
   it('creating one that already exists', async () => {
@@ -140,6 +178,8 @@ describe('a stale edit', () => {
     const stale = refused('stale', 'this transaction was changed somewhere else. check the latest version and try again.', 'expected_version')
     expect(await b.save<Refusal>({ id: txn.id, expected_version: 1, payee: 'phone' })).toEqual(stale)
     expect(await call(pg, b.user, 'delete_transaction', { command_id: newId(), id: txn.id, expected_version: 1 })).toEqual(stale)
+    // One made on top of an edit that never arrived is no better.
+    expect(await b.save<Refusal>({ id: txn.id, expected_version: 3, payee: 'phone' })).toEqual(stale)
     expect(await read(pg, b.user, 'select payee, version, deleted_at from budget.txn')).toEqual([{ payee: 'laptop', version: 2, deleted_at: null }])
   })
 
@@ -199,15 +239,15 @@ describe('balances', () => {
     const opening = await b.save({ date: day(-2), kind: 'opening', lines: [b.line(b.checking, 10_000)] })
 
     const register = (account: string) =>
-      read(pg, b.user, 'select txn_id, amount_cents, balance_cents from budget.account_register where account_id = $1 order by date, balance_cents desc', [account])
+      read(pg, b.user, 'select position, txn_id, amount_cents, balance_cents from budget.account_register where account_id = $1 order by position', [account])
     expect(await register(b.checking)).toEqual([
-      { txn_id: opening.txn.id, amount_cents: 10_000, balance_cents: 10_000 },
-      { txn_id: transfer.txn.id, amount_cents: -2000, balance_cents: 8000 },
-      { txn_id: split.txn.id, amount_cents: -1000, balance_cents: 7000 },
-      { txn_id: sameDay.txn.id, amount_cents: -1000, balance_cents: 6000 },
-      { txn_id: future.txn.id, amount_cents: -1000, balance_cents: 5000 },
+      { position: 1, txn_id: opening.txn.id, amount_cents: 10_000, balance_cents: 10_000 },
+      { position: 2, txn_id: transfer.txn.id, amount_cents: -2000, balance_cents: 8000 },
+      { position: 3, txn_id: split.txn.id, amount_cents: -1000, balance_cents: 7000 },
+      { position: 4, txn_id: sameDay.txn.id, amount_cents: -1000, balance_cents: 6000 },
+      { position: 5, txn_id: future.txn.id, amount_cents: -1000, balance_cents: 5000 },
     ])
-    expect(await register(b.savings)).toEqual([{ txn_id: transfer.txn.id, amount_cents: 2000, balance_cents: 2000 }])
+    expect(await register(b.savings)).toEqual([{ position: 1, txn_id: transfer.txn.id, amount_cents: 2000, balance_cents: 2000 }])
     expect(await b.balances()).toEqual({ checking: [6000, 0], savings: [2000, 0] })
   })
 })
@@ -225,6 +265,7 @@ describe('the database itself', () => {
     ].join('\n')
   }
   const count = async () => (await read(pg, b.user, 'select id from budget.txn')).length
+  const fine = (kind = 'standard') => sql(kind, [[b.checking, -5, b.food]])
 
   it('accepts writes that follow the rules', async () => {
     await asOwner(pg, sql('transfer', [[b.checking, -5], [b.savings, 5]]))
@@ -241,6 +282,12 @@ describe('the database itself', () => {
     ['a line without a category', () => sql('standard', [[b.checking, -5]]), /pick a category/],
     ['a transaction without lines', () => sql('standard', []), /needs an amount/],
     ['a line of nothing', () => sql('adjustment', [[b.checking, 0]]), /check constraint/],
+    ['a line of too much', () => sql('adjustment', [[b.checking, -10_000_000_000_001]]), /check constraint/],
+    ['a split in too many parts', () => sql('standard', Array.from({ length: 101 }, () => [b.checking, -1, b.food])), /at most 100 parts/],
+    ['a mistyped year', () => fine().replace('current_date', `'0026-01-01'`), /check constraint/],
+    ['a payee that goes on and on', () => `${fine()} update budget.txn set payee = repeat('x', 201) where ledger_id = '${b.ledger}'`, /check constraint/],
+    ['a memo that goes on and on', () => `${fine()} update budget.txn set memo = repeat('x', 2001) where ledger_id = '${b.ledger}'`, /check constraint/],
+    ['a line with a memo that goes on and on', () => `${fine()} update budget.txn_line set memo = repeat('x', 2001) where ledger_id = '${b.ledger}'`, /check constraint/],
     ['two opening balances', () => sql('opening', [[b.checking, 5]]) + sql('opening', [[b.checking, 6]]), /already has an opening balance/],
     ["another ledger's account", async () => sql('standard', [[(await openBudget(pg)).checking, -5, b.food]]), /foreign key constraint/],
     ["another ledger's category", async () => sql('standard', [[b.checking, -5, (await openBudget(pg)).food]]), /foreign key constraint/],

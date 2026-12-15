@@ -1,13 +1,23 @@
 -- Accounts, categories, and transactions with their lines.
 --
 -- A transaction has no amount of its own. Its lines do, and every balance is a sum of lines.
+--
+-- Every text has a limit: 200 characters, or 2000 for a memo. A command's result is kept in the log,
+-- so each edit would store a copy of something huge.
+
+-- Text as it's stored: without whitespace around it, and null when nothing is left. It removes what
+-- JavaScript's trim() does, where Postgres's own btrim() only knows the plain space.
+create function budget.clean(value text) returns text
+language sql immutable set search_path = '' as $$
+  select nullif(btrim(value, E' \t\n\u000b\f\r\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff'), '');
+$$;
 
 create table budget.account (
   id uuid primary key,
   ledger_id uuid not null references budget.ledger on delete cascade,
-  name text not null check (btrim(name) <> ''),
+  name text not null check (budget.clean(name) is not null and char_length(name) <= 200),
   type text not null check (type in ('checking', 'savings', 'cash', 'credit')),
-  credit_limit_cents bigint check (credit_limit_cents > 0),
+  credit_limit_cents bigint check (credit_limit_cents between 1 and 10000000000000),
   sort int not null default 0,
   archived_at timestamptz,
   version int not null default 1,
@@ -19,10 +29,10 @@ create table budget.account (
 create table budget.category (
   id uuid primary key,
   ledger_id uuid not null references budget.ledger on delete cascade,
-  name text not null check (btrim(name) <> ''),
+  name text not null check (budget.clean(name) is not null and char_length(name) <= 200),
   kind text not null check (kind in ('income', 'expense')),
-  group_name text,
-  color text,
+  group_name text check (char_length(group_name) <= 200),
+  color text check (char_length(color) <= 200),
   archived_at timestamptz,
   version int not null default 1,
   updated_at timestamptz not null default now(),
@@ -37,8 +47,8 @@ create table budget.txn (
   kind text not null check (kind in ('standard', 'transfer', 'opening', 'adjustment')),
   -- The range rules out 'infinity' and a mistyped year like 0026.
   date date not null check (date between '1900-01-01' and '2999-12-31'),
-  payee text,
-  memo text,
+  payee text check (char_length(payee) <= 200),
+  memo text check (char_length(memo) <= 2000),
   cleared boolean not null default false,
   deleted_at timestamptz,
   version int not null default 1,
@@ -58,7 +68,7 @@ create table budget.txn_line (
   category_id uuid,
   -- The limit keeps sums exact in JavaScript, where the app reads them.
   amount_cents bigint not null check (amount_cents <> 0 and abs(amount_cents) <= 10000000000000),
-  memo text,
+  memo text check (char_length(memo) <= 2000),
   foreign key (ledger_id, txn_id) references budget.txn (ledger_id, id) on delete cascade,
   foreign key (ledger_id, account_id) references budget.account (ledger_id, id),
   foreign key (ledger_id, category_id) references budget.category (ledger_id, id)
@@ -107,6 +117,12 @@ declare
   whole jsonb;
   each_line jsonb;
 begin
+  -- On its own, before anything looks at the lines. The trigger checks all of them once per line, so
+  -- without a limit a huge split would take minutes, after its command had already answered.
+  if line_count > 100 then
+    return jsonb_build_array(budget.issue('invalid-input', 'a split can have at most 100 parts.', '["lines"]'));
+  end if;
+
   select count(distinct l ->> 'account_id'), sum((l ->> 'amount_cents')::numeric)
     into account_count, total from jsonb_array_elements(lines) l;
 

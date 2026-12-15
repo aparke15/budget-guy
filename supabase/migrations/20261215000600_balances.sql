@@ -25,22 +25,23 @@ create view budget.account_balance with (security_invoker = true) as
 grant select on budget.account_balance to authenticated;
 
 -- One row for each transaction on each account, like a bank statement: a split is one row with its
--- total, a transfer is a row on both accounts. balance_cents is the balance after that row. Future
--- transactions are included, so the last row dated today or earlier has the current balance.
+-- total, a transfer is a row on both accounts. balance_cents is the balance after that row, and
+-- position counts the account's rows from 1 in the same order. Sort by position: the other columns
+-- can't put an opening balance first on its day. Future transactions are included, so the last row
+-- dated today or earlier has the current balance.
 create view budget.account_register with (security_invoker = true) as
   select
     r.*,
-    sum(r.amount_cents) over (
-      partition by r.account_id
-      -- Within a day the opening balance comes first, then the order they were entered: ids are
-      -- UUIDv7, which sort by time.
-      order by r.date, r.kind <> 'opening', r.txn_id
-    )::bigint as balance_cents
+    sum(r.amount_cents) over statement::bigint as balance_cents,
+    row_number() over statement as position
   from (
     select l.ledger_id, l.account_id, l.txn_id, t.kind, t.date, t.payee, t.memo, t.cleared,
       sum(l.amount_cents)::bigint as amount_cents
     from budget.txn_line l join budget.txn t on t.id = l.txn_id
     where t.deleted_at is null
     group by l.ledger_id, l.account_id, t.id, l.txn_id
-  ) r;
+  ) r
+  -- Within a day the opening balance comes first, then the order they were entered: ids are UUIDv7,
+  -- which sort by time.
+  window statement as (partition by r.account_id order by r.date, r.kind <> 'opening', r.txn_id);
 grant select on budget.account_register to authenticated;

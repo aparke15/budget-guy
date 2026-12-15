@@ -18,7 +18,7 @@ let backup: Backup
 /** What the app shows `user`: every balance, and the register. */
 const numbers = async (pg: PGlite, user: string) => ({
   balances: await read(pg, user, 'select * from budget.account_balance order by account_id'),
-  register: await read(pg, user, 'select * from budget.account_register order by account_id, date, balance_cents, txn_id'),
+  register: await read(pg, user, 'select * from budget.account_register order by account_id, position'),
 })
 
 beforeAll(async () => {

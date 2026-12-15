@@ -5,7 +5,8 @@
 --   * The client makes the record's id. Leave expected_version out to create it, and send the
 --     version being edited to change it. Each accepted command raises the version by exactly one, so
 --     a client can queue several edits to the same record while offline.
---   * Someone else's record gets the same answer as one that doesn't exist.
+--   * Someone else's record gets the same answer as one that doesn't exist. Only creating a record
+--     with an id that is taken says so, because it can't succeed.
 
 -- Compares the version being edited with the stored one, which is null if there's no such record.
 -- Returns an issue, or null if the command can go ahead.
@@ -27,6 +28,14 @@ language sql stable set search_path = '' as $$
   select coalesce(is_my_ledger.ledger_id in (select budget.my_ledger_ids()), false);
 $$;
 
+-- An issue if a text is longer than its column takes.
+create function budget.length_issue(value text, field text, longest int default 200) returns jsonb
+language sql immutable set search_path = '' as $$
+  select case when char_length(value) > longest then
+    budget.issue('invalid-input', format('that''s too long. use at most %s characters.', longest), jsonb_build_array(field))
+  end;
+$$;
+
 create function budget.ledger_not_found() returns jsonb
 language sql immutable set search_path = '' as $$
   select budget.refusal(budget.issue('not-found', 'that budget no longer exists.', '["ledger_id"]'));
@@ -43,7 +52,10 @@ create function budget.save_account(
 ) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  result jsonb := budget.begin_command(command_id, 'save_account');
+  result jsonb := budget.begin_command(command_id, 'save_account', jsonb_build_object(
+    'ledger_id', ledger_id, 'id', id, 'name', name, 'type', type,
+    'credit_limit_cents', credit_limit_cents, 'sort', sort, 'expected_version', expected_version));
+  clean_name text := budget.clean(name);
   stored budget.account;
   issue jsonb;
 begin
@@ -52,22 +64,24 @@ begin
     return budget.finish_command(command_id, budget.ledger_not_found());
   end if;
 
-  select * into stored from budget.account a where a.id = save_account.id for update;
-  issue := case
-    when stored.ledger_id <> save_account.ledger_id then
+  select * into stored from budget.account a
+    where a.id = save_account.id and a.ledger_id = save_account.ledger_id for update;
+  issue := coalesce(budget.version_issue('account', stored.version, expected_version), case
+    when id is null then
+      budget.issue('invalid-input', 'an account needs an id.', '["id"]')
+    when stored.id is null and exists (select from budget.account a where a.id = save_account.id) then
       budget.issue('invalid-input', 'that id is already in use.', '["id"]')
-    else budget.version_issue('account', stored.version, expected_version)
-  end;
-  issue := coalesce(issue, case
-    when coalesce(btrim(name), '') = '' then
+    when clean_name is null then
       budget.issue('invalid-input', 'an account needs a name.', '["name"]')
     when type is null or type not in ('checking', 'savings', 'cash', 'credit') then
       budget.issue('invalid-input', 'pick what kind of account this is.', '["type"]')
     when type <> 'credit' and credit_limit_cents is not null then
       budget.issue('invalid-input', 'only credit card accounts can have a credit limit.', '["credit_limit_cents"]')
-    when credit_limit_cents <= 0 then
-      budget.issue('invalid-input', 'a credit limit must be more than zero.', '["credit_limit_cents"]')
-  end);
+    when credit_limit_cents not between 1 and 10000000000000 then
+      budget.issue('invalid-input', 'a credit limit must be more than zero, and at most 100 billion.', '["credit_limit_cents"]')
+    when sort not between -1000000 and 1000000 then
+      budget.issue('invalid-input', 'that place in the list is out of range.', '["sort"]')
+  end, budget.length_issue(clean_name, 'name'));
   if issue is not null then
     return budget.finish_command(command_id, budget.refusal(issue), ledger_id);
   end if;
@@ -75,13 +89,13 @@ begin
   if stored.id is null then
     insert into budget.account (id, ledger_id, name, type, credit_limit_cents, sort)
       values (
-        save_account.id, save_account.ledger_id, btrim(save_account.name), save_account.type, save_account.credit_limit_cents,
+        save_account.id, save_account.ledger_id, clean_name, save_account.type, save_account.credit_limit_cents,
         coalesce(save_account.sort, (select max(a.sort) + 1 from budget.account a where a.ledger_id = save_account.ledger_id), 0)
       )
       returning * into stored;
   else
     update budget.account a
-      set name = btrim(save_account.name), type = save_account.type, credit_limit_cents = save_account.credit_limit_cents,
+      set name = clean_name, type = save_account.type, credit_limit_cents = save_account.credit_limit_cents,
         sort = coalesce(save_account.sort, a.sort), version = a.version + 1, updated_at = now()
       where a.id = save_account.id
       returning * into stored;
@@ -96,7 +110,8 @@ grant execute on function budget.save_account(uuid, uuid, uuid, text, text, bigi
 create function budget.archive_account(command_id uuid, id uuid, expected_version int, archived boolean default true) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  result jsonb := budget.begin_command(command_id, 'archive_account');
+  result jsonb := budget.begin_command(command_id, 'archive_account', jsonb_build_object(
+    'id', id, 'expected_version', expected_version, 'archived', archived));
   stored budget.account;
   issue jsonb;
 begin
@@ -126,7 +141,12 @@ create function budget.save_category(
 ) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  result jsonb := budget.begin_command(command_id, 'save_category');
+  result jsonb := budget.begin_command(command_id, 'save_category', jsonb_build_object(
+    'ledger_id', ledger_id, 'id', id, 'name', name, 'kind', kind,
+    'group_name', group_name, 'color', color, 'expected_version', expected_version));
+  clean_name text := budget.clean(name);
+  clean_group text := budget.clean(group_name);
+  clean_color text := budget.clean(color);
   stored budget.category;
   issue jsonb;
 begin
@@ -135,38 +155,34 @@ begin
     return budget.finish_command(command_id, budget.ledger_not_found());
   end if;
 
-  select * into stored from budget.category c where c.id = save_category.id for update;
-  issue := case
-    when stored.ledger_id <> save_category.ledger_id then
+  select * into stored from budget.category c
+    where c.id = save_category.id and c.ledger_id = save_category.ledger_id for update;
+  issue := coalesce(budget.version_issue('category', stored.version, expected_version), case
+    when id is null then
+      budget.issue('invalid-input', 'a category needs an id.', '["id"]')
+    when stored.id is null and exists (select from budget.category c where c.id = save_category.id) then
       budget.issue('invalid-input', 'that id is already in use.', '["id"]')
-    else budget.version_issue('category', stored.version, expected_version)
-  end;
-  issue := coalesce(issue, case
-    when coalesce(btrim(name), '') = '' then
+    when clean_name is null then
       budget.issue('invalid-input', 'a category needs a name.', '["name"]')
     when kind is null or kind not in ('income', 'expense') then
       budget.issue('invalid-input', 'pick income or expense for this category.', '["kind"]')
     when exists (
       select from budget.category c
-      where c.ledger_id = save_category.ledger_id and lower(c.name) = lower(btrim(save_category.name)) and c.id <> save_category.id
+      where c.ledger_id = save_category.ledger_id and lower(c.name) = lower(clean_name) and c.id <> save_category.id
     ) then
       budget.issue('duplicate-name', 'there is already a category with this name.', '["name"]')
-  end);
+  end, budget.length_issue(clean_name, 'name'), budget.length_issue(clean_group, 'group_name'), budget.length_issue(clean_color, 'color'));
   if issue is not null then
     return budget.finish_command(command_id, budget.refusal(issue), ledger_id);
   end if;
 
   if stored.id is null then
     insert into budget.category (id, ledger_id, name, kind, group_name, color)
-      values (
-        save_category.id, save_category.ledger_id, btrim(save_category.name), save_category.kind,
-        nullif(btrim(save_category.group_name), ''), nullif(btrim(save_category.color), '')
-      )
+      values (save_category.id, save_category.ledger_id, clean_name, save_category.kind, clean_group, clean_color)
       returning * into stored;
   else
     update budget.category c
-      set name = btrim(save_category.name), kind = save_category.kind,
-        group_name = nullif(btrim(save_category.group_name), ''), color = nullif(btrim(save_category.color), ''),
+      set name = clean_name, kind = save_category.kind, group_name = clean_group, color = clean_color,
         version = c.version + 1, updated_at = now()
       where c.id = save_category.id
       returning * into stored;
@@ -180,7 +196,8 @@ grant execute on function budget.save_category(uuid, uuid, uuid, text, text, tex
 create function budget.archive_category(command_id uuid, id uuid, expected_version int, archived boolean default true) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  result jsonb := budget.begin_command(command_id, 'archive_category');
+  result jsonb := budget.begin_command(command_id, 'archive_category', jsonb_build_object(
+    'id', id, 'expected_version', expected_version, 'archived', archived));
   stored budget.category;
   issue jsonb;
 begin
@@ -222,7 +239,11 @@ create function budget.save_transaction(
 ) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  result jsonb := budget.begin_command(command_id, 'save_transaction');
+  result jsonb := budget.begin_command(command_id, 'save_transaction', jsonb_build_object(
+    'ledger_id', ledger_id, 'id', id, 'kind', kind, 'date', date, 'lines', lines, 'cleared', cleared,
+    'payee', payee, 'memo', memo, 'expected_version', expected_version));
+  clean_payee text := budget.clean(payee);
+  clean_memo text := budget.clean(memo);
   stored budget.txn;
   parsed jsonb;
   issues jsonb;
@@ -232,13 +253,13 @@ begin
     return budget.finish_command(command_id, budget.ledger_not_found());
   end if;
 
-  select * into stored from budget.txn t where t.id = save_transaction.id for update;
-  issues := case
-    when stored.ledger_id <> save_transaction.ledger_id then
+  select * into stored from budget.txn t
+    where t.id = save_transaction.id and t.ledger_id = save_transaction.ledger_id for update;
+  issues := coalesce(budget.version_issue('transaction', stored.version, expected_version), case
+    when id is null then
+      budget.issue('invalid-input', 'a transaction needs an id.', '["id"]')
+    when stored.id is null and exists (select from budget.txn t where t.id = save_transaction.id) then
       budget.issue('invalid-input', 'that id is already in use.', '["id"]')
-    else budget.version_issue('transaction', stored.version, expected_version)
-  end;
-  issues := coalesce(issues, case
     when stored.deleted_at is not null then
       budget.issue('not-found', 'this transaction was deleted. restore it to make changes.')
     when kind is null or kind not in ('standard', 'transfer', 'opening', 'adjustment') then
@@ -247,18 +268,19 @@ begin
       budget.issue('invalid-input', 'pick a date for this transaction.', '["date"]')
     when cleared is null then
       budget.issue('invalid-input', 'say whether this transaction has cleared.', '["cleared"]')
-  end);
+  end, budget.length_issue(clean_payee, 'payee'), budget.length_issue(clean_memo, 'memo', 2000));
   if issues is not null then
     return budget.finish_command(command_id, budget.refusal(issues), ledger_id);
   end if;
 
+  -- trim_scale turns 5.0 into 5, which is the same whole number but doesn't read as one.
   begin
     select coalesce(jsonb_agg(jsonb_build_object(
         'id', (l ->> 'id')::uuid,
         'account_id', (l ->> 'account_id')::uuid,
         'category_id', (l ->> 'category_id')::uuid,
-        'amount_cents', coalesce((l ->> 'amount_cents')::numeric, 0),
-        'memo', nullif(btrim(l ->> 'memo'), '')
+        'amount_cents', trim_scale(coalesce((l ->> 'amount_cents')::numeric, 0)),
+        'memo', budget.clean(l ->> 'memo')
       ) order by n), '[]')
       into parsed from jsonb_array_elements(coalesce(lines, '[]')) with ordinality e (l, n);
   exception when data_exception then
@@ -268,15 +290,20 @@ begin
 
   select jsonb_agg(budget.issue('invalid-input', p.message, jsonb_build_array('lines', n - 1, p.field)) order by n, p.field)
     into issues
-    from jsonb_array_elements(parsed) with ordinality e (l, n)
+    from (
+      select l, n, count(*) over (partition by l ->> 'id') as uses
+      from jsonb_array_elements(parsed) with ordinality a (l, n)
+    ) e
     cross join lateral (
       select 'amounts must be whole cents, and at most 100 billion.', 'amount_cents'
         where (l ->> 'amount_cents')::numeric % 1 <> 0 or abs((l ->> 'amount_cents')::numeric) > 10000000000000
       union all
       select 'each line needs an id of its own.', 'id'
-        where l ->> 'id' is null
-          or (select count(*) from jsonb_array_elements(parsed) other where other ->> 'id' = l ->> 'id') > 1
+        where l ->> 'id' is null or uses > 1
           or exists (select from budget.txn_line x where x.id = (l ->> 'id')::uuid and x.txn_id <> save_transaction.id)
+      union all
+      select budget.length_issue(l ->> 'memo', 'memo', 2000) ->> 'message', 'memo'
+        where char_length(l ->> 'memo') > 2000
     ) p (message, field);
   issues := coalesce(issues, '[]') || budget.txn_issues(ledger_id, id, kind, false, parsed);
   if issues <> '[]' then
@@ -287,13 +314,12 @@ begin
     insert into budget.txn (id, ledger_id, kind, date, payee, memo, cleared)
       values (
         save_transaction.id, save_transaction.ledger_id, save_transaction.kind, save_transaction.date,
-        nullif(btrim(save_transaction.payee), ''), nullif(btrim(save_transaction.memo), ''), save_transaction.cleared
+        clean_payee, clean_memo, save_transaction.cleared
       )
       returning * into stored;
   else
     update budget.txn t
-      set kind = save_transaction.kind, date = save_transaction.date,
-        payee = nullif(btrim(save_transaction.payee), ''), memo = nullif(btrim(save_transaction.memo), ''),
+      set kind = save_transaction.kind, date = save_transaction.date, payee = clean_payee, memo = clean_memo,
         cleared = save_transaction.cleared, version = t.version + 1, updated_at = now()
       where t.id = save_transaction.id
       returning * into stored;
@@ -313,7 +339,7 @@ grant execute on function budget.save_transaction(uuid, uuid, uuid, text, date, 
 create function budget.set_txn_deleted(command_id uuid, command text, id uuid, expected_version int, deleted boolean) returns jsonb
 language plpgsql set search_path = '' as $$
 declare
-  result jsonb := budget.begin_command(command_id, command);
+  result jsonb := budget.begin_command(command_id, command, jsonb_build_object('id', id, 'expected_version', expected_version));
   stored budget.txn;
   issues jsonb;
 begin

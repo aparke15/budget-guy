@@ -21,8 +21,9 @@ afterAll(() => pg.close())
 /** The functions in `budget` that signed-in people can call. */
 const callable = async () =>
   (
-    await pg.query<{ name: string; args: string[] | null }>(
-      `select proname as name, proargnames as args from pg_proc
+    await pg.query<{ name: string; args: string[] | null; types: string[] | null }>(
+      `select proname as name, proargnames as args,
+         (select array_agg(format_type(t, null) order by n) from unnest(proargtypes) with ordinality a (t, n)) as types from pg_proc
        where pronamespace = 'budget'::regnamespace and has_function_privilege('authenticated', oid, 'execute') order by proname`,
     )
   ).rows
@@ -35,6 +36,8 @@ const relations = async () =>
        where c.relnamespace = 'budget'::regnamespace and c.relkind in ('r', 'v') order by 1`,
     )
   ).rows
+
+const reused = { issues: [{ code: 'invalid-input', message: 'this command id was already used for something else.', path: ['command_id'] }] }
 
 describe('sending a command again', () => {
   let b: Budget
@@ -72,6 +75,17 @@ describe('sending a command again', () => {
 
     expect(await call(pg, b.user, fn, args)).toEqual(first)
     expect(await everyRow(pg)).toEqual(after)
+
+    // With any argument changed it isn't the same command, and the first result would be a lie.
+    const { args: names, types } = (await callable()).find((f) => f.name === fn)!
+    for (const [i, name] of names!.entries()) {
+      if (name === 'command_id') continue
+      const value = (args as Args)[name]
+      const other = { uuid: newId(), text: 'other', integer: 99, bigint: 99, boolean: value === false, date: '2001-02-03', jsonb: [] }[types![i]!]
+      expect(other, `${name} ${types![i]}`).toBeDefined()
+      expect(await call(pg, b.user, fn, { ...args, [name]: other }), name).toEqual(reused)
+    }
+    expect(await everyRow(pg)).toEqual(after)
   })
 
   it('an edit whose reply was lost is not refused as stale, even after later edits', async () => {
@@ -101,9 +115,7 @@ describe('sending a command again', () => {
     const b = await openBudget(pg)
     const args = b.txnArgs()
     await call(pg, b.user, 'save_transaction', args)
-    expect(await call(pg, b.user, 'delete_transaction', { command_id: args.command_id, id: args.id, expected_version: 1 })).toEqual({
-      issues: [{ code: 'invalid-input', message: 'this command id was already used for something else.', path: ['command_id'] }],
-    })
+    expect(await call(pg, b.user, 'delete_transaction', { command_id: args.command_id, id: args.id, expected_version: 1 })).toEqual(reused)
     expect(await read(pg, b.user, 'select deleted_at from budget.txn')).toEqual([{ deleted_at: null }])
   })
 })
@@ -153,12 +165,14 @@ describe('someone else', () => {
         { ledger_id: mine.ledger, id: newId(), name: 'x', kind: 'income' },
         { ledger_id: mine.ledger, id: mine.food, name: 'x', kind: 'income', expected_version: 1 },
         { ledger_id: hers.ledger, id: mine.food, name: 'x', kind: 'income', expected_version: 1 },
+        { ledger_id: hers.ledger, id: mine.food, name: 'x', kind: 'income' },
       ],
       archive_category: [{ id: mine.food, expected_version: 1 }],
       save_transaction: [
         mine.txnArgs(),
         mine.txnArgs({ id: txn.txn.id, expected_version: 1 }),
         hers.txnArgs({ id: txn.txn.id, expected_version: 1 }),
+        hers.txnArgs({ id: txn.txn.id }),
         hers.txnArgs({ lines: [herLine({ account_id: mine.checking })] }),
         hers.txnArgs({ lines: [herLine({ category_id: mine.food })] }),
         hers.txnArgs({ lines: [herLine({ id: txn.txn_line[0]!.id })] }),
@@ -187,11 +201,30 @@ describe('someone else', () => {
     expect(await read(pg, hers.user, 'select budget.my_ledger_ids() as id')).toEqual([{ id: hers.ledger }])
   })
 
+  it('is told the same about my records as about ones that do not exist', async () => {
+    const answers = async (fn: string, id: string, args: Args) => {
+      const ask = (id: string) => call<Refusal>(pg, hers.user, fn, { ...args, id, command_id: newId() })
+      const [about, missing] = [await ask(id), await ask(newId())]
+      expect(about, fn).toHaveProperty('issues')
+      expect(about, fn).toEqual(missing)
+    }
+    await answers('save_account', mine.checking, { ledger_id: hers.ledger, name: 'x', type: 'cash', expected_version: 1 })
+    await answers('archive_account', mine.checking, { expected_version: 1 })
+    await answers('save_category', mine.food, { ledger_id: hers.ledger, name: 'x', kind: 'income', expected_version: 1 })
+    await answers('archive_category', mine.food, { expected_version: 1 })
+    await answers('save_transaction', txn.txn.id, hers.txnArgs({ expected_version: 1 }))
+    await answers('delete_transaction', txn.txn.id, { expected_version: 1 })
+    await answers('restore_transaction', deleted.txn.id, { expected_version: 2 })
+  })
+
   it('gets her own answer for a command id I used', async () => {
     const command_id = newId()
-    const [my, her] = [await mine.save({ command_id }), await hers.save({ command_id })]
+    const args = mine.txnArgs({ command_id })
+    const my = await call<SavedTxn>(pg, mine.user, 'save_transaction', args)
+    const her = await hers.save({ command_id })
     expect(her.txn).toMatchObject({ ledger_id: hers.ledger })
     expect(my.txn).toMatchObject({ ledger_id: mine.ledger })
+    expect(await call(pg, mine.user, 'save_transaction', args)).toEqual(my)
   })
 })
 
