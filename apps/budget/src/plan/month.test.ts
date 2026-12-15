@@ -7,7 +7,7 @@ const category = (id: string, kind: Category['kind'] = 'expense', archived_at: s
 })
 const planned = (cents: Record<string, number>) =>
   new Map(Object.entries(cents).map(([category_id, planned_cents]) => [category_id, { category_id, planned_cents } as PlannedAmount]))
-const row = (kind: Category['kind'], planned: number, actual: number): PlanRow => ({ category: category('c', kind), planned, actual })
+const row = (kind: Category['kind'], planned: number, actual: number): PlanRow => ({ category: category('c', kind), kind, planned, actual })
 
 it('lists what is in use, and what was archived only if it is part of the month', () => {
   const archived = ['old', 'old but planned', 'old but spent on'].map((id) => category(id, 'expense', '2026-12-01'))

@@ -6,6 +6,7 @@ import { useCategories } from '../data/hooks.ts'
 import type { Shown } from '../data/overlay.ts'
 import type { Category } from '../data/rows.ts'
 import { Freshness, Late } from '../freshness.tsx'
+import { List } from '../list.tsx'
 import { Empty, Screen } from './screen.tsx'
 
 /** What money is spent on and where it comes from. */
@@ -15,7 +16,7 @@ export function Categories() {
   const inUse = read.data?.filter((category) => category.archived_at === null) ?? []
   const archived = read.data?.filter((category) => category.archived_at !== null) ?? []
   const list = (some: Shown<Category>[]) => (
-    <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-panel">
+    <List>
       {some.map((category) => (
         <li key={category.id}>
           <button
@@ -28,7 +29,7 @@ export function Categories() {
           </button>
         </li>
       ))}
-    </ul>
+    </List>
   )
 
   return (

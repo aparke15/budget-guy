@@ -93,6 +93,23 @@ export function registerWithChanges(
     .sort((a, b) => newestFirst(a.transaction, b.transaction))
 }
 
+/**
+ * The latest transactions of every account up to a date, with this device's changes. `complete` says
+ * whether the read has all of them. If not, a change to an older one is left out.
+ */
+export function latestWithChanges(
+  { asOf, rows }: Snapshot<Transaction>,
+  complete: boolean,
+  through: string,
+  entries: Entry[],
+): Shown<Transaction>[] {
+  const oldest = rows.at(-1)
+  return withChanges({ asOf, rows }, entries, toTransaction)
+    .filter((transaction) => transaction.deleted_at === null && transaction.date <= through)
+    .filter((transaction) => complete || !oldest || newestFirst(transaction, oldest) <= 0)
+    .sort(newestFirst)
+}
+
 /** The accounts whose balance, read at `asOf`, doesn't have all of this device's changes in it. */
 export function accountsChangedSince(asOf: number, entries: Entry[]): Set<string> {
   return new Set(missingFrom(asOf, entries).flatMap((entry) => entry.rows.txn_line?.map((line) => line.account_id) ?? []))

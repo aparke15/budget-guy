@@ -16,6 +16,7 @@ import type { Entry } from './device.ts'
 import {
   accountsChangedSince,
   actualsChangedSince,
+  latestWithChanges,
   pendingWithChanges,
   planWithChanges,
   projectionsChangedSince,
@@ -75,6 +76,16 @@ describe('a change laid over what was read', () => {
     const before = entry(made('before', '2026-11-01'))
     expect(payees([page(lunch), page(older)], [between, before])).toEqual(['lunch', 'between', 'older', 'before'])
     expect(payees([page(lunch), page(older)], [between, before], false)).toEqual(['lunch', 'between', 'older'])
+  })
+
+  it("goes into every account's latest, up to a date", () => {
+    const older = made('older', '2026-12-01')
+    const latest = (complete: boolean, ...changes: Transaction[]) =>
+      latestWithChanges({ asOf: READ_AT, rows: [lunch, older] }, complete, '2027-01-14', changes.map((change) => entry(change))).map((row) => row.payee)
+    const changes = [made('soon', '2027-01-14'), made('much later', '2027-01-15'), made('elsewhere', '2026-12-05', undefined, 'savings'), made('before', '2026-11-01')]
+    expect(latest(true, ...changes)).toEqual(['soon', 'lunch', 'elsewhere', 'older', 'before'])
+    expect(latest(false, ...changes)).toEqual(['soon', 'lunch', 'elsewhere', 'older'])
+    expect(latest(true, { ...lunch, version: 2, deleted_at: '2026-12-11' })).toEqual(['older'])
   })
 
   it('adds a new record after the others', () => {

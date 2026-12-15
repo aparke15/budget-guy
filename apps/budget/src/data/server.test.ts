@@ -58,6 +58,16 @@ it('reads a page of a register, then its transactions', async () => {
   expect(requests[0]!.headers.get('accept-profile')).toBe('budget')
 })
 
+it("reads every account's latest transactions", async () => {
+  const { server, requests } = connect(() => json([{ id: 't', payee: 'coffee', txn_line: [{ id: 'l' }] }]))
+  expect(await server.latest(LEDGER, '2027-01-14')).toEqual([{ id: 't', payee: 'coffee', lines: [{ id: 'l' }] }])
+  expect(requests[0]!.url.pathname).toBe('/rest/v1/txn')
+  expect(Object.fromEntries(requests[0]!.url.searchParams)).toEqual({
+    ...{ select: '*,txn_line(*)', ledger_id: `eq.${LEDGER}`, deleted_at: 'is.null', date: 'lte.2027-01-14' },
+    ...{ order: 'date.desc,id.desc', limit: '50' },
+  })
+})
+
 it('reads what is pending, the latest first', async () => {
   const { server, requests } = connect(() => json([]))
   await server.pending(LEDGER, '2027-01-14')
