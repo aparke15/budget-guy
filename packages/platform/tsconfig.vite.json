@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["src/vite", "vitest.config.ts"],
+  "exclude": ["src/vite/repair.test.ts"]
+}

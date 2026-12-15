@@ -22,6 +22,18 @@ The current app stays at the root and keeps working as it is until the rebuild r
 
 For one package: `pnpm --filter @kit/theme test`.
 
+To work on the new app, run `pnpm dev` in `apps/budget`. `pnpm preview` there builds it and serves it the way Cloudflare does, with its headers, redirects and 404s.
+
+## Packages
+
+| Package | What it has |
+| --- | --- |
+| `@kit/theme` | Color themes as JSON, the CSS tokens written from them, and the theme picker. After changing the JSON, run `pnpm --filter @kit/theme tokens`. |
+| `@kit/ui` | Sheet, toast, button, field, segmented control and bottom nav. Styled only with `@kit/theme`'s color tokens. |
+| `@kit/platform` | What every app needs around it: Vite plugins for security headers, the privacy page and installing as an app, and what to do when part of the app won't load. |
+
+Why things are the way they are: [`docs/adr/`](docs/adr/).
+
 ## Adding a package
 
 Shared packages are named `@kit/<name>` and live in `packages/<name>`. They are used as TypeScript source, so they have no build step. CI finds them on its own, and fails one that is missing a `typecheck`, `lint` or `test` script.

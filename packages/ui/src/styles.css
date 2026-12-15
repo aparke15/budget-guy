@@ -1,0 +1,58 @@
+/*
+ * Import after Tailwind and @kit/theme/tokens.css, whose color tokens the components use.
+ */
+
+/* Tailwind skips node_modules, which is where an app finds this package. */
+@source './';
+
+:root {
+  --bottom-nav-height: 4rem;
+  background: var(--color-base);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer base {
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  /* iOS zooms in on a focused control below 16px. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+/* A sheet's tallest: the screen, less the notch and a strip of page to tap to close. */
+.sheet-panel {
+  max-height: calc(100dvh - max(env(safe-area-inset-top), 0.75rem) - 2.5rem);
+  animation: sheet-in 160ms ease-out;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(1.5rem);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel {
+    animation: none;
+  }
+}

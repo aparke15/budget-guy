@@ -6,7 +6,20 @@ packages:
 # One version of each tool and library that new packages share. They ask for it with "catalog:".
 # The current app, at the root, keeps its own ranges until it is retired.
 catalog:
+  '@testing-library/react': ^16.3.2
   '@types/node': ^26.6.11
+  '@types/react': ^19.3.3
+  '@types/react-dom': ^19.3.0
+  jsdom: ^29.0.2
+  react: ^19.3.1
+  react-dom: ^19.3.1
   # typescript-eslint supports TypeScript below 6.1, so not 7 yet.
   typescript: ~6.0.2
+  vite: ^8.4.0
   vitest: ^4.1.12
+
+# Install scripts stay off. These come with Wrangler and work without theirs.
+allowBuilds:
+  esbuild: false
+  sharp: false
+  workerd: false
