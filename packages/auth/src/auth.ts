@@ -1,0 +1,342 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { explain, failed, ok, type Result } from './messages.ts'
+import { takeUnusedCode } from './redirect.ts'
+import { ownerMark, storedSession, type KeyValueStore, type Session } from './session-store.ts'
+
+/** What the app keeps on this device for the person signed in. */
+export interface DeviceData {
+  /** Changes that haven't reached the server yet. */
+  unsavedChanges(): Promise<number>
+  /** Removes everything the app keeps for this person on this device. */
+  clear(): Promise<void>
+}
+
+/** Someone the server signed out while this device still held changes of theirs. */
+export interface Held {
+  email: string | undefined
+  /** How many changes are waiting. */
+  count: number
+}
+
+export type AuthState =
+  /** Not known yet, or the device is being cleared for someone new. */
+  | { status: 'loading' }
+  | { status: 'signedOut'; notice?: string; held?: Held }
+  /** `problem` is why they are still here after asking to sign out. */
+  | { status: 'signedIn'; session: Session; problem?: string }
+  /** Signing out: the device is being cleared. */
+  | { status: 'leaving' }
+
+export interface Auth {
+  getState(): AuthState
+  subscribe(listener: () => void): () => void
+  /**
+   * Starts following who is signed in, with what to clear when they leave. Call it once, before the
+   * first render. Returns a function that stops it.
+   */
+  start(deviceData: DeviceData): () => void
+
+  /** Emails a code. `captchaToken` is Turnstile's, when the project asks for one. */
+  sendCode(email: string, captchaToken?: string): Promise<Result>
+  /** Signs in with the code from the email. */
+  verifyCode(email: string, code: string): Promise<Result>
+  /** Signs in with the ID token from Google's button. `rawNonce` is the nonce before hashing. */
+  signInWithGoogleToken(idToken: string, rawNonce: string): Promise<Result>
+  /** Leaves for Google's own sign-in page, which comes back here. */
+  signInWithGoogleRedirect(): Promise<Result>
+
+  /** How many changes signing out now would lose. */
+  unsavedChanges(): Promise<number>
+  /** Clears the device, then signs out of it. Other devices stay signed in. */
+  signOut(): Promise<Result>
+  /** Deletes the login and everything every app keeps for it, then clears the device. */
+  deleteAccount(): Promise<Result>
+  /** Gives up the changes held for someone the server signed out. */
+  discardHeld(): Promise<Result>
+}
+
+export interface AuthOptions {
+  client: SupabaseClient
+  /** The storage the client keeps its session in, and the key it uses. */
+  store: KeyValueStore
+  sessionKey: string
+  /** Something to say on the sign-in screen at once, such as why a sign-in link failed. */
+  notice?: string
+  /** Where a sign-in link or Google's page comes back to. Defaults to this site. */
+  redirectTo?: string
+  /** Leaves the page for an address. */
+  navigate?: (url: string) => void
+  /** Starts the page again, dropping everything in memory. */
+  reload?: () => void
+}
+
+const BAD_EMAIL = "that email address doesn't look right."
+const CLEAR_FAILED = "couldn't clear this device, so you're still signed in. try again."
+const NOT_STARTED = 'auth.start() has to be called first'
+const WRONG_BROWSER =
+  "that sign-in link only works in the browser that asked for it, and only once. type the code from the email instead."
+
+/*
+ * Who is signed in, and whose data is on the device.
+ *
+ * The session in storage is the only thing that says who is signed in. supabase-js's events say
+ * when to look again and nothing more: on an offline start with an expired token, it reports
+ * nobody while the session is still there.
+ *
+ * The app renders for a person only when the owner mark names them, and the mark changes only
+ * after the device has been cleared. So whatever went wrong before, such as a sign-out that was
+ * cut short or another tab still writing, one person never opens the app onto another's data.
+ */
+export function createAuth({
+  client,
+  store,
+  sessionKey,
+  notice: firstNotice,
+  redirectTo = `${location.origin}/`,
+  navigate = (url) => location.assign(url),
+  reload = () => location.reload(),
+}: AuthOptions): Auth {
+  const mark = ownerMark(store, `${sessionKey}-device-owner`)
+  const stored = () => storedSession(store, sessionKey)
+  const listeners = new Set<() => void>()
+  let deviceData: DeviceData | undefined
+  let notice = firstNotice
+
+  // Known at once, with no request: a signed-in device opens straight into the app, offline too.
+  const first = stored()
+  let state: AuthState =
+    first && mark.get()?.userId === first.userId ? { status: 'signedIn', session: first } : { status: 'loading' }
+
+  const set = (next: AuthState) => {
+    state = next
+    listeners.forEach((l) => l())
+  }
+  const signedOut = (held?: Held) => set({ status: 'signedOut', ...(notice ? { notice } : {}), ...(held ? { held } : {}) })
+
+  const data = () => {
+    if (!deviceData) throw new Error(NOT_STARTED)
+    return deviceData
+  }
+
+  // One step at a time in this tab, and one tab at a time on the device: two tabs working out
+  // whose data is here would otherwise clear what the other had just fetched.
+  let last: Promise<unknown> = Promise.resolve()
+  function run<T>(step: () => Promise<T>): Promise<T> {
+    const locks = globalThis.navigator?.locks
+    const next = last.then(async () => {
+      if (!locks) return step()
+      let started = false
+      try {
+        return await locks.request(`${sessionKey}-device`, () => {
+          started = true
+          return step()
+        })
+      } catch (error) {
+        // The browser refused the lock itself, as some do in private windows. Go without it.
+        if (started) throw error
+        return step()
+      }
+    })
+    last = next.catch(() => undefined)
+    return next
+  }
+
+  /** Takes the app off the page and loads the page afresh, which empties its memory. */
+  const startAgain = () => {
+    set({ status: 'loading' })
+    reload()
+  }
+
+  async function enter(session: Session) {
+    if (state.status === 'signedIn' && state.session.userId !== session.userId) {
+      // Another tab signed someone else in. Nothing of the last person may stay in memory.
+      return startAgain()
+    }
+    if (mark.get()?.userId !== session.userId) {
+      if (state.status !== 'loading') set({ status: 'loading' })
+      await data().clear()
+    }
+    mark.set(session)
+    notice = undefined
+    if (state.status === 'signedIn' && state.session.email === session.email) return
+    set({ status: 'signedIn', session })
+  }
+
+  async function left() {
+    const owner = mark.get()
+    if (!owner) {
+      // Nobody's data is here: a new device, or another tab signed out and cleared it.
+      if (state.status === 'signedIn') return startAgain()
+      return signedOut()
+    }
+    // The server ended the session, or it ran out. Changes that never reached the server stay,
+    // for the same person to sign back in to. Nothing else does.
+    const count = await data()
+      .unsavedChanges()
+      .catch(() => 0)
+    if (count > 0) {
+      notice = undefined
+      return signedOut({ email: owner.email, count })
+    }
+    try {
+      await data().clear()
+      mark.remove()
+    } catch {
+      // Still theirs, and still marked as theirs, so nobody else gets in until it has been cleared.
+    }
+    notice ??= 'you were signed out. sign in again to carry on.'
+    signedOut()
+  }
+
+  /** Brings the state in line with the session in storage. */
+  const look = () =>
+    run(async () => {
+      const session = stored()
+      await (session ? enter(session) : left())
+    }).catch(() => {
+      // Clearing failed. The app stays closed, as it must until the device is known to be clean.
+      if (state.status !== 'loading') return
+      notice = "couldn't get this device ready. reload to try again."
+      signedOut()
+    })
+
+  const attempt = async (
+    fallback: string,
+    step: () => Promise<{ error: unknown }>,
+    here?: Record<string, string>,
+  ): Promise<Result> => {
+    try {
+      const { error } = await step()
+      return error ? failed(explain(error, fallback, here)) : ok
+    } catch (error) {
+      return failed(explain(error, fallback, here))
+    }
+  }
+
+  /** Signs out of this device only. It works offline: the session goes before anything is sent. */
+  async function forget() {
+    await client.auth.signOut({ scope: 'local' }).catch(() => undefined)
+    // supabase-js always removes it. If it ever didn't, signing out still has to mean signed out.
+    if (stored()) store.removeItem(sessionKey)
+  }
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+
+    start(device) {
+      deviceData = device
+      // The callback only asks for another look. supabase-js mustn't be called from inside it.
+      const { data: sub } = client.auth.onAuthStateChange(() => void look())
+      // What supabase-js can't tell a tab: one that was frozen, or whose storage another tab changed.
+      const onStorage = (event: StorageEvent) => {
+        if (event.key === null || event.key.startsWith(sessionKey)) void look()
+      }
+      const onVisible = () => {
+        if (document.visibilityState === 'visible') void look()
+      }
+      globalThis.addEventListener?.('storage', onStorage)
+      globalThis.document?.addEventListener('visibilitychange', onVisible)
+
+      void client.auth.initialize().then(({ error }) => {
+        // A sign-in code still in the address is one the client couldn't use.
+        if (!takeUnusedCode() || stored()) return
+        notice = explain(error, WRONG_BROWSER)
+        void look()
+      })
+      return () => {
+        sub.subscription.unsubscribe()
+        globalThis.removeEventListener?.('storage', onStorage)
+        globalThis.document?.removeEventListener('visibilitychange', onVisible)
+      }
+    },
+
+    sendCode: (email, captchaToken) =>
+      attempt(
+        "couldn't send the code. try again.",
+        () =>
+          client.auth.signInWithOtp({
+            email: email.trim(),
+            options: { shouldCreateUser: true, emailRedirectTo: redirectTo, ...(captchaToken ? { captchaToken } : {}) },
+          }),
+        { validation_failed: BAD_EMAIL, email_address_invalid: BAD_EMAIL },
+      ),
+
+    verifyCode: (email, code) =>
+      attempt("that code didn't work. check it, or ask for a new one.", () =>
+        client.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' }),
+      ),
+
+    signInWithGoogleToken: (idToken, rawNonce) =>
+      attempt("google sign-in didn't work. try again.", () =>
+        client.auth.signInWithIdToken({ provider: 'google', token: idToken, nonce: rawNonce }),
+      ),
+
+    signInWithGoogleRedirect: () =>
+      attempt("couldn't open google's sign-in page. try again.", async () => {
+        const { data: oauth, error } = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo, skipBrowserRedirect: true },
+        })
+        if (oauth?.url) navigate(oauth.url)
+        return { error }
+      }),
+
+    unsavedChanges: () => data().unsavedChanges(),
+
+    signOut: () =>
+      run(async () => {
+        if (state.status !== 'signedIn') return ok
+        const before = state
+        set({ status: 'leaving' })
+        try {
+          await data().clear()
+        } catch {
+          // The app was taken off the page for this, so the reason has to come back with it.
+          set({ ...before, problem: CLEAR_FAILED })
+          return failed(CLEAR_FAILED)
+        }
+        mark.remove()
+        await forget()
+        notice = undefined
+        signedOut()
+        return ok
+      }),
+
+    deleteAccount: () =>
+      run(async () => {
+        if (state.status !== 'signedIn') return failed('sign in first.')
+        const deleted = await attempt(
+          "couldn't delete your account. check your connection and try again.",
+          async () => await client.rpc('delete_account'),
+        )
+        if (!deleted.ok) return deleted
+        set({ status: 'leaving' })
+        // The account is gone whatever happens here, and the next person in gets a cleared device.
+        await data()
+          .clear()
+          .catch(() => undefined)
+        mark.remove()
+        await forget()
+        notice = 'your account and everything in it has been deleted.'
+        signedOut()
+        return ok
+      }),
+
+    discardHeld: () =>
+      run(async () => {
+        if (state.status !== 'signedOut' || !state.held) return ok
+        try {
+          await data().clear()
+        } catch {
+          return failed("couldn't clear this device. try again.")
+        }
+        mark.remove()
+        signedOut()
+        return ok
+      }),
+  }
+}

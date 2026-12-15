@@ -1,0 +1,7 @@
+/*
+ * Import after Tailwind, @kit/theme/tokens.css and @kit/ui/styles.css. There are no rules of its
+ * own here: the screens are styled with the same tokens and utilities as the rest of the app.
+ */
+
+/* Tailwind skips node_modules, which is where an app finds this package. */
+@source './';
