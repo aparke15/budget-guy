@@ -1,0 +1,140 @@
+import { newId } from './ids.ts'
+import type { Account, Category, Line, Rows, Transaction, Txn } from './rows.ts'
+
+/**
+ * One change to the ledger, ready to send. `rows` is what the records will look like once the server
+ * accepts it, so that screens can show it while it waits. They hold whole records, so nothing else
+ * has to know what each command does.
+ */
+export interface Command {
+  name: string
+  /** Without `command_id`, which the outbox adds. */
+  args: Record<string, unknown>
+  rows: Rows
+}
+
+// The database stores text this way, so a waiting change looks the same as a saved one.
+const clean = (text: string | null | undefined): string | null => text?.trim() || null
+
+const now = () => new Date().toISOString()
+
+/** A record as it will be after one more accepted command. */
+const next = <T extends { version: number; updated_at: string }>(record: T, change: Partial<T>): T => ({
+  ...record,
+  ...change,
+  version: record.version + 1,
+  updated_at: now(),
+})
+
+// Edits ----------------------------------------------------------------------------------------------
+//
+// Each save sends the whole record, and anything left out is cleared. `before` is the record being
+// edited, as the person saw it when they started. Leave it out to make a new one.
+
+export type AccountInput = Pick<Account, 'name' | 'type'> & Partial<Pick<Account, 'credit_limit_cents' | 'sort'>>
+
+/** A new account goes last, and an edited one stays where it is, unless `sort` says otherwise. */
+export function saveAccount(ledgerId: string, input: AccountInput, before?: Account): Command {
+  const fields = { name: clean(input.name) ?? '', type: input.type, credit_limit_cents: input.credit_limit_cents ?? null }
+  const account: Account = before
+    ? next(before, { ...fields, ...(input.sort !== undefined && { sort: input.sort }) })
+    : // The server picks the real place. This one is last until then.
+      { id: newId(), ledger_id: ledgerId, ...fields, sort: input.sort ?? Number.MAX_SAFE_INTEGER, archived_at: null, version: 1, updated_at: now() }
+  return {
+    name: 'save_account',
+    args: {
+      ledger_id: ledgerId,
+      id: account.id,
+      ...fields,
+      sort: input.sort ?? null,
+      expected_version: before?.version ?? null,
+    },
+    rows: { account },
+  }
+}
+
+export function archiveAccount(account: Account, archived = true): Command {
+  return {
+    name: 'archive_account',
+    args: { id: account.id, expected_version: account.version, archived },
+    rows: { account: next(account, { archived_at: archived ? (account.archived_at ?? now()) : null }) },
+  }
+}
+
+export type CategoryInput = Pick<Category, 'name' | 'kind'> & Partial<Pick<Category, 'group_name' | 'color'>>
+
+export function saveCategory(ledgerId: string, input: CategoryInput, before?: Category): Command {
+  const fields = { name: clean(input.name) ?? '', kind: input.kind, group_name: clean(input.group_name), color: clean(input.color) }
+  const category: Category = before
+    ? next(before, fields)
+    : { id: newId(), ledger_id: ledgerId, ...fields, archived_at: null, version: 1, updated_at: now() }
+  return {
+    name: 'save_category',
+    args: { ledger_id: ledgerId, id: category.id, ...fields, expected_version: before?.version ?? null },
+    rows: { category },
+  }
+}
+
+export function archiveCategory(category: Category, archived = true): Command {
+  return {
+    name: 'archive_category',
+    args: { id: category.id, expected_version: category.version, archived },
+    rows: { category: next(category, { archived_at: archived ? (category.archived_at ?? now()) : null }) },
+  }
+}
+
+export interface TransactionInput extends Pick<Txn, 'kind' | 'date'>, Partial<Pick<Txn, 'payee' | 'memo' | 'cleared'>> {
+  lines: (Pick<Line, 'account_id' | 'amount_cents'> & Partial<Pick<Line, 'category_id' | 'memo'>>)[]
+}
+
+export function saveTransaction(ledgerId: string, input: TransactionInput, before?: Transaction): Command {
+  const fields = {
+    kind: input.kind,
+    date: input.date,
+    payee: clean(input.payee),
+    memo: clean(input.memo),
+    cleared: input.cleared ?? false,
+  }
+  const { lines: _, ...stored }: Partial<Transaction> = before ?? {}
+  const txn: Txn = before
+    ? next(stored as Txn, fields)
+    : { id: newId(), ledger_id: ledgerId, ...fields, deleted_at: null, version: 1, updated_at: now() }
+  // A save replaces the lines, so they get new ids.
+  const lines = input.lines.map((line) => ({
+    id: newId(),
+    account_id: line.account_id,
+    category_id: line.category_id ?? null,
+    amount_cents: line.amount_cents,
+    memo: clean(line.memo),
+  }))
+  return {
+    name: 'save_transaction',
+    args: { ledger_id: ledgerId, id: txn.id, ...fields, lines, expected_version: before?.version ?? null },
+    rows: { txn, txn_line: lines.map((line) => ({ ...line, ledger_id: ledgerId, txn_id: txn.id })) },
+  }
+}
+
+function setDeleted(name: string, { lines, ...txn }: Transaction, deleted_at: string | null): Command {
+  return {
+    name,
+    args: { id: txn.id, expected_version: txn.version },
+    rows: { txn: next(txn, { deleted_at }), txn_line: lines },
+  }
+}
+
+/** Takes a transaction out of every balance and list. `restoreTransaction` brings it back. */
+export const deleteTransaction = (transaction: Transaction): Command => setDeleted('delete_transaction', transaction, transaction.deleted_at ?? now())
+
+/** Takes the transaction as it was after the delete: `toTransaction` of the rows that came back. */
+export const restoreTransaction = (transaction: Transaction): Command => setDeleted('restore_transaction', transaction, null)
+
+/** The one record a command changes. Commands for the same record depend on each other. */
+export function changedRecord({ account, category, txn }: Rows): { table: 'account' | 'category' | 'txn'; id: string; version: number } {
+  if (account) return { table: 'account', id: account.id, version: account.version }
+  if (category) return { table: 'category', id: category.id, version: category.version }
+  if (txn) return { table: 'txn', id: txn.id, version: txn.version }
+  throw new Error('a command has to change something')
+}
+
+/** The transaction in a command's rows, with its lines. */
+export const toTransaction = ({ txn, txn_line }: Rows): Transaction | undefined => txn && { ...txn, lines: txn_line ?? [] }
