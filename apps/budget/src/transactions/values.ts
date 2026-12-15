@@ -6,6 +6,12 @@ import { parseCents, typedCents } from '../money.ts'
 /** Which way the money went. It stands in for a sign, which phone number pads don't have. */
 export type Side = 'out' | 'in' | 'transfer'
 
+export const SIDES: { value: Side; label: string }[] = [
+  { value: 'out', label: 'spent' },
+  { value: 'in', label: 'received' },
+  { value: 'transfer', label: 'transfer' },
+]
+
 export interface Part {
   /** Only for React. */
   key: string

@@ -6,7 +6,7 @@ import { TransactionSheet } from './transactions/transaction-sheet.tsx'
 /** Adds a transaction from anywhere. From an account's page, it starts on that account. */
 export function QuickAdd({ onClose }: { onClose: () => void }) {
   const { data: accounts } = useAccounts()
-  const match = useMatch('/accounts/:accountId')
+  const match = useMatch('/accounts/:accountId/*')
   if (accounts?.some((account) => account.archived_at === null)) {
     return <TransactionSheet accountId={match?.params.accountId} onClose={onClose} />
   }

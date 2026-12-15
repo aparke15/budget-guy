@@ -78,12 +78,20 @@ function ChangesSheet({ onClose }: { onClose: () => void }) {
 /** A change in a few words, such as "coffee shop, -$4.50". */
 function Description({ entry: { name, rows } }: { entry: Entry }) {
   const { currency } = useLedger()
-  const { account, category, txn, txn_line = [] } = rows
+  const { account, category, recurring_rule: rule, txn, txn_line = [] } = rows
   const what =
-    account?.name ?? category?.name ?? (txn?.payee || { standard: 'transaction', transfer: 'transfer', opening: 'opening balance', adjustment: 'adjustment' }[txn?.kind ?? 'standard'])
+    account?.name ?? category?.name ?? rule?.name ?? (txn?.payee || { standard: 'transaction', transfer: 'transfer', opening: 'opening balance', adjustment: 'adjustment' }[txn?.kind ?? 'standard'])
   // A transfer's lines cancel out, so its amount is what arrived.
   const lines = txn?.kind === 'transfer' ? txn_line.filter((line) => line.amount_cents > 0) : txn_line
-  const amount = txn && formatCents(lines.reduce((sum, line) => sum + line.amount_cents, 0), currency)
-  const done = { archive_account: 'archived or brought back', archive_category: 'archived or brought back', delete_transaction: 'deleted', restore_transaction: 'restored' }[name]
+  const cents = rule?.amount_cents ?? (txn && lines.reduce((sum, line) => sum + line.amount_cents, 0))
+  const amount = cents !== undefined && formatCents(cents, currency)
+  const done = {
+    archive_account: 'archived or brought back',
+    archive_category: 'archived or brought back',
+    delete_transaction: 'deleted',
+    restore_transaction: 'restored',
+    stop_rule: 'stopped',
+    remove_rule: 'removed',
+  }[name]
   return <>{[what, amount, done].filter(Boolean).join(', ')}</>
 }

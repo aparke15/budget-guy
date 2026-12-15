@@ -18,6 +18,7 @@ export const createRoutes = (theme: ThemeController): RouteObject[] => [
           { index: true, Component: Dashboard },
           { path: 'accounts', lazy: async () => ({ Component: (await import('./screens/accounts.tsx')).Accounts }) },
           { path: 'accounts/:accountId', lazy: async () => ({ Component: (await import('./screens/account.tsx')).Account }) },
+          { path: 'accounts/:accountId/recurring', lazy: async () => ({ Component: (await import('./screens/account-recurring.tsx')).AccountRecurring }) },
           { path: 'plan', lazy: async () => ({ Component: (await import('./screens/plan.tsx')).Plan }) },
           {
             path: 'more',
@@ -27,6 +28,7 @@ export const createRoutes = (theme: ThemeController): RouteObject[] => [
             },
           },
           { path: 'more/categories', lazy: async () => ({ Component: (await import('./screens/categories.tsx')).Categories }) },
+          { path: 'more/recurring', lazy: async () => ({ Component: (await import('./screens/recurring.tsx')).Recurring }) },
           { path: '*', Component: NotFound },
         ],
       },

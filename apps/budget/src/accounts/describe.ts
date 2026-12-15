@@ -1,5 +1,8 @@
 import type { Transaction } from '../data/rows.ts'
 
+/** Names by id, to look up what a record points at. */
+export const namesOf = (rows: { id: string; name: string }[] = []) => new Map(rows.map((row) => [row.id, row.name]))
+
 /** Who a transaction was with, and what it was for, as one account's register says it. */
 export function describe(
   { kind, payee, memo, lines }: Transaction,

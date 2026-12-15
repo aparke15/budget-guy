@@ -8,18 +8,13 @@ import type { Issue, Transaction, TxnKind } from '../data/rows.ts'
 import { todayIn } from '../dates.ts'
 import { FormEnd } from '../form-end.tsx'
 import { formatCents } from '../money.ts'
-import { issueAt, useSubmit } from '../submit.ts'
+import { issueAt, undoing, useSubmit } from '../submit.ts'
 import { AccountSelect, CategorySelect } from './selects.tsx'
-import { blankValues, leftToShare, toInput, valuesOf, withoutPart, withPart, type Part, type Side, type Values } from './values.ts'
+import { blankValues, leftToShare, SIDES, toInput, valuesOf, withoutPart, withPart, type Part, type Side, type Values } from './values.ts'
 
-const STANDARD_SIDES: { value: Side; label: string }[] = [
-  { value: 'out', label: 'spent' },
-  { value: 'in', label: 'received' },
-  { value: 'transfer', label: 'transfer' },
-]
-const SIDES: Record<TxnKind, { value: Side; label: string }[]> = {
-  standard: STANDARD_SIDES,
-  transfer: STANDARD_SIDES,
+const SIDES_OF: Record<TxnKind, typeof SIDES> = {
+  standard: SIDES,
+  transfer: SIDES,
   opening: [
     { value: 'in', label: 'money i have' },
     { value: 'out', label: 'money i owe' },
@@ -34,12 +29,6 @@ const TITLES: Record<TxnKind, string> = {
   transfer: 'edit transfer',
   opening: 'edit opening balance',
   adjustment: 'edit adjustment',
-}
-
-/** Undoing is a change like any other, and can be refused. The toast says so when this throws. */
-const undoing = (send: () => Promise<Outcome>) => async () => {
-  const outcome = await send()
-  if (outcome.status === 'refused') throw new Error(outcome.issues[0]?.message)
 }
 
 /** Adds a transaction, or edits the one given. `accountId` is the account a new one starts on. */
@@ -121,7 +110,7 @@ export function TransactionSheet({ transaction, accountId, onClose }: { transact
           void submit(save)
         }}
       >
-        <Segmented label="which way the money went" value={values.side} options={SIDES[kind]} onChange={pickSide} />
+        <Segmented label="which way the money went" value={values.side} options={SIDES_OF[kind]} onChange={pickSide} />
         <Field label="amount" error={values.parts ? undefined : (at('lines', 0, 'amount_cents') ?? at('lines', 1, 'amount_cents'))}>
           {(control) => (
             <input

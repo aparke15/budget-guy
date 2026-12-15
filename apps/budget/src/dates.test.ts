@@ -17,4 +17,5 @@ it('names the days around today', () => {
 it('writes any other date, with the year when it is another one', () => {
   expect(formatDate('2026-12-18', '2026-12-15')).toBe('fri, dec 18')
   expect(formatDate('2025-12-18', '2026-12-15')).toBe('thu, dec 18, 2025')
+  expect(formatDate('2026-12-18', '2026-12-15', { weekday: false })).toBe('dec 18')
 })

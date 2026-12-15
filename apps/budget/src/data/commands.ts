@@ -1,5 +1,5 @@
 import { newId } from './ids.ts'
-import type { Account, Category, Line, Rows, Transaction, Txn } from './rows.ts'
+import type { Account, Category, Line, RecurringRule, Rows, Transaction, Txn } from './rows.ts'
 
 /**
  * One change to the ledger, ready to send. `rows` is what the records will look like once the server
@@ -128,11 +128,62 @@ export const deleteTransaction = (transaction: Transaction): Command => setDelet
 /** Takes the transaction as it was after the delete: `toTransaction` of the rows that came back. */
 export const restoreTransaction = (transaction: Transaction): Command => setDeleted('restore_transaction', transaction, null)
 
+export type RuleInput = Pick<RecurringRule, 'account_id' | 'kind' | 'name' | 'amount_cents' | 'frequency' | 'start_date'> &
+  Partial<Pick<RecurringRule, 'to_account_id' | 'category_id' | 'payee' | 'day_of_month' | 'day_of_week' | 'end_date' | 'posting'>>
+
+export function saveRule(ledgerId: string, input: RuleInput, before?: RecurringRule): Command {
+  const fields = {
+    account_id: input.account_id,
+    kind: input.kind,
+    to_account_id: input.to_account_id ?? null,
+    category_id: input.category_id ?? null,
+    name: clean(input.name) ?? '',
+    payee: clean(input.payee),
+    amount_cents: input.amount_cents,
+    frequency: input.frequency,
+    day_of_month: input.day_of_month ?? null,
+    day_of_week: input.day_of_week ?? null,
+    start_date: input.start_date,
+    end_date: input.end_date ?? null,
+    posting: input.posting ?? ('confirm' as const),
+  }
+  const rule: RecurringRule = before
+    ? next(before, fields)
+    : { id: newId(), ledger_id: ledgerId, ...fields, removed_at: null, version: 1, updated_at: now() }
+  return {
+    name: 'save_rule',
+    args: { ledger_id: ledgerId, id: rule.id, ...fields, expected_version: before?.version ?? null },
+    rows: { recurring_rule: rule },
+  }
+}
+
+/** Nothing falls after `lastDate`. Saving the rule without an end date starts it again. */
+export function stopRule(rule: RecurringRule, lastDate: string): Command {
+  return {
+    name: 'stop_rule',
+    args: { id: rule.id, expected_version: rule.version, last_date: lastDate },
+    rows: { recurring_rule: next(rule, { end_date: lastDate }) },
+  }
+}
+
+/** Takes a rule out of use for good. The transactions it made stay. */
+export function removeRule(rule: RecurringRule): Command {
+  return {
+    name: 'remove_rule',
+    args: { id: rule.id, expected_version: rule.version },
+    rows: { recurring_rule: next(rule, { removed_at: rule.removed_at ?? now() }) },
+  }
+}
+
+/** The tables whose records have a version. */
+export type RecordTable = 'account' | 'category' | 'txn' | 'recurring_rule'
+
 /** The one record a command changes. Commands for the same record depend on each other. */
-export function changedRecord({ account, category, txn }: Rows): { table: 'account' | 'category' | 'txn'; id: string; version: number } {
+export function changedRecord({ account, category, txn, recurring_rule }: Rows): { table: RecordTable; id: string; version: number } {
   if (account) return { table: 'account', id: account.id, version: account.version }
   if (category) return { table: 'category', id: category.id, version: category.version }
   if (txn) return { table: 'txn', id: txn.id, version: txn.version }
+  if (recurring_rule) return { table: 'recurring_rule', id: recurring_rule.id, version: recurring_rule.version }
   throw new Error('a command has to change something')
 }
 

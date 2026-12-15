@@ -1,27 +1,6 @@
-import type { Page } from '@playwright/test'
-
 import { expect, test } from './fixtures.ts'
 import { looksRight } from './looks.ts'
-
-const sheet = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true })
-
-async function addAccount(page: Page, name: string, amount: string) {
-  await page.getByRole('button', { name: 'add account' }).click()
-  const form = sheet(page, 'add account')
-  await form.getByLabel('name').fill(name)
-  await form.getByLabel('amount').fill(amount)
-  await form.getByRole('button', { name: 'save' }).click()
-  await expect(form).toBeHidden()
-}
-
-/** Adds a category from inside the transaction form, the way someone new to the app would. */
-async function addCategory(page: Page, select: ReturnType<Page['getByLabel']>, name: string) {
-  await select.selectOption('add a category…')
-  const form = sheet(page, 'add category')
-  await form.getByLabel('name').fill(name)
-  await form.getByRole('button', { name: 'save' }).click()
-  await expect(form).toBeHidden()
-}
+import { addAccount, addCategory, sheet } from './steps.ts'
 
 test('goes from nothing to a first transaction, and the balance follows', async ({ page, app }) => {
   await app.open()

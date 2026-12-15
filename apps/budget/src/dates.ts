@@ -14,11 +14,11 @@ const DAY_MS = 86_400_000
 const DAYS: Record<number, string> = { [-1]: 'yesterday', 0: 'today', 1: 'tomorrow' }
 
 /** A date to read, such as "today" or "fri, dec 18", with the year when it isn't this one. */
-export function formatDate(date: string, today: string): string {
+export function formatDate(date: string, today: string, { weekday = true } = {}): string {
   const day = DAYS[(Date.parse(date) - Date.parse(today)) / DAY_MS]
   if (day) return day
   const year = date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric'
-  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year })
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...(weekday && { weekday: 'short' }), month: 'short', day: 'numeric', year })
     .format(Date.parse(date))
     .toLowerCase()
 }

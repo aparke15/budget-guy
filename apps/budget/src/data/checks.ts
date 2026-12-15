@@ -1,4 +1,4 @@
-import type { AccountInput, CategoryInput, TransactionInput } from './commands.ts'
+import type { AccountInput, CategoryInput, RuleInput, TransactionInput } from './commands.ts'
 import type { Category, Issue } from './rows.ts'
 
 /*
@@ -11,6 +11,8 @@ import type { Category, Issue } from './rows.ts'
 const MOST_CENTS = 10_000_000_000_000
 
 const issue = (message: string, ...path: (string | number)[]): Issue => ({ code: 'invalid-input', message, path })
+
+const isDate = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= '1900-01-01' && date <= '2999-12-31'
 
 const tooLong = (text: string | null | undefined, field: string, longest = 200): Issue[] =>
   // As the database counts: characters, where JavaScript's length counts most emoji as two.
@@ -37,7 +39,7 @@ export function checkCategory(input: CategoryInput, others: Category[], before?:
 
 /** Everything but whether the accounts and categories still exist, which only the server can say. */
 export function checkTransaction({ kind, date, payee, memo, lines }: TransactionInput): Issue[] {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < '1900-01-01' || date > '2999-12-31') return [issue('pick a date for this transaction.', 'date')]
+  if (!isDate(date)) return [issue('pick a date for this transaction.', 'date')]
   const texts = [...tooLong(payee, 'payee'), ...tooLong(memo, 'memo', 2000)]
   if (texts.length > 0) return texts.slice(0, 1)
   if (lines.length > 100) return [issue('a split can have at most 100 parts.', 'lines')]
@@ -60,5 +62,63 @@ export function checkTransaction({ kind, date, payee, memo, lines }: Transaction
         ? [issue(isSplit ? 'each split needs a category.' : 'pick a category for this transaction.', 'lines', n, 'category_id')]
         : []),
     ]),
+  ]
+}
+
+/** Everything but whether the accounts and the category still exist. */
+export function checkRule(input: RuleInput): Issue[] {
+  const { kind, account_id: from, amount_cents: cents, frequency, start_date: start } = input
+  const { to_account_id: to = null, category_id: category = null, day_of_month: monthDay = null, day_of_week: weekDay = null, end_date: end = null } = input
+  const isTransfer = kind === 'transfer'
+  const isMonthly = frequency === 'monthly'
+  const isWeekly = frequency === 'weekly' || frequency === 'biweekly'
+
+  // The server says everything that's wrong at once, with at most one thing from each of these.
+  const firstOf = (...found: [boolean, string][]): string | undefined => found.find(([isWrong]) => isWrong)?.[1]
+  const about = (field: keyof RuleInput, ...found: [boolean, string][]): Issue[] => {
+    const message = firstOf(...found)
+    return message ? [issue(message, field)] : []
+  }
+  return [
+    ...about('name', [!input.name.trim(), 'a recurring rule needs a name.']),
+    ...tooLong(input.name, 'name'),
+    ...tooLong(input.payee, 'payee'),
+    ...about('account_id', [!from, 'a recurring rule needs an account.']),
+    ...about(
+      'to_account_id',
+      [!isTransfer && Boolean(to), 'only recurring transfers can have a destination account.'],
+      [isTransfer && !to, 'pick the account this recurring transfer goes to.'],
+      [isTransfer && to === from, 'a recurring transfer needs two different accounts.'],
+    ),
+    ...about(
+      'category_id',
+      [!isTransfer && !category, 'pick a category for this recurring transaction.'],
+      [isTransfer && Boolean(category), "a recurring transfer can't have a category."],
+    ),
+    ...about('payee', [isTransfer && Boolean(input.payee?.trim()), "a recurring transfer can't have a payee."]),
+    ...about(
+      'amount_cents',
+      [cents === 0, 'a recurring rule needs an amount.'],
+      [Math.abs(cents) > MOST_CENTS, 'amounts must be at most 100 billion.'],
+      [isTransfer && cents < 0, 'a recurring transfer needs an amount above zero.'],
+    ),
+    ...about(
+      'day_of_month',
+      [isMonthly && monthDay === null, 'pick a day of the month for a monthly rule.'],
+      [!isMonthly && monthDay !== null, 'only monthly rules have a day of the month.'],
+      [monthDay !== null && (monthDay < 1 || monthDay > 31), 'a day of the month is from 1 to 31.'],
+    ),
+    ...about(
+      'day_of_week',
+      [isWeekly && weekDay === null, 'pick a day of the week for this rule.'],
+      [!isWeekly && weekDay !== null, 'only weekly and biweekly rules have a day of the week.'],
+      [weekDay !== null && (weekDay < 0 || weekDay > 6), 'a day of the week is from 0, for sunday, to 6.'],
+    ),
+    ...about('start_date', [!isDate(start), 'pick the date this rule starts.']),
+    ...about(
+      'end_date',
+      [end !== null && end < start, "a rule can't end before it starts."],
+      [end !== null && !isDate(end), 'pick the date this rule ends, or leave it out.'],
+    ),
   ]
 }
