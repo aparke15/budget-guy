@@ -1,37 +1,17 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
-import { startTheme } from '@kit/theme'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { BudgetProvider } from './data/provider.tsx'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
 import { emptyServer } from './empty-server.ts'
-import { createRoutes } from './routes.tsx'
-
-const server = emptyServer()
-
-beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined }))
-  vi.stubGlobal('scrollTo', () => undefined)
-})
+import { openApp } from './screens/testing.tsx'
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
 
-async function open(path = '/') {
-  const save = vi.fn()
-  const routes = createRoutes(startTheme({ load: () => null, save }))
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(
-    <BudgetProvider userId="ann" server={server}>
-      <RouterProvider router={router} />
-    </BudgetProvider>,
-  )
-  await screen.findByRole('navigation', { name: 'main' })
-  return { router, save }
-}
+const person = { userId: 'ann', server: emptyServer() }
+const open = (path?: string) => openApp(person, path)
 
 const tabs = () => within(screen.getByRole('navigation', { name: 'main' }))
 

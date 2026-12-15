@@ -2,3 +2,14 @@
 @import '@kit/theme/tokens.css';
 @import '@kit/ui/styles.css';
 @import '@kit/auth/styles.css';
+
+/* Takes up its place right away, and shows after a second. */
+@utility appear-late {
+  animation: appear-late 0s 1s backwards;
+}
+
+@keyframes appear-late {
+  from {
+    visibility: hidden;
+  }
+}
