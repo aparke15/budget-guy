@@ -127,7 +127,8 @@ it('says so when a change is refused after its form was closed', async () => {
   // Someone renames it on another device, and the answer to this one takes a while.
   await run(saveAccount(person.ledgerId, { name: 'joint', type: 'checking' }, account))
   let answer = () => {}
-  person.server.beforeCommand = () => new Promise((resolve) => (answer = resolve))
+  const answered = new Promise<void>((resolve) => (answer = resolve))
+  person.server.beforeCommand = () => answered
 
   tap('edit')
   type('name', 'mine')
