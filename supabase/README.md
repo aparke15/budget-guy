@@ -55,6 +55,16 @@ select cron.schedule('budget-post-due-occurrences', '*/15 * * * *', 'select budg
 
 Every 15 minutes, because a day starts at a different moment in each time zone, some of them on the half or quarter hour. Running it more or less often is safe: it never posts an occurrence twice, and a run after an outage catches up. Until it is scheduled, automatic rules behave like the others: their occurrences stay pending and can be posted by hand.
 
+## Monthly plans
+
+`budget.plan` holds a planned amount for a category in a month. A month is always given as its first day. `set_plan` sets one amount or many, each with its own `expected_version`, and `copy_plan` fills the gaps in one month from another without overwriting anything.
+
+`plan_vs_actual(month)` returns one row for each category that has a planned amount in the month or a line dated in it: `ledger_id`, `month`, `category_id`, `kind`, `planned_cents` and `actual_cents`.
+
+- `actual_cents` is the sum of the category's lines dated in the month, up to today. It reads the way the plan does: money spent for an expense category, money earned for an income one. A refund lowers what was spent, and can take it below zero.
+- `planned_cents` is null for a category with lines and no planned amount.
+- Transfers and opening balances have no category, so they are never in it. Neither is anything pending or dated after today.
+
 ## Letting the app reach it
 
 The API only serves the schemas listed in the project's API settings, so `budget` has to be added there before the new app can connect. Change that setting and nothing else. Supabase's guide for it goes on to grant everything in the schema to `anon`, which would let anyone with the public key run `budget.export_all()` and read every budget. The migrations already grant what's needed.

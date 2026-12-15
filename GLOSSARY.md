@@ -136,6 +136,20 @@ _Avoid_: forecast, expected balance
 The lesser of an account's current balance and its lowest projected balance over the next 30 days, with the date it is reached.
 _Avoid_: minimum balance, lowest balance
 
+### Monthly plans
+
+**Plan**:
+The planned amounts for one month. Each month stands alone: nothing left over moves to the next.
+_Avoid_: budget (that is the whole ledger, to the people using it), envelope, allocation
+
+**Planned amount**:
+What a person means to spend on an expense category in a month, or to earn on an income one. Zero or more.
+_Avoid_: budgeted, target, limit
+
+**Actual**:
+What really happened in a category in a month: the sum of its lines dated in the month, up to today. A refund lowers actual spending. Transfers and opening balances are never part of it.
+_Avoid_: spent (an income category has an actual too), activity
+
 ### Commands
 
 **Command**:
