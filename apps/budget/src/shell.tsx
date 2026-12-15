@@ -1,6 +1,7 @@
 import { BottomNav, Toaster } from '@kit/ui'
 import { useState } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
+import { ChangesStatus } from './changes.tsx'
 import { Icon, type IconName } from './icon.tsx'
 import { QuickAdd } from './quick-add.tsx'
 
@@ -20,6 +21,7 @@ export function Shell() {
   return (
     <>
       <main className="mx-auto min-h-dvh max-w-md px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+2rem)]">
+        <ChangesStatus />
         <Outlet />
       </main>
       {adding && <QuickAdd onClose={() => setAdding(false)} />}

@@ -3,6 +3,7 @@ import { FAKE_ANON_KEY, FAKE_URL } from '@kit/auth/testing'
 import { startTheme } from '@kit/theme'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { emptyServer } from './empty-server.ts'
 
 /* What a build's settings turn into. Each test loads the module afresh, as a new build would. */
 
@@ -29,7 +30,7 @@ it('opens without any settings and says sign-in is not set up', async () => {
   const theme = startTheme({ load: () => null, save: () => undefined })
   render(
     <Gate auth={settings.auth} theme={theme} googleClientId={settings.googleClientId}>
-      <SignedIn theme={theme} />
+      <SignedIn theme={theme} serverFor={emptyServer} />
     </Gate>,
   )
   expect(screen.getByRole('heading', { level: 1, name: 'budget guy' })).toBeTruthy()

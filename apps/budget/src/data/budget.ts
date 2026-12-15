@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { Device } from './device.ts'
 import { Outbox } from './outbox.ts'
 import type { Snapshot } from './rows.ts'
-import { Trouble, type Server } from './server.ts'
+import type { Server } from './server.ts'
 
 /** Raise this when the shape of a saved query changes. Older copies are dropped and read again. */
 const CACHE_VERSION = 1
@@ -45,7 +45,8 @@ export async function openBudget({
         staleTime: 30_000,
         // Offline, the saved copy is all there is. It's kept until the person signs out.
         gcTime: Infinity,
-        retry: (failures, error) => failures < 2 && error instanceof Trouble && error.kind === 'unreachable',
+        // The Supabase client already sends a failed read again, for up to seven seconds.
+        retry: false,
       },
     },
   })

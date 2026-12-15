@@ -3,11 +3,12 @@ import { localThemeStore, startTheme } from '@kit/theme'
 import { pinToast } from '@kit/ui'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { deviceData } from './auth/device-data.ts'
 import { Gate } from './auth/gate.tsx'
 import { SignedIn } from './auth/signed-in.tsx'
+import { deviceData } from './data/device.ts'
+import { supabaseServer, type Server } from './data/server.ts'
 import './index.css'
-import { auth, googleClientId, turnstileSiteKey } from './supabase.ts'
+import { auth, googleClientId, supabase, turnstileSiteKey } from './supabase.ts'
 
 // Before the first render, so the app itself never shows in the wrong colors. The empty page before
 // this script runs follows the device.
@@ -21,12 +22,17 @@ reloadOnChunkError({
   onHeld: (reload) => pinToast("part of the app didn't load.", { label: 'reload', run: reload }),
 })
 
+function serverFor(userId: string): Server {
+  if (!supabase) throw new Error('nobody can be signed in without a project')
+  return supabaseServer(supabase, userId)
+}
+
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root')
 createRoot(root).render(
   <StrictMode>
     <Gate auth={auth} theme={theme} googleClientId={googleClientId} turnstileSiteKey={turnstileSiteKey}>
-      <SignedIn theme={theme} />
+      <SignedIn theme={theme} serverFor={serverFor} />
     </Gate>
   </StrictMode>,
 )
