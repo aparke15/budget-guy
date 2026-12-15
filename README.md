@@ -1,73 +1,62 @@
-# React + TypeScript + Vite
+# budget guy
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A personal budgeting app. It is being rebuilt in place, so two things live here at once:
 
-Currently, two official plugins are available:
+| Where | What |
+| --- | --- |
+| the root: `src/`, `public/`, `index.html`, `vite.config.ts` | the current app, which is what's live |
+| `apps/*`, `packages/*`, `supabase` | the rebuild, as a pnpm workspace |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The current app stays at the root and keeps working as it is until the rebuild replaces it. `main` deploys it.
 
-## React Compiler
+## Commands
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+`pnpm install` once, at the root, installs everything.
 
-## Expanding the ESLint configuration
+| | Current app | Workspace packages |
+| --- | --- | --- |
+| Typecheck | `pnpm typecheck` | `pnpm -r run typecheck` |
+| Lint | `pnpm lint` | `pnpm -r run lint` |
+| Test | `pnpm test:run` | `pnpm -r run test` |
+| Build | `pnpm build` | `pnpm -r --if-present run build` |
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+For one package: `pnpm --filter @kit/theme test`.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Adding a package
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+Shared packages are named `@kit/<name>` and live in `packages/<name>`. They are used as TypeScript source, so they have no build step. CI finds them on its own, and fails one that is missing a `typecheck`, `lint` or `test` script.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
+`package.json`:
+
+```json
+{
+  "name": "@kit/example",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "test": "vitest run"
   },
-])
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+`tsconfig.json` (the comments in `tsconfig.base.json` say what browser and Node code add):
+
+```json
+{ "extends": "../../tsconfig.base.json", "include": ["src"] }
+```
+
+`eslint.config.js` (`react` instead of `base` for React code):
 
 ```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+export { base as default } from '../../eslint.base.js'
 ```
+
+Versions that several packages share are in the `catalog` in `pnpm-workspace.yaml`. Depend on another package with `"@kit/theme": "workspace:*"`. Packages never import from apps.

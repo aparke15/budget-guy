@@ -1,0 +1,12 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+  - 'supabase'
+
+# One version of each tool and library that new packages share. They ask for it with "catalog:".
+# The current app, at the root, keeps its own ranges until it is retired.
+catalog:
+  '@types/node': ^26.6.11
+  # typescript-eslint supports TypeScript below 6.1, so not 7 yet.
+  typescript: ~6.0.2
+  vitest: ^4.1.12

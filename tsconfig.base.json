@@ -1,0 +1,32 @@
+{
+  // For everything in apps/, packages/ and supabase/. The current app at the root has its own
+  // tsconfig.app.json, which stays as it is until that app is retired.
+  //
+  // Code that runs in a browser also sets: "lib": ["ES2023", "DOM", "DOM.Iterable"].
+  // Code that runs in Node also sets: "types": ["node"].
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["ES2023"],
+    "types": [],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+
+    // Packages are used as TypeScript source: each app's bundler compiles them.
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "erasableSyntaxOnly": true,
+    "skipLibCheck": true,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  }
+}
