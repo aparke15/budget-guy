@@ -1,0 +1,31 @@
+/* The privacy page is plain HTML, readable without the app's code. */
+:root {
+  color-scheme: dark light;
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+  background: light-dark(#ffffff, #000000);
+  color: light-dark(#18181b, #fafafa);
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+h1 {
+  font-size: 2rem;
+  margin: 1rem 0 0;
+}
+h2 {
+  font-size: 1.2rem;
+  margin: 2rem 0 0.5rem;
+}
+a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+.dim {
+  color: light-dark(#52525b, #a3a3a3);
+}
