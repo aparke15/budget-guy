@@ -30,6 +30,12 @@ export function newId(): string {
 /** A date some days from now, in UTC. */
 export const day = (offset: number): string => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
 
+/** The first day of the month some months from this one, in UTC. */
+export function month(offset: number): string {
+  const now = new Date()
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)).toISOString().slice(0, 10)
+}
+
 export type Account = { id: string; name: string; type: string; credit_limit_cents: number | null; sort: number; archived_at: string | null; version: number }
 export type Category = { id: string; name: string; kind: string; group_name: string | null; color: string | null; archived_at: string | null; version: number }
 export type Txn = { id: string; kind: string; date: string; payee: string | null; memo: string | null; cleared: boolean; deleted_at: string | null; version: number }
@@ -116,6 +122,10 @@ export async function openBudget(pg: PGlite, timeZone = 'UTC') {
   const skip = <T = { occurrence_skip: { rule_id: string; occurrence_date: string } }>(rule_id: string, occurrence_date: string) =>
     call<T>(pg, user, 'skip_occurrence', { command_id: newId(), rule_id, occurrence_date })
 
+  /** Sets planned amounts for a month: a list of { category_id, planned_cents, expected_version }. */
+  const plan = <T = { plan: { category_id: string; month: string; planned_cents: number; version: number }[] }>(m: unknown, amounts: unknown, over: Record<string, unknown> = {}) =>
+    call<T>(pg, user, 'set_plan', { command_id: newId(), ledger_id: ledger, month: m, amounts, ...over })
+
   /** A row in every table a budget can fill, beyond its accounts and categories: for tests that go table by table. */
   const oneOfEach = async () => {
     await save()
@@ -124,6 +134,7 @@ export async function openBudget(pg: PGlite, timeZone = 'UTC') {
     const [first, second] = await rows<{ occurrence_date: string }>(pg, user, 'pending_occurrences($1, $2)', [day(-20), day(0)])
     await post(weekly.id, first!.occurrence_date)
     await skip(weekly.id, second!.occurrence_date)
+    await plan(month(0), [{ category_id: food, planned_cents: 40_000 }])
   }
 
   /** { account name: [current balance, cleared balance] } */
@@ -138,7 +149,7 @@ export async function openBudget(pg: PGlite, timeZone = 'UTC') {
       ).map((r) => [r.name, [r.current_cents, r.cleared_cents]]),
     )
 
-  return { user, ledger, checking, savings, food, home, account, category, line, txnArgs, save, balances, ruleArgs, rule, once, post, skip, oneOfEach }
+  return { user, ledger, checking, savings, food, home, account, category, line, txnArgs, save, balances, ruleArgs, rule, once, post, skip, plan, oneOfEach }
 }
 
 /** Every row of every table in `budget`, plus profiles, as JSON: for checking that nothing changed. */

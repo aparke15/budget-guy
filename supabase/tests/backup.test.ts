@@ -1,7 +1,7 @@
 import { addUser, asAnon, asService, asUser, rpc, startDatabase, type PGlite } from '@kit/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { call, day, ensureLedger, everyRow, newId, openBudget, read, rows } from './helpers.ts'
+import { call, day, ensureLedger, everyRow, month, newId, openBudget, read, rows } from './helpers.ts'
 
 type Backup = { schema_version: number; exported_at: string; tables: Record<string, unknown[]> }
 
@@ -21,6 +21,7 @@ const numbers = async (pg: PGlite, user: string) => ({
   register: await read(pg, user, 'select * from budget.account_register order by account_id, position'),
   coming: await rows(pg, user, 'coming_up($1, $2)', ['-infinity', day(60)]),
   projection: await rows(pg, user, 'account_projection()'),
+  plan: await rows(pg, user, 'plan_vs_actual($1)', [month(0)]),
 })
 
 beforeAll(async () => {
@@ -43,6 +44,8 @@ beforeAll(async () => {
   await b.post(pay.id, day(-28), { amount_cents: 251_200, date: day(-27) })
   await b.skip(pay.id, day(-14))
   const gone = await b.rule({ name: 'gone', kind: 'transfer', to_account_id: b.savings, category_id: undefined, amount_cents: 5 })
+  await b.plan(month(0), [{ category_id: b.food, planned_cents: 40_000 }, { category_id: b.home, planned_cents: 0 }])
+  await b.plan(month(0), [{ category_id: b.food, planned_cents: 10_000_000_000_000, expected_version: 1 }])
   await call(source, me, 'remove_rule', { command_id: newId(), id: gone.id, expected_version: 1 })
 
   her = await addUser(source)
@@ -117,6 +120,7 @@ describe('restoring', () => {
     expect(before.balances).toHaveLength(2)
     expect(before.register).toHaveLength(6)
     expect(before.coming).toHaveLength(6)
+    expect(before.plan).toHaveLength(2)
     expect(before.projection).toMatchObject([{ overdue_count: 0 }, { overdue_count: 0 }])
     expect(await numbers(target, me)).toEqual(before)
   })

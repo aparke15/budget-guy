@@ -1,7 +1,7 @@
 import { asAnon, asUser, rpc, startDatabase, type PGlite } from '@kit/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { call, day, everyRow, newId, openBudget, read, rows, type Refusal, type Rule, type SavedTxn } from './helpers.ts'
+import { call, day, everyRow, month, newId, openBudget, read, rows, type Refusal, type Rule, type SavedTxn } from './helpers.ts'
 
 /*
  * What every command, table and view has to get right. The lists come from the database, so a new
@@ -67,6 +67,8 @@ describe('sending a command again', () => {
     unskip_occurrence: () => ({ rule_id: rule.id, occurrence_date: day(7) }),
     post_occurrence: () => ({ rule_id: rule.id, occurrence_date: day(0), txn_id: newId() }),
     stop_rule: () => ({ id: rule.id, expected_version: 2 }),
+    set_plan: () => ({ ledger_id: b.ledger, month: month(0), amounts: [{ category_id: b.food, planned_cents: 40_000 }] }),
+    copy_plan: () => ({ ledger_id: b.ledger, from_month: month(0), to_month: month(1) }),
     remove_rule: () => ({ id: rule.id, expected_version: 3 }),
     delete_budget_data: () => ({}),
   }
@@ -172,6 +174,7 @@ describe('someone else', () => {
     coming_up_by_account: `coming_up_by_account('-infinity', '${day(30)}')`,
     account_forecast: 'account_forecast()',
     account_projection: 'account_projection()',
+    plan_vs_actual: `plan_vs_actual('${month(0)}')`,
   }
 
   it.each(Object.keys(reads))('gets nothing of mine from %s', async (fn) => {
@@ -227,6 +230,16 @@ describe('someone else', () => {
       post_occurrence: [{ rule_id: rule.id, occurrence_date: day(0), txn_id: newId() }],
       skip_occurrence: [{ rule_id: rule.id, occurrence_date: day(0) }],
       unskip_occurrence: [{ rule_id: rule.id, occurrence_date: day(7) }],
+      set_plan: [
+        { ledger_id: mine.ledger, month: month(0), amounts: [{ category_id: mine.food, planned_cents: 1, expected_version: 1 }] },
+        { ledger_id: mine.ledger, month: month(1), amounts: [{ category_id: mine.food, planned_cents: 1 }] },
+        { ledger_id: hers.ledger, month: month(0), amounts: [{ category_id: mine.food, planned_cents: 1, expected_version: 1 }] },
+        { ledger_id: hers.ledger, month: month(1), amounts: [{ category_id: mine.food, planned_cents: 1 }] },
+      ],
+      copy_plan: [
+        { ledger_id: mine.ledger, from_month: month(0), to_month: month(1) },
+        { ledger_id: hers.ledger, from_month: month(2), to_month: month(1) },
+      ],
     }
     // These only ever act on the caller, or answer about the caller.
     const others = ['delete_budget_data', 'ensure_ledger', 'my_ledger_ids', 'today', ...Object.keys(reads), 'rule_dates', 'forecast_window']
@@ -267,6 +280,9 @@ describe('someone else', () => {
     await answers('post_occurrence', rule.id, { occurrence_date: day(0), txn_id: newId() }, 'rule_id')
     await answers('skip_occurrence', rule.id, { occurrence_date: day(0) }, 'rule_id')
     await answers('unskip_occurrence', rule.id, { occurrence_date: day(7) }, 'rule_id')
+    // A planned amount of mine, and one that isn't there: an edit to either is refused the same way.
+    const edit = (category_id: string) => call<Refusal>(pg, hers.user, 'set_plan', { command_id: newId(), ledger_id: hers.ledger, month: month(0), amounts: [{ category_id, planned_cents: 1, expected_version: 1 }] })
+    expect(await edit(mine.food)).toEqual(await edit(newId()))
   })
 
   it('gets her own answer for a command id I used', async () => {
