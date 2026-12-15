@@ -6,11 +6,11 @@ import type { ShownRegisterRow } from '../data/overlay.ts'
 import type { Transaction } from '../data/rows.ts'
 import { formatDate, todayIn } from '../dates.ts'
 import { Late } from '../freshness.tsx'
+import { Group } from '../list.tsx'
 import { formatCents } from '../money.ts'
 import { Empty } from '../screens/screen.tsx'
 import { TransactionSheet } from '../transactions/transaction-sheet.tsx'
 import { describe } from './describe.ts'
-import { Group } from './group.tsx'
 
 /**
  * An account's transactions up to today, newest first, under their dates. A tap opens one to edit.

@@ -12,6 +12,7 @@ export const emptyServer = (): Server => ({
   projections: () => Promise.resolve([]),
   plan: () => Promise.resolve([]),
   actuals: () => Promise.resolve([]),
+  latest: () => Promise.resolve([]),
   register: () => Promise.resolve([]),
   version: () => Promise.resolve(null),
   command: () => Promise.reject(new Error('this test was not meant to change anything')),

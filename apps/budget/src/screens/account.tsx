@@ -101,7 +101,7 @@ function OneAccount({ account }: { account: Shown<AccountRecord> }) {
       <ComingUp
         accountId={account.id}
         pending={pending.data?.filter((occurrence) => touches(occurrence, account.id)) ?? []}
-        later={register.data?.filter((row) => row.transaction.date > today) ?? []}
+        later={register.data?.map((row) => row.transaction).filter(({ date }) => date > today) ?? []}
       />
       <Register accountId={account.id} register={register} outdated={balance?.outdated ?? false} />
       {editing && <AccountSheet account={account} onClose={() => setEditing(false)} />}

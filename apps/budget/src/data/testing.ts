@@ -8,16 +8,14 @@ import type {
   Balance,
   Category,
   Ledger,
-  Line,
   Occurrence,
   OccurrenceSkip,
   PlannedAmount,
   Projection,
   RecurringRule,
   Rows,
-  Txn,
 } from './rows.ts'
-import { OCCURRENCES_READ, REGISTER_PAGE, registerRows, Trouble, type Server } from './server.ts'
+import { LATEST_READ, OCCURRENCES_READ, REGISTER_PAGE, registerRows, transactionOf, Trouble, type Server, type TxnWithLines } from './server.ts'
 
 export interface TestServer extends Server {
   /** `down`: no request gets there. `deaf`: it gets there and is done, but the answer is lost. */
@@ -54,6 +52,8 @@ export function testServer(pg: PGlite, userId: string): TestServer {
     // As JSON, because PGlite would make Date objects out of dates.
     request<T[]>(async (tx) => (await tx.query<{ row: T }>(`select to_jsonb(r) as row from (${sql}) r`, params)).rows.map((r) => r.row))
 
+  const withLines = 'select t.*, (select jsonb_agg(l) from budget.txn_line l where l.txn_id = t.id) as txn_line from budget.txn t'
+
   const server: TestServer = {
     fault: null,
     ran: [],
@@ -84,16 +84,20 @@ export function testServer(pg: PGlite, userId: string): TestServer {
     projections: (id) => select<Projection>('select * from budget.account_projection(30) where ledger_id = $1', [id]),
     plan: (id, month) => select<PlannedAmount>('select * from budget.plan where ledger_id = $1 and month = $2', [id, month]),
     actuals: (id, month) => select<Actual>('select * from budget.plan_vs_actual($2) where ledger_id = $1', [id, month]),
+    latest: async (id, through) =>
+      (
+        await select<TxnWithLines>(
+          `${withLines} where t.ledger_id = $1 and t.deleted_at is null and t.date <= $2 order by t.date desc, t.id desc limit ${LATEST_READ}`,
+          [id, through],
+        )
+      ).map(transactionOf),
     async register(accountId, below) {
       const rows = await select<Parameters<typeof registerRows>[0][number]>(
         `select txn_id, amount_cents, balance_cents, position from budget.account_register
          where account_id = $1 and ($2::bigint is null or position < $2) order by position desc limit ${REGISTER_PAGE}`,
         [accountId, below],
       )
-      const txns = await select<Txn & { txn_line: Line[] }>(
-        `select t.*, (select jsonb_agg(l) from budget.txn_line l where l.txn_id = t.id) as txn_line from budget.txn t where t.id = any($1::uuid[])`,
-        [rows.map((row) => row.txn_id)],
-      )
+      const txns = await select<TxnWithLines>(`${withLines} where t.id = any($1::uuid[])`, [rows.map((row) => row.txn_id)])
       return registerRows(rows, txns)
     },
     version: async (table, id) => (await select<{ version: number }>(`select version from budget.${table} where id = $1`, [id]))[0]?.version ?? null,

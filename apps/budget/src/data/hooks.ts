@@ -9,6 +9,7 @@ import type { Outcome, OutboxState } from './outbox.ts'
 import {
   accountsChangedSince,
   actualsChangedSince,
+  latestWithChanges,
   pendingWithChanges,
   planWithChanges,
   projectionsChangedSince,
@@ -33,7 +34,7 @@ import type {
   Snapshot,
   Transaction,
 } from './rows.ts'
-import type { Server, TroubleKind } from './server.ts'
+import { LATEST_READ, type Server, type TroubleKind } from './server.ts'
 
 /** Set by `BudgetProvider`, once the person's ledger is known. */
 export const BudgetContext = createContext<{ budget: Budget; ledger: Ledger } | null>(null)
@@ -79,6 +80,9 @@ const AHEAD_DAYS = 30
 
 const pendingQuery = (server: Server, { id, time_zone }: Ledger) =>
   queryOptions({ queryKey: ['pending', id], queryFn: () => snapshot(server.pending(id, addDays(todayIn(time_zone), AHEAD_DAYS))) })
+
+const latestQuery = (server: Server, { id, time_zone }: Ledger) =>
+  queryOptions({ queryKey: ['latest', id], queryFn: () => snapshot(server.latest(id, addDays(todayIn(time_zone), AHEAD_DAYS))) })
 
 const skipsQuery = (server: Server, ledgerId: string) =>
   queryOptions({ queryKey: ['skips', ledgerId], queryFn: () => snapshot(server.skips(ledgerId)) })
@@ -245,6 +249,16 @@ export function useActuals(month: string): Read<{ cents: Map<string, number>; ou
   return { data: actuals, stuck: isError || isPaused, asOf: data?.asOf }
 }
 
+/** The latest transactions of every account, newest first. The ones dated in the next 30 days come before them. */
+export function useLatest(): Read<Shown<Transaction>[]> {
+  const { budget, ledger } = useBudget()
+  const { data, isError, isPaused } = useQuery(latestQuery(budget.server, ledger), budget.queries)
+  const { entries } = useEntries()
+  const through = addDays(todayIn(ledger.time_zone), AHEAD_DAYS)
+  const latest = useMemo(() => data && latestWithChanges(data, data.rows.length < LATEST_READ, through, entries), [data, through, entries])
+  return { data: latest, stuck: isError || isPaused, asOf: data?.asOf }
+}
+
 /** An account's transactions, newest first. `more` loads older ones, and is missing when there are none. */
 export function useRegister(accountId: string): Read<ShownRegisterRow[]> & { more?: () => void; loadingMore: boolean } {
   const { budget, ledger } = useBudget()
@@ -320,6 +334,7 @@ export function useOfflineCopies(): void {
     copy(pendingQuery(server, ledger))
     copy(skipsQuery(server, ledger.id))
     copy(projectionsQuery(server, ledger.id))
+    copy(latestQuery(server, ledger))
     const month = monthOf(todayIn(ledger.time_zone))
     for (const each of [month, addMonths(month, -1)]) {
       copy(planQuery(server, ledger.id, each))

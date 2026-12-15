@@ -5,6 +5,7 @@ import type { Shown } from '../data/overlay.ts'
 import type { RecurringRule } from '../data/rows.ts'
 import { todayIn } from '../dates.ts'
 import { Late } from '../freshness.tsx'
+import { List } from '../list.tsx'
 import { RuleSheet } from './rule-sheet.tsx'
 import { describeSchedule, seenFrom } from './describe.ts'
 
@@ -32,7 +33,7 @@ export function RuleList({ rules, accountId }: { rules: Shown<RecurringRule>[]; 
     )
   }
   const list = (some: Shown<RecurringRule>[]) => (
-    <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-panel">{some.map(row)}</ul>
+    <List>{some.map(row)}</List>
   )
   const isOver = (rule: RecurringRule) => rule.end_date !== null && rule.end_date < today
   const going = rules.filter((rule) => !isOver(rule))

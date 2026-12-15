@@ -15,6 +15,7 @@ import type {
   RecurringRule,
   RegisterRow,
   Rows,
+  Transaction,
   Txn,
 } from './rows.ts'
 
@@ -22,6 +23,8 @@ import type {
 export const REGISTER_PAGE = 100
 /** The most pending or skipped occurrences read, the latest first. A weekly rule takes ten years to miss as many. */
 export const OCCURRENCES_READ = 500
+/** The most transactions read for the dashboard. It shows the last few, and any dated in the next 30 days. */
+export const LATEST_READ = 50
 
 const TIMEOUT_MS = 15_000
 
@@ -46,6 +49,8 @@ export interface Server {
   plan(ledgerId: string, month: string): Promise<PlannedAmount[]>
   /** What happened in a month, for each category that has a planned amount or a transaction in it. */
   actuals(ledgerId: string, month: string): Promise<Actual[]>
+  /** The latest transactions of every account, up to a date, newest first. */
+  latest(ledgerId: string, through: string): Promise<Transaction[]>
   /** An account's newest transactions first, from below a position. */
   register(accountId: string, below: number | null): Promise<RegisterRow[]>
   /** A record's version now, or null if it's gone. */
@@ -148,13 +153,27 @@ export function supabaseServer(client: SupabaseClient, userId: string): Server {
     projections: (ledgerId) => ask((db) => db.rpc('account_projection', { days: 30 }).eq('ledger_id', ledgerId)),
     plan: (ledgerId, month) => ask((db) => db.from('plan').select('*').eq('ledger_id', ledgerId).eq('month', month)),
     actuals: (ledgerId, month) => ask((db) => db.rpc('plan_vs_actual', { month }).eq('ledger_id', ledgerId)),
+    latest: async (ledgerId, through) => {
+      const txns = await ask<TxnWithLines[]>((db) =>
+        db
+          .from('txn')
+          .select('*, txn_line(*)')
+          .eq('ledger_id', ledgerId)
+          .is('deleted_at', null)
+          .lte('date', through)
+          .order('date', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(LATEST_READ),
+      )
+      return txns.map(transactionOf)
+    },
     register: async (accountId, below) => {
       const rows = await ask<{ txn_id: string; amount_cents: number; balance_cents: number; position: number }[]>((db) => {
         const all = db.from('account_register').select('txn_id, amount_cents, balance_cents, position').eq('account_id', accountId)
         return (below === null ? all : all.lt('position', below)).order('position', { ascending: false }).limit(REGISTER_PAGE)
       })
       if (rows.length === 0) return []
-      const txns = await ask<(Txn & { txn_line: Line[] })[]>((db) =>
+      const txns = await ask<TxnWithLines[]>((db) =>
         db
           .from('txn')
           .select('*, txn_line(*)')
@@ -172,12 +191,17 @@ export function supabaseServer(client: SupabaseClient, userId: string): Server {
   }
 }
 
+/** A transaction as it's read, with its lines under the name of their table. */
+export type TxnWithLines = Txn & { txn_line: Line[] }
+
+export const transactionOf = ({ txn_line, ...txn }: TxnWithLines): Transaction => ({ ...txn, lines: txn_line })
+
 /** Puts each transaction on its row. One that was deleted between the two reads is left out. */
 export function registerRows(
   rows: { txn_id: string; amount_cents: number; balance_cents: number; position: number }[],
-  txns: (Txn & { txn_line: Line[] })[],
+  txns: TxnWithLines[],
 ): RegisterRow[] {
-  const byId = new Map(txns.map(({ txn_line, ...txn }) => [txn.id, { ...txn, lines: txn_line }]))
+  const byId = new Map(txns.map((txn) => [txn.id, transactionOf(txn)]))
   return rows.flatMap(({ txn_id, ...row }) => {
     const transaction = byId.get(txn_id)
     return transaction ? [{ ...row, transaction }] : []

@@ -6,10 +6,11 @@ import { byGroup } from '../categories/groups.ts'
 import { useActuals, useCategories, useLedger, usePlan } from '../data/hooks.ts'
 import { addMonths, formatMonth, monthOf, todayIn } from '../dates.ts'
 import { Freshness, Late } from '../freshness.tsx'
+import { List } from '../list.tsx'
 import { formatCents } from '../money.ts'
-import { Meter } from '../plan/meter.tsx'
-import { describe, planRows, totals, type PlanRow } from '../plan/month.ts'
+import { planRows, totals, type PlanRow } from '../plan/month.ts'
 import { PlanSheet } from '../plan/plan-sheet.tsx'
+import { Progress } from '../plan/progress.tsx'
 import { NotFound } from './problems.tsx'
 import { Empty, RowLink, Screen } from './screen.tsx'
 
@@ -25,7 +26,6 @@ export function Plan() {
 const pathTo = (month: string) => `/plan/${month.slice(0, 7)}`
 
 function OneMonth({ month, today }: { month: string; today: string }) {
-  const { currency } = useLedger()
   const categories = useCategories()
   const plan = usePlan(month)
   const actuals = useActuals(month)
@@ -39,22 +39,15 @@ function OneMonth({ month, today }: { month: string; today: string }) {
   const before = planRows(categories.data ?? [], planBefore ?? new Map(), actualsBefore?.cents ?? new Map())
   const isPast = month < monthOf(today)
 
-  const row = (item: PlanRow) => {
-    const { progress, rest, isOver } = describe(item, currency, isPast)
-    return (
-      <li key={item.category.id}>
-        <button type="button" onClick={() => setOpen({ categoryId: item.category.id })} className="flex min-h-16 w-full flex-col justify-center gap-1 px-4 py-2 text-left active:bg-pressed">
-          <span className="flex w-full flex-wrap items-baseline justify-between gap-x-3">
-            <span className="min-w-0 font-semibold break-words">{item.category.name}</span>
-            {rest && <span className={isOver ? 'font-semibold text-negative' : 'text-dim'}>{rest}</span>}
-          </span>
-          {item.planned > 0 && <Meter planned={item.planned} actual={item.actual} isOver={isOver} />}
-          <span className="text-sm text-dim">{progress}</span>
+  const row = (item: PlanRow) => (
+    <li key={item.category.id}>
+      <button type="button" onClick={() => setOpen({ categoryId: item.category.id })} className="w-full text-left active:bg-pressed">
+        <Progress {...item} name={item.category.name} isPast={isPast}>
           {plan.data?.get(item.category.id)?.waiting && <Late>not sent yet</Late>}
-        </button>
-      </li>
-    )
-  }
+        </Progress>
+      </button>
+    </li>
+  )
 
   return (
     <Screen
@@ -78,7 +71,7 @@ function OneMonth({ month, today }: { month: string; today: string }) {
         </>
       )}
       {(['expense', 'income'] as const).map((kind) => {
-        const some = rows?.filter((item) => item.category.kind === kind) ?? []
+        const some = rows?.filter((item) => item.kind === kind) ?? []
         if (some.length === 0) return null
         return (
           <section key={kind} aria-label={kind === 'expense' ? 'expenses' : 'income'} className="flex flex-col gap-3">
@@ -86,7 +79,7 @@ function OneMonth({ month, today }: { month: string; today: string }) {
             {byGroup(some, (item) => item.category.group_name).map(([group, items]) => (
               <div key={group ?? ''} className="flex flex-col gap-1">
                 {group && <h4 className="text-sm font-semibold text-dim">{group}</h4>}
-                <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-panel">{items.map(row)}</ul>
+                <List>{items.map(row)}</List>
               </div>
             ))}
           </section>

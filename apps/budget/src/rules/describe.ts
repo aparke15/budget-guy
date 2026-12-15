@@ -1,3 +1,4 @@
+import { describeTransfer, type Names } from '../accounts/describe.ts'
 import type { RecurringRule } from '../data/rows.ts'
 import { nextOn, type Schedule } from '../data/schedule.ts'
 import { formatDate } from '../dates.ts'
@@ -37,14 +38,15 @@ export function describeSchedule(rule: Schedule, today: string): string {
   return `${repeats(rule)}${starts}${turn}${end_date ? `, until ${write(end_date)}` : ''}`
 }
 
-/** What a rule, or one of its occurrences, is about and does to the balance, as one of its accounts sees it. */
+/** What a rule, or one of its occurrences, is about and does to the balance. `accountId` is as in accounts/describe.ts. */
 export function seenFrom(
   { kind, account_id, to_account_id, category_id, amount_cents }: Pick<RecurringRule, 'kind' | 'account_id' | 'to_account_id' | 'category_id' | 'amount_cents'>,
-  accountId: string,
-  names: { accounts: Map<string, string>; categories: Map<string, string> },
-): { about: string | undefined; cents: number } {
-  if (kind === 'standard') return { about: names.categories.get(category_id ?? ''), cents: amount_cents }
-  const isArriving = to_account_id === accountId
-  const other = names.accounts.get((isArriving ? account_id : to_account_id) ?? '') ?? 'another account'
-  return { about: `transfer ${isArriving ? 'from' : 'to'} ${other}`, cents: isArriving ? amount_cents : -amount_cents }
+  accountId: string | undefined,
+  names: Names,
+): { about: string; cents: number } {
+  if (kind === 'transfer') {
+    return { about: describeTransfer(account_id, to_account_id, accountId, names), cents: account_id === accountId ? -amount_cents : amount_cents }
+  }
+  const account = accountId === undefined && names.accounts.get(account_id)
+  return { about: [account, names.categories.get(category_id ?? '')].filter(Boolean).join(' · '), cents: amount_cents }
 }
