@@ -185,6 +185,12 @@ describe('someone else', () => {
     expect(other.every((row) => JSON.stringify(row).includes(hers.ledger))).toBe(true)
   })
 
+  it('gets no dashboard for my ledger', async () => {
+    const ask = async (user: string) => (await read<{ d: unknown }>(pg, user, 'select budget.dashboard($1) as d', [mine.ledger]))[0]!.d
+    expect(await ask(mine.user)).toMatchObject({ ledger_id: mine.ledger })
+    expect(await ask(hers.user)).toBeNull()
+  })
+
   it('changes nothing of mine with any command', async () => {
     const herLine = (over: Args) => ({ ...hers.line(hers.checking, -5, hers.food), ...over })
     /** For each command, every way to point it at my records. */
@@ -242,7 +248,7 @@ describe('someone else', () => {
       ],
     }
     // These only ever act on the caller, or answer about the caller.
-    const others = ['delete_budget_data', 'ensure_ledger', 'my_ledger_ids', 'today', ...Object.keys(reads), 'rule_dates', 'forecast_window']
+    const others = ['delete_budget_data', 'ensure_ledger', 'my_ledger_ids', 'today', ...Object.keys(reads), 'rule_dates', 'forecast_window', 'dashboard']
     expect([...Object.keys(attempts), ...others].sort()).toEqual((await callable()).map((f) => f.name))
 
     const records = async () => ({ ...(await everyRow(pg)), 'budget.command_log': null })

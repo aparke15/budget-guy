@@ -86,6 +86,22 @@ _Avoid_: posted (that is turning an expected transaction into a real one), recon
 The sum of an account's lines on cleared transactions, whatever their dates.
 _Avoid_: bank balance
 
+**Available credit**:
+What is left to spend on a credit card: its limit, less what it owes.
+_Avoid_: remaining credit, headroom
+
+**Cash**:
+In a total, what the checking, savings and cash accounts hold between them. Archived accounts aren't counted.
+_Avoid_: assets, liquid
+
+**Owed**:
+In a total, what the credit cards owe between them, as a positive amount.
+_Avoid_: debt, liabilities
+
+**Net**:
+Cash less owed.
+_Avoid_: net worth, total balance
+
 **Register**:
 An account's transactions in date order, each with the balance after it.
 _Avoid_: history, statement, feed

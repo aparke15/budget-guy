@@ -22,6 +22,7 @@ const numbers = async (pg: PGlite, user: string) => ({
   coming: await rows(pg, user, 'coming_up($1, $2)', ['-infinity', day(60)]),
   projection: await rows(pg, user, 'account_projection()'),
   plan: await rows(pg, user, 'plan_vs_actual($1)', [month(0)]),
+  dashboard: await read(pg, user, 'select budget.dashboard(id) as dashboard from budget.ledger'),
 })
 
 beforeAll(async () => {
@@ -121,6 +122,7 @@ describe('restoring', () => {
     expect(before.register).toHaveLength(6)
     expect(before.coming).toHaveLength(6)
     expect(before.plan).toHaveLength(2)
+    expect(before.dashboard).toMatchObject([{ dashboard: { accounts: [{}, {}], recent: expect.any(Array) } }])
     expect(before.projection).toMatchObject([{ overdue_count: 0 }, { overdue_count: 0 }])
     expect(await numbers(target, me)).toEqual(before)
   })

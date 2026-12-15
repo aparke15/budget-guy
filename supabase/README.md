@@ -65,6 +65,72 @@ Every 15 minutes, because a day starts at a different moment in each time zone, 
 - `planned_cents` is null for a category with lines and no planned amount.
 - Transfers and opening balances have no category, so they are never in it. Neither is anything pending or dated after today.
 
+## The dashboard
+
+`budget.dashboard(ledger_id)` returns the whole dashboard as one JSON object, as the caller. It is null if the ledger isn't theirs. It works nothing out itself: each part comes from the read that owns it, so it can't disagree with the screens behind it.
+
+```jsonc
+{
+  "ledger_id": "…",
+  "today": "2026-12-15",                      // in the ledger's time zone
+  "totals": {
+    "through": "2027-01-14",                  // today + 30
+    "now":       { "cash_cents": 170000, "owed_cents": 25000, "net_cents": 145000 },
+    "projected": { "cash_cents": 192186, "owed_cents": 0, "net_cents": 192186 }   // on "through"
+  },
+  "accounts": [                               // not archived, in the order of `sort`
+    {
+      "id": "…", "name": "card", "type": "credit", "credit_limit_cents": 100000,
+      "current_cents": -25000, "cleared_cents": 0,
+      "available_credit_cents": 75000,        // null unless it's a card with a limit
+      "projected_cents": 0,                   // on today + 30
+      "low_cents": -25000, "low_date": "2026-12-15",
+      "overdue_count": 0,                     // every overdue occurrence, however old
+      "next": {                               // null if nothing is coming in the next 30 days
+        "date": "2026-12-25", "amount_cents": 25000,   // as it changes this account
+        "other_account_id": "…",              // a transfer's other side
+        "pending": true, "overdue": false, "rule_id": "…", "occurrence_date": "2026-12-25", "txn_id": null,
+        "kind": "transfer", "name": "card payment", "payee": null, "category_id": null, "posting": "confirm"
+      }
+    }
+  ],
+  "coming_up": {                              // rows of coming_up, without ledger_id
+    "overdue": [ /* pending, from the last 60 days, oldest first */ ],
+    "next":    [ /* today through today + 14, soonest first */
+      {
+        "date": "2026-12-20", "pending": true, "overdue": false,
+        "rule_id": "…", "occurrence_date": "2026-12-20", "txn_id": null,
+        "kind": "standard", "name": "payday", "payee": null,
+        "account_id": "…", "to_account_id": null, "category_id": "…",
+        "amount_cents": 50000, "posting": "confirm"
+      }
+    ]
+  },
+  "plan": {
+    "month": "2026-12-01",
+    "categories": [                           // expense first, then income, by name
+      { "category_id": "…", "name": "food", "kind": "expense", "group_name": null, "color": null,
+        "archived": false, "planned_cents": 40000, "actual_cents": 25000 }
+    ],
+    "totals": {
+      "income":  { "planned_cents": 300000, "actual_cents": 20000 },
+      "expense": { "planned_cents": 130000, "actual_cents": 25000 }
+    }
+  },
+  "recent": [                                 // the 10 latest rows of txn_summary up to today, without ledger_id
+    { "txn_id": "…", "kind": "standard", "date": "2026-12-15", "payee": "grocer", "memo": null, "cleared": false,
+      "rule_id": null, "occurrence_date": null, "account_id": "…", "to_account_id": null,
+      "category_id": "…", "amount_cents": -30000, "line_count": 1 }
+  ]
+}
+```
+
+- **Cash** is the balance of checking, savings and cash accounts. **Owed** is what credit cards owe, as a positive number. **Net** is cash less owed. All three count only accounts that aren't archived, so they add up to the accounts listed.
+- In `coming_up` and `recent`, a transfer's `amount_cents` is positive and moves from `account_id` to `to_account_id`. In an account's `next`, `amount_cents` is signed for that account.
+- A pending item has `rule_id` and `occurrence_date`, which is what `post_occurrence` and `skip_occurrence` take. One with a `txn_id` is a transaction dated after today.
+- `planned_cents` is null for a category with spending and no planned amount. The totals count it as zero.
+- An overdue occurrence older than 60 days is not in `coming_up.overdue`, but it still counts in `overdue_count` and in every projection, because it is still pending.
+
 ## Letting the app reach it
 
 The API only serves the schemas listed in the project's API settings, so `budget` has to be added there before the new app can connect. Change that setting and nothing else. Supabase's guide for it goes on to grant everything in the schema to `anon`, which would let anyone with the public key run `budget.export_all()` and read every budget. The migrations already grant what's needed.
