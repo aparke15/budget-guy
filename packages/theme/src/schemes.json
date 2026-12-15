@@ -1,0 +1,16 @@
+{
+  "dark": {
+    "positive": "#6ee7b7",
+    "negative": "#ffb4a8",
+    "scheduled": "#bfdbfe",
+    "transfer": "#ddd0ff",
+    "warn": "#fcd34d"
+  },
+  "light": {
+    "positive": "#14532d",
+    "negative": "#8f1414",
+    "scheduled": "#1e40af",
+    "transfer": "#5b21b6",
+    "warn": "#78350f"
+  }
+}
