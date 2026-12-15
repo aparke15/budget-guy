@@ -1,7 +1,15 @@
 import type { PGlite } from '@kit/testing'
 import { beforeAll, expect, it } from 'vitest'
-import { checkAccount, checkCategory } from './checks.ts'
-import { saveAccount, saveCategory, type AccountInput, type CategoryInput, type Command } from './commands.ts'
+import { checkAccount, checkCategory, checkTransaction } from './checks.ts'
+import {
+  saveAccount,
+  saveCategory,
+  saveTransaction,
+  type AccountInput,
+  type CategoryInput,
+  type Command,
+  type TransactionInput,
+} from './commands.ts'
 import { newId } from './ids.ts'
 import type { Category, Issue } from './rows.ts'
 import { newPerson, startBudgetDatabase, type TestServer } from './testing.ts'
@@ -52,4 +60,55 @@ it('checks a category the way the server does', async () => {
   expect(await save({ name: '', kind: 'income' })).toHaveLength(1)
   expect(await save({ name: 'x'.repeat(201), kind: 'income' })).toHaveLength(1)
   expect(await save({ name: 'rent', kind: 'expense', group_name: 'x'.repeat(201) })).toHaveLength(1)
+})
+
+it('checks a transaction the way the server does', async () => {
+  const made = async (command: Command) => {
+    const answer = await server.command(command.name, { ...command.args, command_id: newId() })
+    if ('issues' in answer) throw new Error(answer.issues[0]?.message)
+    return answer
+  }
+  const account_id = (await made(saveAccount(ledgerId, { name: 'one', type: 'checking' }))).account!.id
+  const other = (await made(saveAccount(ledgerId, { name: 'two', type: 'savings' }))).account!.id
+  const category_id = (await made(saveCategory(ledgerId, { name: 'for checks', kind: 'expense' }))).category!.id
+  const nothing = null as unknown as string
+  const line = { account_id, category_id, amount_cents: -100 }
+  const good = { kind: 'standard', date: '2026-12-01', lines: [line] } satisfies TransactionInput
+  const transfer = (a: object = {}, b: object = {}): TransactionInput => ({
+    ...good,
+    kind: 'transfer',
+    lines: [
+      { account_id, amount_cents: -100, ...a },
+      { account_id: other, amount_cents: 100, ...b },
+    ],
+  })
+
+  const fine: TransactionInput[] = [
+    good,
+    transfer(),
+    { ...good, payee: ' '.repeat(300), memo: 'x'.repeat(2000) },
+    { ...good, lines: [line, { ...line, amount_cents: 40, memo: 'discount' }] },
+    { ...good, kind: 'adjustment', lines: [{ account_id, amount_cents: 5 }] },
+    { ...good, date: '2999-12-31' },
+  ]
+  const wrong: TransactionInput[] = [
+    { ...good, date: '3000-01-01' },
+    { ...good, payee: 'x'.repeat(201) },
+    { ...good, memo: 'x'.repeat(2001) },
+    { ...good, lines: [{ account_id: nothing, category_id: null, amount_cents: 0 }] },
+    { ...good, lines: [{ ...line, amount_cents: -10_000_000_000_001 }] },
+    { ...good, lines: [line, { ...line, category_id: null, amount_cents: 0 }, { ...line, memo: 'x'.repeat(2001) }] },
+    { ...good, lines: Array.from({ length: 101 }, () => line) },
+    transfer({}, { account_id }),
+    transfer({}, { account_id: nothing }),
+    transfer({ account_id: nothing, amount_cents: 0 }, { account_id: nothing, amount_cents: 0 }),
+    { ...good, kind: 'opening', lines: [{ account_id, amount_cents: 0 }] },
+  ]
+  for (const input of [...fine, ...wrong]) {
+    const found = checkTransaction(input)
+    expect(found, JSON.stringify(input).slice(0, 200)).toEqual(await refusal(saveTransaction(ledgerId, input)))
+    expect(found.length > 0).toBe(wrong.includes(input))
+  }
+  // The database can't even read this one as a date.
+  expect(checkTransaction({ ...good, date: '' })).toMatchObject([{ path: ['date'] }])
 })

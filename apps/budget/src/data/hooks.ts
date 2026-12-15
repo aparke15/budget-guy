@@ -1,7 +1,7 @@
-import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { createContext, use, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query'
+import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { Budget } from './budget.ts'
-import { checkAccount, checkCategory } from './checks.ts'
+import { checkAccount, checkCategory, checkTransaction } from './checks.ts'
 import * as commands from './commands.ts'
 import { isSetAside, type Entry } from './device.ts'
 import type { Outcome, OutboxState } from './outbox.ts'
@@ -128,6 +128,37 @@ export function useRegister(accountId: string): Read<ShownRegisterRow[]> & { mor
   }
 }
 
+export interface Recent {
+  /** The account of the last transaction that was entered. */
+  accountId: string | undefined
+  /** Who money went to or came from, the latest first, each with what it was for last time. */
+  payees: { name: string; isIncoming: boolean; categoryId: string | null }[]
+}
+
+/** What to start a new transaction from, going by what's on this device. It's worked out once, when the form opens. */
+export function useRecent(): Recent {
+  const { queries, outbox } = useBudget().budget
+  const [recent] = useState(() => {
+    const read = queries
+      .getQueriesData<InfiniteData<Snapshot<RegisterRow>>>({ queryKey: ['register'] })
+      .flatMap(([, data]) => data?.pages.flatMap((page) => page.rows.map((row) => row.transaction)) ?? [])
+    const made = outbox.state.entries.flatMap((entry) => commands.toTransaction(entry.rows) ?? [])
+    const latest = [...read, ...made]
+      .filter((transaction) => transaction.kind === 'standard' && transaction.deleted_at === null)
+      // Ids sort by when they were made.
+      .sort((a, b) => (a.id < b.id ? 1 : -1))
+
+    const payees = new Map<string, Recent['payees'][number]>()
+    for (const { payee, lines } of latest) {
+      const [line] = lines
+      if (!payee || !line || payees.has(payee.toLowerCase())) continue
+      payees.set(payee.toLowerCase(), { name: payee, isIncoming: line.amount_cents > 0, categoryId: lines.length === 1 ? line.category_id : null })
+    }
+    return { accountId: latest[0]?.lines[0]?.account_id, payees: [...payees.values()] }
+  })
+  return recent
+}
+
 /**
  * Reads everything once on a new device, so that every screen opens offline before it has been
  * visited. After that, each screen keeps its own copy up to date.
@@ -228,7 +259,7 @@ export function useCommands() {
         send(commands.saveCategory(ledger.id, input, before), checkCategory(input, others, before)),
       archiveCategory: (category: Category, archived?: boolean) => send(commands.archiveCategory(category, archived)),
       saveTransaction: (input: commands.TransactionInput, before?: Transaction) =>
-        send(commands.saveTransaction(ledger.id, input, before)),
+        send(commands.saveTransaction(ledger.id, input, before), checkTransaction(input)),
       deleteTransaction: (transaction: Transaction) => send(commands.deleteTransaction(transaction)),
       restoreTransaction: (transaction: Transaction) => send(commands.restoreTransaction(transaction)),
     }
