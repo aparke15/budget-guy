@@ -41,8 +41,9 @@ interface Schema extends DBSchema {
 
 type Database = IDBPDatabase<Schema>
 
-const databaseName = (userId: string) => `budget:${userId}`
-export const channelName = (userId: string) => `budget:${userId}`
+const PREFIX = 'budget:'
+const databaseName = (userId: string) => `${PREFIX}${userId}`
+export const channelName = databaseName
 
 /** What tabs tell each other. */
 export type Message = 'changed' | 'cleared'
@@ -132,31 +133,43 @@ export const isUnsaved = (entry: Entry): boolean => entry.state !== 'saved'
 /** Whether a change needs the person to decide what happens to it. */
 export const isSetAside = (entry: Entry): boolean => entry.state === 'refused' || entry.state === 'held'
 
-/** What signing out needs to know and do. It works whether or not the budget is open. */
-export function deviceData(userId: string): { unsavedChanges(): Promise<number>; clear(): Promise<void> } {
-  return {
-    async unsavedChanges() {
+/** Everyone with something on this device. That's one person, unless an earlier sign-out went wrong. */
+const everyoneHere = async (): Promise<string[]> =>
+  (await indexedDB.databases()).flatMap(({ name }) => (name?.startsWith(PREFIX) ? [name.slice(PREFIX.length)] : []))
+
+/**
+ * What signing out needs to know and do. It works whether or not the budget is open, and covers
+ * everyone with something here, so that nothing can be left behind for want of knowing whose it is.
+ */
+export const deviceData = {
+  async unsavedChanges(): Promise<number> {
+    const counts = (await everyoneHere()).map(async (userId) => {
       const device = new Device(userId)
       try {
         return (await device.entries()).filter(isUnsaved).length
       } finally {
         device.close()
       }
-    },
-    async clear() {
-      // Open tabs stop first, so none of them writes anything back.
-      const channel = new BroadcastChannel(channelName(userId))
-      channel.postMessage('cleared' satisfies Message)
-      channel.close()
+    })
+    return (await Promise.all(counts)).reduce((sum, n) => sum + n, 0)
+  },
+  async clear(): Promise<void> {
+    await Promise.all((await everyoneHere()).map(clearPerson))
+  },
+}
 
-      // Emptied before it's deleted: a tab that is frozen in the background can hold up the delete.
-      const device = new Device(userId)
-      await device.use(async (db) => {
-        const tx = db.transaction(['entries', 'cache'], 'readwrite')
-        await Promise.all([tx.objectStore('entries').clear(), tx.objectStore('cache').clear(), tx.done])
-      })
-      device.close()
-      await Promise.race([deleteDB(databaseName(userId)), new Promise((resolve) => setTimeout(resolve, 1000))])
-    },
-  }
+async function clearPerson(userId: string): Promise<void> {
+  // Open tabs stop first, so none of them writes anything back.
+  const channel = new BroadcastChannel(channelName(userId))
+  channel.postMessage('cleared' satisfies Message)
+  channel.close()
+
+  // Emptied before it's deleted: a tab that is frozen in the background can hold up the delete.
+  const device = new Device(userId)
+  await device.use(async (db) => {
+    const tx = db.transaction(['entries', 'cache'], 'readwrite')
+    await Promise.all([tx.objectStore('entries').clear(), tx.objectStore('cache').clear(), tx.done])
+  })
+  device.close()
+  await Promise.race([deleteDB(databaseName(userId)), new Promise((resolve) => setTimeout(resolve, 1000))])
 }

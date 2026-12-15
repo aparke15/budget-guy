@@ -24,15 +24,23 @@ beforeAll(async () => {
   ;({ server, ledgerId } = await newPerson(pg))
 })
 
-/** Only the server can know these. Lines come back in the order of their ids. */
+/**
+ * Only the server can know the times and places. Lines come back in the order of their ids. A column
+ * with nothing in it counts as missing, so a migration can add one that this app doesn't use yet.
+ */
 const comparable = ({ account, category, txn, txn_line }: Rows) => {
   const timeless = (record: object | undefined) =>
-    record && Object.fromEntries(Object.entries(record).map(([k, v]) => [k, /_at$/.test(k) && v !== null ? 'a time' : k === 'sort' ? 'a place' : v]))
+    record &&
+    Object.fromEntries(
+      Object.entries(record)
+        .filter(([, v]) => v !== null)
+        .map(([k, v]) => [k, k.endsWith('_at') ? 'a time' : k === 'sort' ? 'a place' : v]),
+    )
   return {
     account: timeless(account),
     category: timeless(category),
     txn: timeless(txn),
-    lines: txn_line && [...txn_line].sort((a: Line, b: Line) => (a.id < b.id ? -1 : 1)),
+    lines: txn_line && [...txn_line].sort((a: Line, b: Line) => (a.id < b.id ? -1 : 1)).map(timeless),
   }
 }
 

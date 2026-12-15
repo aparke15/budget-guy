@@ -39,8 +39,9 @@ beforeEach(async () => {
   server.ran = []
 })
 
-afterEach(() => {
+afterEach(async () => {
   for (const tab of opened.splice(0)) tab.close()
+  await deviceData.clear()
   vi.restoreAllMocks()
 })
 
@@ -58,7 +59,7 @@ describe('with a connection', () => {
     const outcome = await budget.outbox.send(coffee())
     expect(outcome).toMatchObject({ status: 'saved', rows: { txn: { payee: 'coffee', version: 1 } } })
     expect(await saved()).toEqual(['coffee'])
-    expect(await deviceData(userId).unsavedChanges()).toBe(0)
+    expect(await deviceData.unsavedChanges()).toBe(0)
   })
 
   it('hands a refusal to the form that is waiting for it, and keeps nothing', async () => {
@@ -66,7 +67,7 @@ describe('with a connection', () => {
     budget.outbox.subscribe(() => seen.push(budget.outbox.state.entries.filter(isSetAside).length))
     const outcome = await budget.outbox.send(coffee('nothing', undefined, 0))
     expect(outcome).toMatchObject({ status: 'refused', issues: [{ path: ['lines', 0, 'amount_cents'] }] })
-    expect(await deviceData(userId).unsavedChanges()).toBe(0)
+    expect(await deviceData.unsavedChanges()).toBe(0)
     // It never showed up in the list of changes that couldn't be saved either.
     expect(Math.max(...seen)).toBe(0)
   })
@@ -83,7 +84,7 @@ describe('without a connection', () => {
     expect(budget.outbox.state.trouble).toBe('unreachable')
     budget.close()
 
-    expect(await deviceData(userId).unsavedChanges()).toBe(3)
+    expect(await deviceData.unsavedChanges()).toBe(3)
     budget = await open()
     await until(() => budget.outbox.state.trouble === 'unreachable')
     expect(states()).toEqual(['waiting', 'waiting', 'waiting'])
@@ -153,7 +154,7 @@ describe('a change that is refused later', () => {
     expect(states()).toEqual(['saved', 'refused', 'held', 'saved'])
     expect(budget.outbox.state.entries.find((e) => e.state === 'refused')).toMatchObject({ record, issues: [{ code: 'stale' }] })
     expect(await saved()).toEqual(['another', 'theirs'])
-    expect(await deviceData(userId).unsavedChanges()).toBe(2)
+    expect(await deviceData.unsavedChanges()).toBe(2)
   })
 
   it('goes through on top of the other change when tried again', async () => {
@@ -161,7 +162,7 @@ describe('a change that is refused later', () => {
     await budget.outbox.retry(record)
     await budget.outbox.flush()
     expect(await saved()).toEqual(['another', 'mine again'])
-    expect(await deviceData(userId).unsavedChanges()).toBe(0)
+    expect(await deviceData.unsavedChanges()).toBe(0)
   })
 
   it('can be discarded', async () => {
@@ -169,7 +170,7 @@ describe('a change that is refused later', () => {
     await budget.outbox.discard(record)
     expect(budget.outbox.state.entries.filter(isSetAside)).toEqual([])
     expect(await saved()).toEqual(['another', 'theirs'])
-    expect(await deviceData(userId).unsavedChanges()).toBe(0)
+    expect(await deviceData.unsavedChanges()).toBe(0)
   })
 
   it('holds a change made on top of it while it was being sent', async () => {
@@ -229,23 +230,34 @@ describe('signing out', () => {
     const tabs = [await open(server, closed[0]), await open(server, closed[1])]
     server.fault = 'down'
     await tabs[0]!.outbox.send(coffee())
-    expect(await deviceData(userId).unsavedChanges()).toBe(1)
+    expect(await deviceData.unsavedChanges()).toBe(1)
 
-    await deviceData(userId).clear()
+    await deviceData.clear()
     await until(() => closed.every((fn) => fn.mock.calls.length > 0))
     expect((await indexedDB.databases()).map((db) => db.name)).not.toContain(`budget:${userId}`)
     await expect(tabs[0]!.outbox.send(coffee())).rejects.toThrow()
     expect((await indexedDB.databases()).map((db) => db.name)).not.toContain(`budget:${userId}`)
   })
 
-  it("doesn't touch someone else's data", async () => {
+  it('clears what anyone else left here too, and counts it first', async () => {
     const other = await newPerson(pg)
     const theirs = await openBudget({ userId: other.userId, server: other.server })
     opened.push(theirs)
     other.server.fault = 'down'
     await theirs.outbox.send(saveAccount(other.ledgerId, { name: 'theirs', type: 'cash' }))
-    await deviceData(userId).clear()
-    expect(await deviceData(other.userId).unsavedChanges()).toBe(1)
+    expect(await deviceData.unsavedChanges()).toBe(1)
+    await deviceData.clear()
+    expect(await indexedDB.databases()).toEqual([])
+  })
+
+  it("never shows one person's data to another", async () => {
+    server.fault = 'down'
+    await budget.outbox.send(coffee())
+    const other = await newPerson(pg)
+    const theirs = await openBudget({ userId: other.userId, server: other.server })
+    opened.push(theirs)
+    expect(theirs.outbox.state.entries).toEqual([])
+    expect(budget.outbox.state.entries.length).toBeGreaterThan(0)
   })
 })
 
