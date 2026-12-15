@@ -43,7 +43,7 @@ export const restore = (pg: PGlite, text: string) => asService(pg, async (tx) =>
 export type Call = { url: string; method: string; headers: Record<string, string>; body: string }
 
 /**
- * Supabase's REST API for one function, over a test database. It takes either kind of secret key
+ * Supabase's REST API for the two functions, over a test database. It takes either kind of secret key
  * where Supabase takes it, and answers with the text Postgres returned.
  */
 export function supabaseApi(pg: PGlite, calls: Call[] = []) {
@@ -54,10 +54,19 @@ export function supabaseApi(pg: PGlite, calls: Call[] = []) {
 
     const { apikey, authorization } = headers
     if (apikey === SECRET ? authorization !== undefined : apikey !== OLD_SECRET || authorization !== `Bearer ${OLD_SECRET}`) return refuse(401, 'Invalid API key')
-    if (request.url !== `${PROJECT_URL}/rest/v1/rpc/export_all` || request.method !== 'POST') return refuse(404, 'Not found')
+    const [, name] = new RegExp(`^${PROJECT_URL}/rest/v1/rpc/(export_all|confirm_export)$`).exec(request.url) ?? []
+    if (!name || request.method !== 'POST') return refuse(404, 'Not found')
     // Without this the API looks in `public`, where there is no such function.
-    if (headers['content-profile'] !== 'budget') return refuse(404, 'Could not find the function public.export_all without parameters in the schema cache')
+    if (headers['content-profile'] !== 'budget') return refuse(404, 'Could not find the function in the schema cache')
 
+    if (name === 'confirm_export') {
+      try {
+        await asService(pg, (tx) => rpc(tx, 'budget.confirm_export', JSON.parse(calls.at(-1)!.body)))
+        return new Response(null, { status: 204 })
+      } catch (error) {
+        return refuse(400, String(error))
+      }
+    }
     const text = await asService(pg, async (tx) => (await tx.query<{ text: string }>('select budget.export_all()::text as text')).rows[0]!.text)
     return new Response(text, { headers: { 'content-type': 'application/json; charset=utf-8' } })
   }

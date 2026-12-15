@@ -1,4 +1,4 @@
-import { backUp, ping, type Settings } from './backup.ts'
+import { backUp, confirm, ping, type Settings } from './backup.ts'
 
 type Env = Settings & {
   BACKUPS: R2Bucket
@@ -13,6 +13,8 @@ export default {
     const { stored, bytes, exportedAt, schemaVersion } = await backUp({ bucket: env.BACKUPS, settings: env, scheduledTime: controller.scheduledTime })
     if (stored.length === 0) console.log('already stored for this night')
     else console.log(`stored ${stored.join(' and ')}: ${bytes} bytes, exported at ${exportedAt}, schema version ${schemaVersion}`)
+    // Also when it was already there: the run that stored it may have stopped before saying so.
+    await confirm(env, exportedAt)
     if (env.HEARTBEAT_URL) await ping(env.HEARTBEAT_URL)
   },
 } satisfies ExportedHandler<Env>

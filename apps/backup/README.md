@@ -7,7 +7,7 @@ A Cloudflare Worker on a cron trigger. Every night it asks Supabase for `budget.
 | `daily/2026-12-15.json` | every night | after 30 days |
 | `monthly/2026-12.json` | by the first good run of the month | after 365 days, which leaves 12 |
 
-The date is the night the cron was due, in UTC. A run that finds its copy already there does nothing, so the second cron of the night (`wrangler.jsonc`) is the retry, and a cron that fires twice is harmless.
+The date is the night the cron was due, in UTC. A run that finds its copy already there stores nothing, so the second cron of the night (`wrangler.jsonc`) is the retry, and a cron that fires twice is harmless.
 
 ## What a run checks
 
@@ -33,7 +33,7 @@ So restore a copy into a scratch database now and then. It is the only full chec
 
 A failed run shows as an error in the Worker's logs and under its cron events in the Cloudflare dashboard, and nobody is told. To be told, set `HEARTBEAT_URL` to a check at a monitor that raises the alarm when its pings stop (a "dead man's switch"), with a period of a day and a few hours' grace. The Worker fetches it after every run that leaves the night's copy in place. That also covers what the Worker can't report itself: a cron that never fires, a Worker that was deleted, a run killed for taking too long.
 
-Until the SQL changes, the app's "last backup" time is not a sign of a good run: `export_all()` records it when the data is read, before it is stored.
+Once the copy is stored, the run also calls `budget.confirm_export()`, which is what a "last backup" time in the app can go by. If that call fails, the copy is kept and the run is marked as failed. The night's second run finds the copy and confirms it then.
 
 ## Setting it up
 

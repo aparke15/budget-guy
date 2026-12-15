@@ -2,7 +2,7 @@ import { startDatabase, type PGlite } from '@kit/testing'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { backUp, keysFor, ping, type Bucket, type Options, type Upload } from '../src/backup.ts'
+import { backUp, confirm, keysFor, ping, type Bucket, type Options, type Upload } from '../src/backup.ts'
 import { addBudget, exportRuns, OLD_SECRET, SECRET, supabaseFetch, PROJECT_URL, type Call } from './supabase.ts'
 
 const NIGHT = Date.parse('2026-12-15T07:17:00Z')
@@ -37,6 +37,7 @@ beforeEach(async () => {
   }
   bucket = {
     head: (key) => r2.head(key),
+    get: (key, options) => r2.get(key, options),
     delete: (key) => r2.delete(key),
     async createMultipartUpload(key, options) {
       guard('create', key)
@@ -167,7 +168,8 @@ describe('a run for a night that is already stored', () => {
     await run()
     const before = { copy: await text(DAILY), runs: await exportRuns(pg) }
     const calls: Call[] = []
-    expect(await run({ fetch: supabaseFetch(pg, calls) })).toEqual({ stored: [] })
+    const { exported_at, schema_version } = JSON.parse(await text(DAILY))
+    expect(await run({ fetch: supabaseFetch(pg, calls) })).toEqual({ stored: [], exportedAt: exported_at, schemaVersion: schema_version })
     expect(calls).toEqual([])
     expect({ copy: await text(DAILY), runs: await exportRuns(pg) }).toEqual(before)
   })
@@ -271,6 +273,30 @@ describe('after a failure', () => {
     expect(await run()).toMatchObject({ stored: [MONTHLY] })
     expect(await text(DAILY)).toBe(daily)
     expect(Object.keys(JSON.parse(await text(MONTHLY)))).toEqual(['tables', 'exported_at', 'schema_version'])
+  })
+})
+
+describe('confirming', () => {
+  const unconfirmed = async () => (await pg.query<{ n: number }>('select count(*)::int as n from budget.export_log where stored_at is null')).rows[0]!.n
+
+  it('tells the database which export was stored, with either kind of key', async () => {
+    const before = await unconfirmed()
+    const first = await run()
+    const second = await run({ scheduledTime: NIGHT + 86_400_000 })
+    expect(await unconfirmed()).toBe(before + 2)
+    await confirm(settings, first.exportedAt, supabaseFetch(pg))
+    expect(await unconfirmed()).toBe(before + 1)
+    await confirm({ ...settings, SUPABASE_SECRET_KEY: OLD_SECRET }, second.exportedAt, supabaseFetch(pg))
+    expect(await unconfirmed()).toBe(before)
+  })
+
+  it('fails the run when the database does not know the export', async () => {
+    await expect(confirm(settings, '2020-01-01T00:00:00+00:00', supabaseFetch(pg))).rejects.toThrow(/the copy is stored, but .* 400: .*no export was made/)
+  })
+
+  it('never takes a file that is not an export for one', async () => {
+    for (const key of [DAILY, MONTHLY]) await r2.put(key, 'something else')
+    await expect(run()).rejects.toThrow(/daily\/2026-12-15\.json is there, but it doesn't end like an export/)
   })
 })
 
