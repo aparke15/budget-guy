@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./control": "./src/fake-supabase-control.ts"
+  },
   "scripts": {
     "typecheck": "tsc",
     "lint": "eslint .",
@@ -13,6 +16,7 @@
     "@electric-sql/pglite": "0.4.6"
   },
   "devDependencies": {
+    "@supabase/supabase-js": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
