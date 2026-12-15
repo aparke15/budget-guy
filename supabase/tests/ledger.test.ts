@@ -130,8 +130,7 @@ describe('deleting a login', () => {
   ])(`through %s takes its profile and ledger with it, and nothing of anyone else's`, async (_, deleteLogin) => {
     const [mine, hers] = [await openBudget(pg), await openBudget(pg)]
     for (const b of [mine, hers]) {
-      await b.save()
-      await b.save({ kind: 'transfer', lines: [b.line(b.checking, -5), b.line(b.savings, 5)] })
+      await b.oneOfEach()
       await pg.query('insert into public.profile (user_id) values ($1)', [b.user])
     }
     const [mineBefore, hersBefore] = [await rowsAbout(mine), await rowsAbout(hers)]
