@@ -29,6 +29,13 @@ describe('ensure_ledger', () => {
     expect(await read(pg, me, 'select id from budget.ledger')).toEqual([])
   })
 
+  it('makes one for someone who is only an editor elsewhere', async () => {
+    const [me, her] = [await addUser(pg), await addUser(pg)]
+    const hers = await ensureLedger(pg, her)
+    await pg.query(`insert into budget.ledger_member values ($1, $2, 'editor')`, [hers.id, me])
+    expect((await ensureLedger(pg, me)).id).not.toBe(hers.id)
+  })
+
   it('needs a login that exists', async () => {
     await expect(asAnon(pg, (tx) => rpc(tx, 'budget.ensure_ledger', { time_zone: 'UTC' }))).rejects.toThrow(/permission denied/)
     // A token still works for a while after its login is deleted.
@@ -69,11 +76,21 @@ describe('delete_budget_data', () => {
     const old = await openBudget(pg)
     const me = old.user
     await old.save()
-    await old.save({ kind: 'transfer', lines: [old.line(old.checking, -5), old.line(old.savings, 5)] })
+    const { txn } = await old.save({ kind: 'transfer', lines: [old.line(old.checking, -5), old.line(old.savings, 5)] })
+    // Every command that answers with the ledger's rows, so that the log holds all of their results.
+    for (const [fn, id, expected_version] of [
+      ['delete_transaction', txn.id, 1],
+      ['restore_transaction', txn.id, 2],
+      ['archive_account', old.checking, 1],
+      ['archive_category', old.food, 1],
+    ] as const) {
+      expect(await call(pg, me, fn, { command_id: newId(), id, expected_version })).not.toHaveProperty('issues')
+    }
     const command = { command_id: newId() }
     const first = await call<object>(pg, me, 'delete_budget_data', command)
     expect(first).toEqual({ deleted_ledgers: [old.ledger] })
-    expect(JSON.stringify(await everyRow(pg))).not.toContain(old.checking) // not even in the command log
+    const left = JSON.stringify(await everyRow(pg)) // the command log included
+    for (const id of [old.checking, old.savings, old.food, old.home, txn.id]) expect(left).not.toContain(id)
 
     const fresh = await ensureLedger(pg, me)
     const before = await everyRow(pg)
@@ -88,6 +105,8 @@ describe('delete_budget_data', () => {
     const command = { command_id: newId() }
     expect(await call(pg, me, 'delete_budget_data', command)).toEqual({ deleted_ledgers: [mine.id] })
     expect(await call(pg, her, 'delete_budget_data', command)).toEqual({ deleted_ledgers: [hers.id] })
+    // And hers didn't replace what mine answered.
+    expect(await call(pg, me, 'delete_budget_data', command)).toEqual({ deleted_ledgers: [mine.id] })
   })
 })
 
@@ -117,6 +136,8 @@ describe('deleting a login', () => {
     }
     const [mineBefore, hersBefore] = [await rowsAbout(mine), await rowsAbout(hers)]
     expect(Object.keys(mineBefore).sort()).toEqual(Object.keys(await everyRow(pg)).filter((name) => name !== 'budget.export_log'))
+    // An editor who stays behind doesn't keep it alive.
+    await pg.query(`insert into budget.ledger_member values ($1, $2, 'editor')`, [mine.ledger, hers.user])
 
     await deleteLogin(mine.user)
     expect(await rowsAbout(mine)).toEqual({})
@@ -127,6 +148,18 @@ describe('deleting a login', () => {
   it('cannot be done without being signed in', async () => {
     await expect(asAnon(pg, (tx) => tx.query('select public.delete_account()'))).rejects.toThrow(/permission denied/)
   })
+})
+
+it('a ledger with two owners goes when the second one leaves', async () => {
+  const [me, her] = [await addUser(pg), await addUser(pg)]
+  const { id } = await ensureLedger(pg, me)
+  await pg.query(`insert into budget.ledger_member values ($1, $2, 'owner')`, [id, her])
+  const left = async () => (await pg.query('select id from budget.ledger where id = $1', [id])).rows
+
+  await asUser(pg, me, (tx) => tx.query('select public.delete_account()'))
+  expect(await left()).toEqual([{ id }])
+  await asUser(pg, her, (tx) => tx.query('select public.delete_account()'))
+  expect(await left()).toEqual([])
 })
 
 it('a ledger can change owner in one transaction', async () => {
