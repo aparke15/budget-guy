@@ -90,6 +90,52 @@ _Avoid_: bank balance
 An account's transactions in date order, each with the balance after it.
 _Avoid_: history, statement, feed
 
+### Recurring rules
+
+**Recurring rule**:
+Something that happens to an account on a schedule: pay, rent, a subscription, or a transfer to another account. It belongs to that account.
+_Avoid_: schedule, template, recurring transaction (a transaction is something that happened)
+
+**Occurrence**:
+One date a recurring rule falls on. It is worked out from the rule and never stored.
+_Avoid_: instance, scheduled transaction, expected transaction
+
+**Pending**:
+Said of an occurrence that is neither posted nor skipped.
+_Avoid_: due, unpaid, upcoming (a pending occurrence can be in the past)
+
+**Post**:
+To turn an occurrence into a transaction, by a person confirming it or by a rule that posts itself. Each occurrence can be posted once.
+_Avoid_: generate, pay, match
+
+**Skip**:
+To say an occurrence won't happen. It stops being pending and no transaction is made. It can be undone.
+_Avoid_: dismiss, ignore, delete
+
+**Overdue**:
+Said of a pending occurrence dated before today.
+_Avoid_: late, missed
+
+**Stop**:
+To give a recurring rule a last date. Nothing falls after it, and what was pending before it stays pending.
+_Avoid_: pause, deactivate, end
+
+**Remove**:
+To take a recurring rule out of use. Nothing is pending for it any more, and the transactions it made stay.
+_Avoid_: delete (transactions are deleted), archive (accounts and categories are archived)
+
+**Coming up**:
+Pending occurrences, plus transactions dated after today.
+_Avoid_: upcoming, scheduled, forecast
+
+**Projected balance**:
+What an account would hold on a date: its current balance, plus transactions dated after today and up to that date, plus pending occurrences up to that date, the overdue ones included.
+_Avoid_: forecast, expected balance
+
+**Low point**:
+The lesser of an account's current balance and its lowest projected balance over the next 30 days, with the date it is reached.
+_Avoid_: minimum balance, lowest balance
+
 ### Commands
 
 **Command**:

@@ -1,7 +1,7 @@
 import { asAnon, asUser, rpc, startDatabase, type PGlite } from '@kit/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { call, everyRow, newId, openBudget, read, type Refusal, type SavedTxn } from './helpers.ts'
+import { call, day, everyRow, newId, openBudget, read, rows, type Refusal, type Rule, type SavedTxn } from './helpers.ts'
 
 /*
  * What every command, table and view has to get right. The lists come from the database, so a new
@@ -28,6 +28,9 @@ const callable = async () =>
     )
   ).rows
 
+/** A rule that falls on this weekday: a week ago, today, and every week after. */
+const weekly = { frequency: 'weekly', day_of_month: undefined, day_of_week: new Date(day(0)).getUTCDay(), start_date: day(-7) }
+
 /** The tables and views in `budget`. */
 const relations = async () =>
   (
@@ -42,10 +45,12 @@ const reused = { issues: [{ code: 'invalid-input', message: 'this command id was
 describe('sending a command again', () => {
   let b: Budget
   let saved: SavedTxn
+  let rule: Rule
 
   beforeAll(async () => {
     b = await openBudget(pg)
     saved = await b.save()
+    rule = await b.rule(weekly)
   })
 
   /** For each command, one that is accepted. They run in this order. */
@@ -57,6 +62,12 @@ describe('sending a command again', () => {
     save_transaction: () => ({ ...b.txnArgs({ id: saved.txn.id, expected_version: 1, payee: 'edited' }), command_id: newId() }),
     delete_transaction: () => ({ id: saved.txn.id, expected_version: 2 }),
     restore_transaction: () => ({ id: saved.txn.id, expected_version: 3 }),
+    save_rule: () => ({ ...b.ruleArgs({ ...weekly, id: rule.id, expected_version: 1, name: 'edited' }), command_id: newId() }),
+    skip_occurrence: () => ({ rule_id: rule.id, occurrence_date: day(7) }),
+    unskip_occurrence: () => ({ rule_id: rule.id, occurrence_date: day(7) }),
+    post_occurrence: () => ({ rule_id: rule.id, occurrence_date: day(0), txn_id: newId() }),
+    stop_rule: () => ({ id: rule.id, expected_version: 2 }),
+    remove_rule: () => ({ id: rule.id, expected_version: 3 }),
     delete_budget_data: () => ({}),
   }
 
@@ -125,10 +136,14 @@ describe('someone else', () => {
   let hers: Budget
   let txn: SavedTxn
   let deleted: SavedTxn
+  let rule: Rule
 
   beforeAll(async () => {
     ;[mine, hers] = [await openBudget(pg), await openBudget(pg)]
-    await hers.save()
+    await hers.oneOfEach()
+    await mine.oneOfEach()
+    rule = await mine.rule(weekly)
+    await mine.skip(rule.id, day(7))
     txn = await mine.save()
     deleted = await mine.save()
     await call(pg, mine.user, 'delete_transaction', { command_id: newId(), id: deleted.txn.id, expected_version: 1 })
@@ -148,6 +163,23 @@ describe('someone else', () => {
         expect(other.filter((row) => row.includes(mine.ledger) || row.includes(mine.user)), name).toEqual([])
       }
     }
+  })
+
+  /** The functions that return rows, each called so that it has something of mine to return. */
+  const reads: Record<string, string> = {
+    pending_occurrences: `pending_occurrences('-infinity', '${day(30)}')`,
+    coming_up: `coming_up('-infinity', '${day(30)}')`,
+    coming_up_by_account: `coming_up_by_account('-infinity', '${day(30)}')`,
+    account_forecast: 'account_forecast()',
+    account_projection: 'account_projection()',
+  }
+
+  it.each(Object.keys(reads))('gets nothing of mine from %s', async (fn) => {
+    const [own, other] = [await rows(pg, mine.user, reads[fn]!), await rows(pg, hers.user, reads[fn]!)]
+    expect(own.length).toBeGreaterThan(0)
+    expect(other.length).toBeGreaterThan(0)
+    expect(own.every((row) => JSON.stringify(row).includes(mine.ledger))).toBe(true)
+    expect(other.every((row) => JSON.stringify(row).includes(hers.ledger))).toBe(true)
   })
 
   it('changes nothing of mine with any command', async () => {
@@ -181,9 +213,23 @@ describe('someone else', () => {
       ],
       delete_transaction: [{ id: txn.txn.id, expected_version: 1 }],
       restore_transaction: [{ id: deleted.txn.id, expected_version: 2 }],
+      save_rule: [
+        mine.ruleArgs(),
+        mine.ruleArgs({ id: rule.id, expected_version: 1 }),
+        hers.ruleArgs({ id: rule.id, expected_version: 1 }),
+        hers.ruleArgs({ id: rule.id }),
+        hers.ruleArgs({ account_id: mine.checking }),
+        hers.ruleArgs({ category_id: mine.food }),
+        hers.ruleArgs({ kind: 'transfer', category_id: null, amount_cents: 5, to_account_id: mine.savings }),
+      ],
+      stop_rule: [{ id: rule.id, expected_version: 1 }],
+      remove_rule: [{ id: rule.id, expected_version: 1 }],
+      post_occurrence: [{ rule_id: rule.id, occurrence_date: day(0), txn_id: newId() }],
+      skip_occurrence: [{ rule_id: rule.id, occurrence_date: day(0) }],
+      unskip_occurrence: [{ rule_id: rule.id, occurrence_date: day(7) }],
     }
     // These only ever act on the caller, or answer about the caller.
-    const others = ['delete_budget_data', 'ensure_ledger', 'my_ledger_ids', 'today']
+    const others = ['delete_budget_data', 'ensure_ledger', 'my_ledger_ids', 'today', ...Object.keys(reads), 'rule_dates', 'forecast_window']
     expect([...Object.keys(attempts), ...others].sort()).toEqual((await callable()).map((f) => f.name))
 
     const records = async () => ({ ...(await everyRow(pg)), 'budget.command_log': null })
@@ -202,8 +248,8 @@ describe('someone else', () => {
   })
 
   it('is told the same about my records as about ones that do not exist', async () => {
-    const answers = async (fn: string, id: string, args: Args) => {
-      const ask = (id: string) => call<Refusal>(pg, hers.user, fn, { ...args, id, command_id: newId() })
+    const answers = async (fn: string, id: string, args: Args, key = 'id') => {
+      const ask = (id: string) => call<Refusal>(pg, hers.user, fn, { ...args, [key]: id, command_id: newId() })
       const [about, missing] = [await ask(id), await ask(newId())]
       expect(about, fn).toHaveProperty('issues')
       expect(about, fn).toEqual(missing)
@@ -215,6 +261,12 @@ describe('someone else', () => {
     await answers('save_transaction', txn.txn.id, hers.txnArgs({ expected_version: 1 }))
     await answers('delete_transaction', txn.txn.id, { expected_version: 1 })
     await answers('restore_transaction', deleted.txn.id, { expected_version: 2 })
+    await answers('save_rule', rule.id, hers.ruleArgs({ expected_version: 1 }))
+    await answers('stop_rule', rule.id, { expected_version: 1 })
+    await answers('remove_rule', rule.id, { expected_version: 1 })
+    await answers('post_occurrence', rule.id, { occurrence_date: day(0), txn_id: newId() }, 'rule_id')
+    await answers('skip_occurrence', rule.id, { occurrence_date: day(0) }, 'rule_id')
+    await answers('unskip_occurrence', rule.id, { occurrence_date: day(7) }, 'rule_id')
   })
 
   it('gets her own answer for a command id I used', async () => {

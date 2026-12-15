@@ -34,7 +34,30 @@ export type Account = { id: string; name: string; type: string; credit_limit_cen
 export type Category = { id: string; name: string; kind: string; group_name: string | null; color: string | null; archived_at: string | null; version: number }
 export type Txn = { id: string; kind: string; date: string; payee: string | null; memo: string | null; cleared: boolean; deleted_at: string | null; version: number }
 export type Line = { id: string; txn_id: string; account_id: string; category_id: string | null; amount_cents: number; memo: string | null }
-export type SavedTxn = { txn: Txn; txn_line: Line[] }
+export type SavedTxn = { txn: Txn & { rule_id: string | null; occurrence_date: string | null }; txn_line: Line[] }
+export type Rule = {
+  id: string
+  account_id: string
+  kind: string
+  to_account_id: string | null
+  category_id: string | null
+  name: string
+  payee: string | null
+  amount_cents: number
+  frequency: string
+  day_of_month: number | null
+  day_of_week: number | null
+  start_date: string
+  end_date: string | null
+  posting: string
+  removed_at: string | null
+  version: number
+}
+export type SavedRule = { recurring_rule: Rule }
+
+/** What a function that returns rows gives `user`, as JSON: dates come back as text. `fn` is the call, like `coming_up($1, $2)`. */
+export const rows = async <T = Record<string, unknown>>(pg: PGlite, user: string, fn: string, params: unknown[] = [], order = '1'): Promise<T[]> =>
+  (await read<{ row: T }>(pg, user, `select to_jsonb(t) as row from budget.${fn} t order by ${order}`, params)).map((r) => r.row)
 
 /** Someone with a ledger, two accounts and two categories, and short ways to add transactions. */
 export async function openBudget(pg: PGlite, timeZone = 'UTC') {
@@ -70,6 +93,39 @@ export async function openBudget(pg: PGlite, timeZone = 'UTC') {
   })
   const save = <T = SavedTxn>(over: Record<string, unknown> = {}) => call<T>(pg, user, 'save_transaction', txnArgs(over))
 
+  /** The arguments of a save_rule: $10 for home from checking on the 1st of each month, from today, unless told otherwise. */
+  const ruleArgs = (over: Record<string, unknown> = {}): Record<string, unknown> & { command_id: string; id: string } => ({
+    command_id: newId(),
+    ledger_id: ledger,
+    id: newId(),
+    account_id: checking,
+    kind: 'standard',
+    name: 'rent',
+    amount_cents: -1000,
+    category_id: home,
+    frequency: 'monthly',
+    day_of_month: 1,
+    start_date: day(0),
+    ...over,
+  })
+  const rule = async (over: Record<string, unknown> = {}) => (await call<SavedRule>(pg, user, 'save_rule', ruleArgs(over))).recurring_rule
+  /** A rule that falls on one date and no other. */
+  const once = (date: string, over: Record<string, unknown> = {}) => rule({ frequency: 'yearly', day_of_month: undefined, start_date: date, end_date: date, ...over })
+  const post = <T = SavedTxn>(rule_id: string, occurrence_date: string, over: Record<string, unknown> = {}) =>
+    call<T>(pg, user, 'post_occurrence', { command_id: newId(), rule_id, occurrence_date, txn_id: newId(), ...over })
+  const skip = <T = { occurrence_skip: { rule_id: string; occurrence_date: string } }>(rule_id: string, occurrence_date: string) =>
+    call<T>(pg, user, 'skip_occurrence', { command_id: newId(), rule_id, occurrence_date })
+
+  /** A row in every table a budget can fill, beyond its accounts and categories: for tests that go table by table. */
+  const oneOfEach = async () => {
+    await save()
+    await save({ kind: 'transfer', lines: [line(checking, -5), line(savings, 5)] })
+    const weekly = await rule({ name: 'pocket money', frequency: 'weekly', day_of_month: undefined, day_of_week: 1, start_date: day(-20) })
+    const [first, second] = await rows<{ occurrence_date: string }>(pg, user, 'pending_occurrences($1, $2)', [day(-20), day(0)])
+    await post(weekly.id, first!.occurrence_date)
+    await skip(weekly.id, second!.occurrence_date)
+  }
+
   /** { account name: [current balance, cleared balance] } */
   const balances = async () =>
     Object.fromEntries(
@@ -82,7 +138,7 @@ export async function openBudget(pg: PGlite, timeZone = 'UTC') {
       ).map((r) => [r.name, [r.current_cents, r.cleared_cents]]),
     )
 
-  return { user, ledger, checking, savings, food, home, account, category, line, txnArgs, save, balances }
+  return { user, ledger, checking, savings, food, home, account, category, line, txnArgs, save, balances, ruleArgs, rule, once, post, skip, oneOfEach }
 }
 
 /** Every row of every table in `budget`, plus profiles, as JSON: for checking that nothing changed. */
