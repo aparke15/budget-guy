@@ -1,5 +1,7 @@
 # Supabase sync setup
 
+> This is how the old app, at the root of the repo, syncs. The app that replaced it uses the same project and the same sign-in emails, so the [email template](#sign-in-email-template-required-for-the-installed-app) still has to be right. Its database is described in [`supabase/README.md`](../supabase/README.md).
+
 Phase 1 keeps the app local-first. Local storage stays primary, auth is optional, and cloud sync only stores the latest persisted snapshot as a single blob per signed-in user.
 
 ## Required env vars

@@ -1,5 +1,5 @@
 {
-  // For everything in apps/, packages/ and supabase/. The current app at the root has its own
+  // For everything in apps/, packages/ and supabase/. The old app at the root has its own
   // tsconfig.app.json, which stays as it is until that app is retired.
   //
   // Code that runs in a browser also sets: "lib": ["ES2023", "DOM", "DOM.Iterable"].
