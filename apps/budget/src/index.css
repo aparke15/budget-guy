@@ -1,3 +1,4 @@
 @import 'tailwindcss';
 @import '@kit/theme/tokens.css';
 @import '@kit/ui/styles.css';
+@import '@kit/auth/styles.css';

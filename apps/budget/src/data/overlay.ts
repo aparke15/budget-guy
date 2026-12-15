@@ -1,0 +1,94 @@
+import { toTransaction } from './commands.ts'
+import type { Entry } from './device.ts'
+import type { RegisterRow, Rows, Snapshot, Transaction } from './rows.ts'
+
+/*
+ * What a screen shows: what the server said last, with this device's own changes laid over it.
+ *
+ * The saved copy is never edited. So a refused change needs no undoing, and after a restart the same
+ * two parts give the same screen. Only records are laid over. Balances and other worked-out numbers
+ * stay as the server last gave them (docs/adr/0001).
+ */
+
+/** `waiting` marks a change the server hasn't confirmed. */
+export type Shown<T> = T & { waiting?: boolean }
+
+/**
+ * The changes that something read at `asOf` may not have in it. `savedAt` is when the answer arrived,
+ * so the server had the change before then, and a read that began in the same millisecond has it too.
+ */
+const missingFrom = (asOf: number, entries: Entry[]): Entry[] =>
+  entries.filter((e) => e.state === 'waiting' || (e.state === 'saved' && (e.savedAt ?? 0) > asOf))
+
+/**
+ * Lays each change over its record, unless the record is already at that version or later: then the
+ * change got there and only its reply was lost, or someone else's came first and this one is about
+ * to be refused.
+ */
+function lay<T extends { id: string; version: number }>(
+  records: Map<string, Shown<T>>,
+  entries: Entry[],
+  pick: (rows: Rows) => T | undefined,
+): void {
+  for (const entry of entries) {
+    const changed = pick(entry.rows)
+    if (!changed || (records.get(changed.id)?.version ?? 0) >= changed.version) continue
+    records.set(changed.id, entry.state === 'waiting' ? { ...changed, waiting: true } : changed)
+  }
+}
+
+/** A list of records with this device's changes to them. New ones come last. */
+export function withChanges<T extends { id: string; version: number }>(
+  { asOf, rows }: Snapshot<T>,
+  entries: Entry[],
+  pick: (rows: Rows) => T | undefined,
+): Shown<T>[] {
+  const records = new Map<string, Shown<T>>(rows.map((row) => [row.id, row]))
+  lay(records, missingFrom(asOf, entries), pick)
+  return [...records.values()]
+}
+
+/** Newest first, the way the database orders a register. An opening balance is the oldest of its day. */
+function newestFirst(a: Transaction, b: Transaction): number {
+  if (a.date !== b.date) return a.date < b.date ? 1 : -1
+  if ((a.kind === 'opening') !== (b.kind === 'opening')) return a.kind === 'opening' ? 1 : -1
+  return a.id < b.id ? 1 : -1
+}
+
+export type ShownRegisterRow = Omit<RegisterRow, 'transaction'> & { transaction: Shown<Transaction> }
+
+/**
+ * An account's register with this device's changes. A changed row has no balance until the server
+ * has worked it out. `complete` says whether the pages go back to the account's first transaction.
+ */
+export function registerWithChanges(
+  pages: Snapshot<RegisterRow>[],
+  complete: boolean,
+  accountId: string,
+  entries: Entry[],
+): ShownRegisterRow[] {
+  const read = pages.flatMap((page) => page.rows)
+  const rows = new Map(read.map((row) => [row.transaction.id, row]))
+  const oldest = read.at(-1)?.transaction
+
+  const transactions = new Map<string, Shown<Transaction>>(read.map((row) => [row.transaction.id, row.transaction]))
+  lay(transactions, missingFrom(Math.min(...pages.map((page) => page.asOf)), entries), toTransaction)
+
+  return [...transactions.values()]
+    .flatMap((transaction): ShownRegisterRow[] => {
+      const row = rows.get(transaction.id)
+      if (row?.transaction === transaction) return [row]
+
+      const lines = transaction.lines.filter((line) => line.account_id === accountId)
+      if (transaction.deleted_at !== null || lines.length === 0) return []
+      // Further back than what's loaded. It shows up in its place once that is.
+      if (!complete && oldest && newestFirst(transaction, oldest) > 0) return []
+      return [{ amount_cents: lines.reduce((sum, line) => sum + line.amount_cents, 0), balance_cents: null, position: null, transaction }]
+    })
+    .sort((a, b) => newestFirst(a.transaction, b.transaction))
+}
+
+/** The accounts whose balance, read at `asOf`, doesn't have all of this device's changes in it. */
+export function accountsChangedSince(asOf: number, entries: Entry[]): Set<string> {
+  return new Set(missingFrom(asOf, entries).flatMap((entry) => entry.rows.txn_line?.map((line) => line.account_id) ?? []))
+}

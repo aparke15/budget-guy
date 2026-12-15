@@ -11,7 +11,8 @@ const VARIANTS = {
 
 const SIZES = {
   sm: 'min-h-11 px-3 text-sm',
-  md: 'min-h-12 px-4 text-base',
+  // Not text-base: the theme has a color called base, so that would set the text color too.
+  md: 'min-h-12 px-4 text-[1rem]/6',
   lg: 'min-h-16 px-5 text-xl',
 }
 

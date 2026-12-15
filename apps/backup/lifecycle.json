@@ -1,0 +1,22 @@
+{
+  "rules": [
+    {
+      "id": "keep 30 daily copies",
+      "enabled": true,
+      "conditions": { "prefix": "daily/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 2592000 } }
+    },
+    {
+      "id": "keep 12 monthly copies",
+      "enabled": true,
+      "conditions": { "prefix": "monthly/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 31536000 } }
+    },
+    {
+      "id": "drop uploads that never finished",
+      "enabled": true,
+      "conditions": { "prefix": "" },
+      "abortMultipartUploadsTransition": { "condition": { "type": "Age", "maxAge": 86400 } }
+    }
+  ]
+}

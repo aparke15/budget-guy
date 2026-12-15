@@ -139,6 +139,8 @@ The API only serves the schemas listed in the project's API settings, so `budget
 
 `budget.export_all()` returns every row as JSON and `budget.restore_all(payload)` loads that into an empty database. Only `service_role` can run them.
 
+[The nightly backup](../apps/backup) stores an export in R2 every night, and its README says how to get a copy back.
+
 To restore into a new project:
 
 1. Apply the migrations up to the backup's `schema_version`, and no further.
