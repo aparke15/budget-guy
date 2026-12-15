@@ -6,12 +6,13 @@ import { Trouble, type Server } from './server.ts'
 
 /** Raise this when the shape of a saved query changes. Older copies are dropped and read again. */
 const CACHE_VERSION = 1
-const SAVE_EVERY_MS = 1_000
 const KEEP_SAVED_MS = 30 * 86_400_000
 
-interface SavedQueries {
+interface SavedQuery {
   version: number
-  queries: { key: readonly unknown[]; data: unknown; updatedAt: number }[]
+  key: readonly unknown[]
+  data: unknown
+  updatedAt: number
 }
 
 /** One person's budget, open on this device: the saved copy of the server's data, and the outbox. */
@@ -55,28 +56,11 @@ export async function openBudget({
     onCleared: cleared,
   })
 
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const save = () => {
-    timer = undefined
-    const saved: SavedQueries = {
-      version: CACHE_VERSION,
-      // By what they hold, not by their status: a read that failed still has the last good answer.
-      queries: queries
-        .getQueryCache()
-        .getAll()
-        .filter((query) => query.state.data !== undefined)
-        .map((query) => ({ key: query.queryKey, data: query.state.data, updatedAt: query.state.dataUpdatedAt })),
-    }
-    // It's only a copy. Without it the next visit reads from the server.
-    device.use((db) => db.put('cache', saved, 'queries')).catch(() => undefined)
-  }
-
   let closed = false
   let stopWatching = () => undefined as void
   function close(): void {
     if (closed) return
     closed = true
-    clearTimeout(timer)
     stopWatching()
     outbox.close()
     device.close()
@@ -84,9 +68,8 @@ export async function openBudget({
   }
 
   try {
-    const saved = (await device.use((db) => db.get('cache', 'queries'))) as SavedQueries | undefined
-    if (saved?.version === CACHE_VERSION) {
-      for (const { key, data, updatedAt } of saved.queries) queries.setQueryData(key, data, { updatedAt })
+    for (const { version, key, data, updatedAt } of (await device.use((db) => db.getAll('cache'))) as SavedQuery[]) {
+      if (version === CACHE_VERSION) queries.setQueryData(key, data, { updatedAt })
     }
     await outbox.forgetSavedUntil(Math.max(oldestRead(queries), Date.now() - KEEP_SAVED_MS))
     await outbox.start()
@@ -96,16 +79,22 @@ export async function openBudget({
   }
   if (closed) return { server, queries, outbox, close }
 
+  // Each answer is saved as it arrives: the app can be closed at any moment, and iOS ends it without
+  // a word.
   const unsubscribe = queries.getQueryCache().subscribe((event) => {
-    if (event.type === 'updated' && event.action.type === 'success') timer ??= setTimeout(save, SAVE_EVERY_MS)
+    if (event.type !== 'updated' || event.action.type !== 'success') return
+    const { query } = event
+    const saved: SavedQuery = {
+      version: CACHE_VERSION,
+      key: query.queryKey,
+      data: query.state.data,
+      updatedAt: query.state.dataUpdatedAt,
+    }
+    // It's only a copy. Without it the next visit reads from the server.
+    device.use((db) => db.put('cache', saved, query.queryHash)).catch(() => undefined)
   })
   const wake = () => {
     if (document.visibilityState === 'visible') void outbox.flush()
-    else if (timer) {
-      // iOS may end the app without another word.
-      clearTimeout(timer)
-      save()
-    }
   }
   if (typeof window !== 'undefined') {
     window.addEventListener('online', outbox.flush)

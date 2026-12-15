@@ -92,8 +92,7 @@ it('opens without a connection, keeps what is added, and sends it later', async 
   open()
   await screen.findByText('balance: $100.00')
   await screen.findByText(/^opening/)
-  // The copy for next time is written a moment after a read.
-  await new Promise((resolve) => setTimeout(resolve, 1200))
+  // Closed as soon as everything shows.
   cleanup()
 
   const offline = testServer(pg, userId)

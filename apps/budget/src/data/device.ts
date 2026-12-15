@@ -35,8 +35,8 @@ export type NewEntry = Omit<Entry, 'seq'>
 
 interface Schema extends DBSchema {
   entries: { key: number; value: Entry }
-  /** One value: the saved queries. */
-  cache: { key: 'queries'; value: unknown }
+  /** What each query last read, by the query's hash. */
+  cache: { key: string; value: unknown }
 }
 
 type Database = IDBPDatabase<Schema>
