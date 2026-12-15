@@ -23,3 +23,27 @@ export async function addCategory(page: Page, select: ReturnType<Page['getByLabe
   await form.getByRole('button', { name: 'save' }).click()
   await expect(form).toBeHidden()
 }
+
+/**
+ * Waits until this device has saved its own copy of something the app reads, named by the start of
+ * its query key. That the server was asked isn't enough: the answer still has to arrive.
+ */
+export async function copied(page: Page, what: string) {
+  const isSaved = () =>
+    page.evaluate(async (what) => {
+      const done = <T>(request: IDBRequest<T>) =>
+        new Promise<T>((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error!)
+        })
+      for (const { name } of await indexedDB.databases()) {
+        if (!name?.startsWith('budget:')) continue
+        const db = await done(indexedDB.open(name))
+        const keys = await done(db.transaction('cache').objectStore('cache').getAllKeys())
+        db.close()
+        if (keys.some((key) => String(key).startsWith(`["${what}"`))) return true
+      }
+      return false
+    }, what)
+  await expect.poll(isSaved, `a saved copy of "${what}"`).toBe(true)
+}

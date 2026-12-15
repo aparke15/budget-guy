@@ -13,13 +13,12 @@ import { looksRight } from './looks.ts'
 // The themes are data in @kit/theme. Read here as data too, so a new theme is covered without an edit.
 const themes = JSON.parse(readFileSync(new URL('../../../packages/theme/src/themes.json', import.meta.url), 'utf8')) as { id: string }[]
 
-type App = { open(path?: string): Promise<void>; tab(name: string): ReturnType<Page['getByRole']> }
+type App = { open(path?: string): Promise<void>; goTo(name: string): Promise<void> }
 
 async function everyTab(page: Page, app: App, theme: string) {
   await app.open()
   for (const { name } of TABS) {
-    await app.tab(name).click()
-    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    await app.goTo(name)
     await looksRight(page, `${theme}, ${name}`)
   }
   // The sheet covers the screen, so it's a screen of its own.

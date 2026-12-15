@@ -31,7 +31,7 @@ test('plans a month, follows what is spent, and reads it offline', async ({ page
   await app.open('/more/categories')
   await addCategory(page, 'groceries')
   await addCategory(page, 'pay', { kind: 'income' })
-  await app.tab('plan').click()
+  await app.goTo('plan')
 
   // The answer gets lost on the way back, so it's sent again, and still sets each amount once.
   problems.expectSome()
@@ -74,7 +74,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await spend(page, 'a-category-with-a-name-that-has-no-spaces-in-it-at-all', '88888888888.88')
       await spend(page, 'groceries', '25')
 
-      await app.tab('plan').click()
+      await app.goTo('plan')
       await page.getByRole('button', { name: /^groceries/ }).click()
       const form = page.getByRole('dialog', { name: /^plan for/ })
       const field = form.getByLabel('groceries')

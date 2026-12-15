@@ -25,7 +25,7 @@ test('adds a recurring rule to an account, and reads it offline', async ({ page,
   await context.setOffline(true)
   await page.reload()
   await expect(rent).toBeVisible()
-  await app.tab('more').click()
+  await app.goTo('more')
   await page.getByRole('link', { name: 'recurring rules' }).click()
   await expect(page.getByRole('region', { name: 'everyday' }).getByRole('button', { name: /^rent/ })).toBeVisible()
 })
