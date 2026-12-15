@@ -4,15 +4,20 @@ import { Link } from 'react-router'
 import { AccountSheet } from '../accounts/account-sheet.tsx'
 import { ACCOUNT_TYPES } from '../accounts/types.ts'
 import { Amount } from '../amount.tsx'
-import { useAccounts, useBalances } from '../data/hooks.ts'
+import { useAccounts, useBalances, useLedger, usePending } from '../data/hooks.ts'
 import type { Shown } from '../data/overlay.ts'
 import type { Account, Balance } from '../data/rows.ts'
+import { touches } from '../data/schedule.ts'
+import { todayIn } from '../dates.ts'
 import { Freshness, Late } from '../freshness.tsx'
 import { Empty, Screen } from './screen.tsx'
 
 export function Accounts() {
   const accounts = useAccounts()
   const balances = useBalances()
+  const pending = usePending()
+  const today = todayIn(useLedger().time_zone)
+  const overdue = pending.data?.filter(({ occurrence_date }) => occurrence_date < today) ?? []
   const [adding, setAdding] = useState(false)
   const inUse = accounts.data?.filter((account) => account.archived_at === null) ?? []
   const archived = accounts.data?.filter((account) => account.archived_at !== null) ?? []
@@ -20,7 +25,7 @@ export function Accounts() {
     <ul className="flex flex-col gap-2">
       {some.map((account) => (
         <li key={account.id}>
-          <AccountRow account={account} balance={balances.data?.get(account.id)} />
+          <AccountRow account={account} balance={balances.data?.get(account.id)} overdue={overdue.filter((one) => touches(one, account.id)).length} />
         </li>
       ))}
     </ul>
@@ -35,7 +40,7 @@ export function Accounts() {
         </Button>
       }
     >
-      <Freshness reads={[accounts, balances]} />
+      <Freshness reads={[accounts, balances, pending]} />
       {accounts.data?.length === 0 && <Empty>add the accounts you use day to day, such as checking and a credit card.</Empty>}
       {list(inUse)}
       {archived.length > 0 && (
@@ -49,7 +54,7 @@ export function Accounts() {
   )
 }
 
-function AccountRow({ account, balance }: { account: Shown<Account>; balance: (Balance & { outdated: boolean }) | undefined }) {
+function AccountRow({ account, balance, overdue }: { account: Shown<Account>; balance: (Balance & { outdated: boolean }) | undefined; overdue: number }) {
   return (
     <Link
       to={`/accounts/${account.id}`}
@@ -57,7 +62,10 @@ function AccountRow({ account, balance }: { account: Shown<Account>; balance: (B
     >
       <span className="min-w-0 flex-1">
         <span className="block font-semibold break-words">{account.name}</span>
-        <span className="block text-sm text-dim">{ACCOUNT_TYPES[account.type]}</span>
+        <span className="block text-sm text-dim">
+          {ACCOUNT_TYPES[account.type]}
+          {overdue > 0 && ` · ${overdue} overdue`}
+        </span>
       </span>
       <span className="flex flex-col items-end">
         {balance && <Amount cents={balance.current_cents} className="font-semibold" />}

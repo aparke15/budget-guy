@@ -11,6 +11,9 @@ export function todayIn(timeZone: string, now = new Date()): string {
 }
 
 const DAY_MS = 86_400_000
+
+export const addDays = (date: string, days: number): string => new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10)
+
 const DAYS: Record<number, string> = { [-1]: 'yesterday', 0: 'today', 1: 'tomorrow' }
 
 /** A date to read, such as "today" or "fri, dec 18", with the year when it isn't this one. */

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { saveTransaction, toTransaction } from './commands.ts'
+import { deleteTransaction, postOccurrence, removeRule, saveRule, saveTransaction, skipOccurrence, stopRule, toTransaction, unskipOccurrence, type Command } from './commands.ts'
 import type { Entry } from './device.ts'
-import { accountsChangedSince, registerWithChanges, withChanges } from './overlay.ts'
-import type { RegisterRow, Rows, Snapshot, Transaction } from './rows.ts'
+import { accountsChangedSince, pendingWithChanges, projectionsChangedSince, registerWithChanges, skipsWithChanges, withChanges } from './overlay.ts'
+import type { Occurrence, RecurringRule, RegisterRow, Rows, Snapshot, Transaction } from './rows.ts'
 
 const CHECKING = 'checking'
 const READ_AT = 1000
@@ -59,5 +59,53 @@ describe('a change laid over what was read', () => {
   it('adds a new record after the others', () => {
     const rows = withChanges({ asOf: READ_AT, rows: [{ id: 'a', version: 1 }] }, [entry(lunch)], (r: Rows) => r.txn && { id: r.txn.id, version: 1 })
     expect(rows).toEqual([{ id: 'a', version: 1 }, { id: lunch.id, version: 1, waiting: true }])
+  })
+})
+
+describe('what is pending, with this device\'s changes', () => {
+  const rent = saveRule('ledger', {
+    ...{ account_id: CHECKING, kind: 'standard', name: 'rent', category_id: 'home', amount_cents: -100 },
+    ...{ frequency: 'monthly', day_of_month: 1, start_date: '2026-01-01' },
+  }).rows.recurring_rule!
+  const on = (occurrence_date: string): Occurrence => {
+    const { id: rule_id, kind, name, payee, account_id, to_account_id, category_id, amount_cents, posting } = rent
+    return { rule_id, occurrence_date, kind, name, payee, account_id, to_account_id, category_id, amount_cents, posting }
+  }
+  const [november, december, january] = [on('2026-11-01'), on('2026-12-01'), on('2027-01-01')]
+  const sent = (...commands: Command[]): Entry[] =>
+    commands.map(({ name, args, rows }, seq) => ({ seq, id: String(seq), name, args, record: '', rows, madeAt: 0, state: 'waiting' }))
+  const dates = (...commands: Command[]) =>
+    pendingWithChanges({ asOf: READ_AT, rows: [november, december, january] }, sent(...commands)).map((row) => row.occurrence_date)
+  const edited = (change: Partial<RecurringRule>) => saveRule('ledger', { ...rent, ...change }, rent)
+
+  it('leaves out what was posted or skipped, until that is undone', () => {
+    const post = postOccurrence('ledger', november, { date: '2026-11-03', amount_cents: -90 })
+    expect(dates(post)).toEqual(['2026-12-01', '2027-01-01'])
+    expect(dates(post, skipOccurrence(december))).toEqual(['2027-01-01'])
+    expect(dates(post, deleteTransaction(toTransaction(post.rows)!))).toHaveLength(3)
+    expect(dates(skipOccurrence(december), unskipOccurrence(december))).toHaveLength(3)
+  })
+
+  it('follows changes to the rule', () => {
+    expect(dates(removeRule(rent))).toEqual([])
+    expect(dates(stopRule(rent, '2026-12-15'))).toEqual(['2026-11-01', '2026-12-01'])
+    expect(dates(edited({ start_date: '2027-01-01' }))).toEqual(['2027-01-01'])
+    // The new dates come from the server.
+    expect(dates(edited({ day_of_month: 5 }))).toEqual([])
+    const [first] = pendingWithChanges({ asOf: READ_AT, rows: [november] }, sent(edited({ amount_cents: -120, account_id: 'joint' })))
+    expect(first).toEqual({ ...november, amount_cents: -120, account_id: 'joint' })
+  })
+
+  it('knows which projections are missing something', () => {
+    const changed = (...commands: Command[]) => [...projectionsChangedSince(READ_AT, sent(...commands), [rent])]
+    expect(changed()).toEqual([])
+    expect(changed(skipOccurrence(december))).toEqual([CHECKING])
+    expect(changed(edited({ kind: 'transfer', to_account_id: 'savings' }))).toEqual([CHECKING, 'savings'])
+  })
+
+  it('adds and takes away what was skipped', () => {
+    const skips = (...commands: Command[]) => skipsWithChanges({ asOf: READ_AT, rows: [{ rule_id: rent.id, occurrence_date: '2026-11-01' }] }, sent(...commands)).map((skip) => skip.occurrence_date)
+    expect(skips(skipOccurrence(december))).toEqual(['2026-11-01', '2026-12-01'])
+    expect(skips(skipOccurrence(december), unskipOccurrence(december), unskipOccurrence(november))).toEqual([])
   })
 })

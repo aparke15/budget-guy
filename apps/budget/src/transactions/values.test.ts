@@ -20,7 +20,7 @@ const transaction = (kind: TxnKind, lines: [account: string, category: string | 
   payee: 'shop',
   memo: null,
   cleared: true,
-  deleted_at: null,
+  rule_id: null, occurrence_date: null, deleted_at: null,
   version: 1,
   updated_at: '',
   lines: lines.map(([account_id, category_id, amount_cents], n) => ({

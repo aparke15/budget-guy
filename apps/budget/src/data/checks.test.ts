@@ -1,7 +1,8 @@
 import type { PGlite } from '@kit/testing'
 import { beforeAll, expect, it } from 'vitest'
-import { checkAccount, checkCategory, checkRule, checkTransaction } from './checks.ts'
+import { checkAccount, checkCategory, checkPost, checkRule, checkTransaction } from './checks.ts'
 import {
+  postOccurrence,
   saveAccount,
   saveCategory,
   saveRule,
@@ -9,6 +10,7 @@ import {
   type AccountInput,
   type CategoryInput,
   type Command,
+  type PostInput,
   type RuleInput,
   type TransactionInput,
 } from './commands.ts'
@@ -159,4 +161,34 @@ it('checks a recurring rule the way the server does', async () => {
   }
   // The database can't even read this one as a date.
   expect(checkRule({ ...good, start_date: '' })).toMatchObject([{ path: ['start_date'] }])
+})
+
+it('checks a posted occurrence the way the server does', async () => {
+  const account_id = (await made(saveAccount(ledgerId, { name: 'five', type: 'checking' }))).account!.id
+  const to_account_id = (await made(saveAccount(ledgerId, { name: 'six', type: 'savings' }))).account!.id
+  const category_id = (await made(saveCategory(ledgerId, { name: 'for posting', kind: 'expense' }))).category!.id
+  const rule = { account_id, frequency: 'monthly', day_of_month: 1, start_date: '2026-01-01' } as const
+  await made(saveRule(ledgerId, { ...rule, kind: 'standard', name: 'the flat', category_id, amount_cents: -100 }))
+  await made(saveRule(ledgerId, { ...rule, kind: 'transfer', name: 'to savings', to_account_id, amount_cents: 100 }))
+
+  const pending = await server.pending(ledgerId, '2026-12-31')
+  const rent = pending.filter(({ name }) => name === 'the flat')
+  const moves = pending.filter(({ name }) => name === 'to savings')
+  expect([rent.length, moves.length]).toEqual([12, 12])
+  const cases: [typeof rent, PostInput, boolean][] = [
+    [rent, { amount_cents: -95, date: '2026-12-03' }, true],
+    [rent, { amount_cents: 100, date: '2026-12-03' }, true],
+    [moves, { amount_cents: 95, date: '2026-12-03' }, true],
+    [rent, { amount_cents: 0, date: '2026-12-03' }, false],
+    [rent, { amount_cents: -10_000_000_000_001, date: '2026-12-03' }, false],
+    [moves, { amount_cents: -95, date: '2026-12-03' }, false],
+    [rent, { amount_cents: -95, date: '3000-01-01' }, false],
+  ]
+  for (const [some, input, isFine] of cases) {
+    const occurrence = some.pop()!
+    const found = checkPost(occurrence, input)
+    expect(found, JSON.stringify(input)).toEqual(await refusal(postOccurrence(ledgerId, occurrence, input)))
+    expect(found.length === 0).toBe(isFine)
+  }
+  expect(checkPost(rent[0]!, { amount_cents: -95, date: '' })).toMatchObject([{ path: ['date'] }])
 })

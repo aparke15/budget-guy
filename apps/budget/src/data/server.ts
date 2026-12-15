@@ -1,9 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { RecordTable } from './commands.ts'
-import type { Account, Balance, Category, Issue, Ledger, Line, RecurringRule, RegisterRow, Rows, Txn } from './rows.ts'
+import type { Account, Balance, Category, Issue, Ledger, Line, Occurrence, OccurrenceSkip, Projection, RecurringRule, RegisterRow, Rows, Txn } from './rows.ts'
 
 /** The most register rows read at a time. Their transactions are then asked for by id, in the URL. */
 export const REGISTER_PAGE = 100
+/** The most pending or skipped occurrences read, the latest first. A weekly rule takes ten years to miss as many. */
+export const OCCURRENCES_READ = 500
 
 const TIMEOUT_MS = 15_000
 
@@ -18,6 +20,12 @@ export interface Server {
   balances(ledgerId: string): Promise<Balance[]>
   /** Every recurring rule that wasn't removed. */
   rules(ledgerId: string): Promise<RecurringRule[]>
+  /** What is pending up to a date, the overdue ones included, latest first. */
+  pending(ledgerId: string, through: string): Promise<Occurrence[]>
+  /** What was skipped, latest first. */
+  skips(ledgerId: string): Promise<OccurrenceSkip[]>
+  /** Each account's next 30 days. */
+  projections(ledgerId: string): Promise<Projection[]>
   /** An account's newest transactions first, from below a position. */
   register(accountId: string, below: number | null): Promise<RegisterRow[]>
   /** A record's version now, or null if it's gone. */
@@ -100,6 +108,24 @@ export function supabaseServer(client: SupabaseClient, userId: string): Server {
       ask((db) => db.from('account_balance').select('account_id, current_cents, cleared_cents').eq('ledger_id', ledgerId)),
     rules: (ledgerId) =>
       ask((db) => db.from('recurring_rule').select('*').eq('ledger_id', ledgerId).is('removed_at', null).order('name').order('id')),
+    pending: (ledgerId, to_date) =>
+      ask((db) =>
+        db
+          .rpc('pending_occurrences', { from_date: '-infinity', to_date })
+          .eq('ledger_id', ledgerId)
+          .order('occurrence_date', { ascending: false })
+          .limit(OCCURRENCES_READ),
+      ),
+    skips: (ledgerId) =>
+      ask((db) =>
+        db
+          .from('occurrence_skip')
+          .select('rule_id, occurrence_date')
+          .eq('ledger_id', ledgerId)
+          .order('occurrence_date', { ascending: false })
+          .limit(OCCURRENCES_READ),
+      ),
+    projections: (ledgerId) => ask((db) => db.rpc('account_projection', { days: 30 }).eq('ledger_id', ledgerId)),
     register: async (accountId, below) => {
       const rows = await ask<{ txn_id: string; amount_cents: number; balance_cents: number; position: number }[]>((db) => {
         const all = db.from('account_register').select('txn_id, amount_cents, balance_cents, position').eq('account_id', accountId)

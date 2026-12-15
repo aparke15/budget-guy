@@ -1,6 +1,7 @@
-import { toTransaction } from './commands.ts'
+import { occurrenceKey, toTransaction } from './commands.ts'
 import type { Entry } from './device.ts'
-import type { RegisterRow, Rows, Snapshot, Transaction } from './rows.ts'
+import type { Occurrence, OccurrenceSkip, RecurringRule, RegisterRow, Rows, Snapshot, Transaction } from './rows.ts'
+import { nextOn } from './schedule.ts'
 
 /*
  * What a screen shows: what the server said last, with this device's own changes laid over it.
@@ -91,4 +92,49 @@ export function registerWithChanges(
 /** The accounts whose balance, read at `asOf`, doesn't have all of this device's changes in it. */
 export function accountsChangedSince(asOf: number, entries: Entry[]): Set<string> {
   return new Set(missingFrom(asOf, entries).flatMap((entry) => entry.rows.txn_line?.map((line) => line.account_id) ?? []))
+}
+
+/** The accounts whose projection, read at `asOf`, doesn't have all of this device's changes in it. */
+export function projectionsChangedSince(asOf: number, entries: Entry[], rules: RecurringRule[]): Set<string> {
+  const changed = accountsChangedSince(asOf, entries)
+  for (const { rows } of missingFrom(asOf, entries)) {
+    const skip = rows.occurrence_skip ?? rows.deleted_occurrence_skip
+    const rule = rows.recurring_rule ?? (skip && rules.find(({ id }) => id === skip.rule_id))
+    for (const id of [rule?.account_id, rule?.to_account_id]) if (id) changed.add(id)
+  }
+  return changed
+}
+
+/**
+ * What is pending, without what this device posted or skipped, and with its changes to the rules.
+ * Dates that a change adds aren't here until the server has worked them out.
+ */
+export function pendingWithChanges({ asOf, rows: read }: Snapshot<Occurrence>, entries: Entry[]): Occurrence[] {
+  const done = new Set<string>()
+  const rules = new Map<string, RecurringRule>()
+  for (const { rows } of missingFrom(asOf, entries)) {
+    const { txn, occurrence_skip: skip, deleted_occurrence_skip: unskip, recurring_rule: rule } = rows
+    if (txn?.rule_id) done[txn.deleted_at === null ? 'add' : 'delete'](occurrenceKey(txn))
+    if (skip) done.add(occurrenceKey(skip))
+    if (unskip) done.delete(occurrenceKey(unskip))
+    if (rule) rules.set(rule.id, rule)
+  }
+  return read.flatMap((row) => {
+    if (done.has(occurrenceKey(row))) return []
+    const rule = rules.get(row.rule_id)
+    if (!rule) return [row]
+    if (rule.removed_at !== null || nextOn(rule, row.occurrence_date) !== row.occurrence_date) return []
+    const { kind, name, payee, account_id, to_account_id, category_id, amount_cents, posting } = rule
+    return [{ ...row, kind, name, payee, account_id, to_account_id, category_id, amount_cents, posting }]
+  })
+}
+
+/** What was skipped, with this device's changes. */
+export function skipsWithChanges({ asOf, rows: read }: Snapshot<OccurrenceSkip>, entries: Entry[]): OccurrenceSkip[] {
+  const skips = new Map(read.map((row) => [occurrenceKey(row), row]))
+  for (const { rows } of missingFrom(asOf, entries)) {
+    if (rows.occurrence_skip) skips.set(occurrenceKey(rows.occurrence_skip), rows.occurrence_skip)
+    if (rows.deleted_occurrence_skip) skips.delete(occurrenceKey(rows.deleted_occurrence_skip))
+  }
+  return [...skips.values()]
 }

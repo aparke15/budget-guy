@@ -1,5 +1,5 @@
-import type { AccountInput, CategoryInput, RuleInput, TransactionInput } from './commands.ts'
-import type { Category, Issue } from './rows.ts'
+import type { AccountInput, CategoryInput, PostInput, RuleInput, TransactionInput } from './commands.ts'
+import type { Category, Issue, Occurrence } from './rows.ts'
 
 /*
  * What the server would refuse, found before a change is sent. A form can then say so at once. And
@@ -121,4 +121,12 @@ export function checkRule(input: RuleInput): Issue[] {
       [end !== null && !isDate(end), 'pick the date this rule ends, or leave it out.'],
     ),
   ]
+}
+
+/** Everything but whether the occurrence is still pending. */
+export function checkPost({ kind }: Pick<Occurrence, 'kind'>, { amount_cents: cents, date }: PostInput): Issue[] {
+  if (cents === 0) return [issue('a transaction needs an amount.', 'amount_cents')]
+  if (Math.abs(cents) > MOST_CENTS) return [issue('amounts must be at most 100 billion.', 'amount_cents')]
+  if (kind === 'transfer' && cents < 0) return [issue('a transfer needs an amount above zero.', 'amount_cents')]
+  return isDate(date) ? [] : [issue('pick a date for this transaction.', 'date')]
 }
