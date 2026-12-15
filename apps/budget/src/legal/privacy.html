@@ -15,28 +15,84 @@
       <p class="dim">Last updated %UPDATED%</p>
 
       <p>
-        This version of budget guy is an early preview. It has no accounts or sign-in yet, and there is nowhere to
-        enter financial information.
+        budget guy needs an account before it shows or stores anything. This page says what signing in stores, where
+        it goes, and how to delete it.
+      </p>
+      <p>
+        This version is an early preview. It has sign-in, and no screens for entering a budget yet. This page will be
+        updated before it has them.
       </p>
 
-      <h2>What we store</h2>
+      <h2>Your account</h2>
+      <p>You sign in with a code sent to your email address, or with Google. There is no password.</p>
+      <ul>
+        <li>
+          <strong>With an email code,</strong> we store your email address. The code is sent to that address and works
+          once.
+        </li>
+        <li>
+          <strong>With Google,</strong> Google tells us your email address, your name, the address of your profile
+          picture and the ID of your Google account, and we store them with your account. We only use the email
+          address. We never see your Google password, and we get no access to your Google account.
+        </li>
+      </ul>
       <p>
-        Nothing on our side. The theme you pick is saved in your browser, along with a copy of the app so it opens
-        offline. Clearing this site's data in your browser removes both.
+        With your account we also keep when it was made and when you last signed in, and a record of each device that
+        is signed in: when it signed in, its IP address and which browser it was. That record is how a sign-in can be
+        ended.
+      </p>
+      <p>
+        The same account signs you in to other apps from the same developer. They share the account and nothing else:
+        each app keeps what you enter in it to itself.
       </p>
 
-      <h2>Service providers</h2>
+      <h2>On your device</h2>
+      <p>The browser, or the app on your home screen, keeps:</p>
+      <ul>
+        <li>your sign-in, so you stay signed in and the app opens without a connection;</li>
+        <li>your email address and account ID, so the app knows whose data is on the device;</li>
+        <li>the theme you pick;</li>
+        <li>a copy of the app itself, so it opens offline.</li>
+      </ul>
       <p>
-        Cloudflare hosts the app. It handles your IP address and browser details to serve it and keep it secure, and may
-        keep them in its logs for a short time.
+        Signing out removes everything except the theme and the copy of the app. Clearing this site's data in your
+        browser removes those too. There are no cookies of ours, and no analytics, advertising or tracking.
       </p>
-      <p>We don't use analytics, advertising or tracking.</p>
+
+      <h2>Where it goes</h2>
+      <ul>
+        <li>
+          <strong>Supabase</strong> runs the database and the sign-in. Your account, and everything described under
+          “Your account”, is stored there. It also sends the email with your code, through an email delivery service.
+        </li>
+        <li>
+          <strong>Cloudflare</strong> hosts the app. It handles your IP address and browser details to serve it and
+          keep it secure, and may keep them in its logs for a short time. Where the sign-in screen runs a check that
+          you are a person before it emails a code, that check is Cloudflare Turnstile, which looks at your browser and
+          device to decide.
+        </li>
+        <li>
+          <strong>Google</strong> is involved only if you choose to sign in with it. Where the sign-in screen shows
+          Google's button, your browser loads that button from Google, which tells Google that you opened this page.
+        </li>
+      </ul>
+      <p>We don't sell or share what we store, and nobody else is sent any of it.</p>
+
+      <h2>Deleting it</h2>
+      <p>
+        In the app, open <strong>more</strong> and choose <strong>delete account</strong>. That deletes your account
+        and everything stored under it, straight away, in this app and in every other app you sign in to with the same
+        account. It can't be undone. Backups kept by the database host can hold a copy for a short time longer, until
+        they expire.
+      </p>
+      <p>
+        <strong>Sign out</strong>, in the same place, removes your sign-in and your data from the device you are using
+        and leaves your account as it is.
+      </p>
+      <p>If you can't sign in and want your account deleted, write to the address below from the account's email address.</p>
 
       <h2>Changes</h2>
-      <p>
-        This policy will be rewritten before the app has accounts or stores anything you enter. The date at the top shows
-        when it last changed.
-      </p>
+      <p>The date at the top shows when this policy last changed.</p>
 
       <h2>Contact</h2>
       <p>Questions about your privacy: %CONTACT%.</p>
