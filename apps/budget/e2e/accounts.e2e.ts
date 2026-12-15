@@ -1,7 +1,8 @@
 import { expect, test } from './fixtures.ts'
 import { looksRight } from './looks.ts'
+import { copied } from './steps.ts'
 
-test('adds an account, and opens it for the first time offline', async ({ page, context, app, person, problems }) => {
+test('adds an account, and opens it for the first time offline', async ({ page, context, app, problems }) => {
   await app.open('/accounts')
   await page.getByRole('button', { name: 'add account' }).click()
   const form = page.getByRole('dialog', { name: 'add account' })
@@ -11,8 +12,7 @@ test('adds an account, and opens it for the first time offline', async ({ page, 
   await expect(form).toBeHidden()
 
   // It isn't opened until there's no connection.
-  const copied = () => person.requests('/account_register')
-  await expect.poll(async () => (await copied()).length).toBeGreaterThan(0)
+  await copied(page, 'register')
   await page.evaluate(() => navigator.serviceWorker.ready)
   problems.expectSome()
   await context.setOffline(true)

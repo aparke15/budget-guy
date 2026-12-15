@@ -17,8 +17,7 @@ test('every tab opens offline after a first visit', async ({ page, context, app,
   // Moving between tabs loads their code too.
   await app.open()
   for (const { name } of TABS) {
-    await app.tab(name).click()
-    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    await app.goTo(name)
   }
   await page.getByRole('button', { name: 'add transaction' }).click()
   await expect(page.getByRole('dialog', { name: 'add transaction' })).toBeVisible()
