@@ -2,6 +2,7 @@ import { Button } from '@kit/ui'
 import { useState } from 'react'
 import { AccountRow } from '../accounts/account-row.tsx'
 import { AccountSheet } from '../accounts/account-sheet.tsx'
+import { OrderSheet } from '../accounts/order-sheet.tsx'
 import { ACCOUNT_TYPES } from '../accounts/types.ts'
 import { useAccounts, useBalances, useLedger, usePending } from '../data/hooks.ts'
 import type { Shown } from '../data/overlay.ts'
@@ -19,6 +20,7 @@ export function Accounts() {
   const today = todayIn(useLedger().time_zone)
   const overdue = pending.data?.filter(({ occurrence_date }) => occurrence_date < today) ?? []
   const [adding, setAdding] = useState(false)
+  const [ordering, setOrdering] = useState(false)
   const inUse = accounts.data?.filter((account) => account.archived_at === null) ?? []
   const archived = accounts.data?.filter((account) => account.archived_at !== null) ?? []
   const list = (some: Shown<Account>[]) => (
@@ -47,6 +49,11 @@ export function Accounts() {
       <Freshness reads={[accounts, balances, pending]} />
       {accounts.data?.length === 0 && <Empty>add the accounts you use day to day, such as checking and a credit card.</Empty>}
       {inUse.length > 0 && list(inUse)}
+      {inUse.length > 1 && (
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => setOrdering(true)}>
+          change the order
+        </Button>
+      )}
       {archived.length > 0 && (
         <details>
           <summary className="flex min-h-12 items-center font-semibold text-dim">archived ({archived.length})</summary>
@@ -54,6 +61,7 @@ export function Accounts() {
         </details>
       )}
       {adding && <AccountSheet onClose={() => setAdding(false)} />}
+      {ordering && <OrderSheet accounts={inUse} onClose={() => setOrdering(false)} />}
     </Screen>
   )
 }

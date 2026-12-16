@@ -120,6 +120,81 @@ it('renames an account, archives it and brings it back', async () => {
   await until(async () => (await person.server.accounts(person.ledgerId))[0]?.archived_at === null)
 })
 
+it('changes the order accounts are listed in, everywhere', async () => {
+  for (const name of ['first', 'second', 'third']) await run(saveAccount(person.ledgerId, { name, type: 'checking' }))
+  const { length: before } = person.server.ran
+  await openApp(person, '/accounts')
+  await screen.findByRole('link', { name: /third/ })
+  const listed = () => screen.getAllByRole('link', { name: /first|second|third/ }).map((link) => /first|second|third/.exec(link.textContent!)?.[0])
+  expect(listed()).toEqual(['first', 'second', 'third'])
+
+  tap('change the order')
+  const sheet = within(await dialog('change the order'))
+  const rows = () => sheet.getAllByRole('listitem').map((row) => row.textContent)
+  const up = sheet.getByRole('button', { name: 'move third up' })
+  fireEvent.click(up)
+  expect(sheet.getByRole('status').textContent).toBe('third is now 2 of 3')
+  fireEvent.click(up)
+  expect(rows()).toEqual(['third', 'first', 'second'])
+  expect(sheet.getByRole('status').textContent).toBe('third is now 1 of 3')
+  // It can't go further. The button stays, so that whoever is on it keeps their place.
+  expect(up.getAttribute('aria-disabled')).toBe('true')
+  fireEvent.click(up)
+  fireEvent.click(sheet.getByRole('button', { name: 'move first down' }))
+  expect(rows()).toEqual(['third', 'second', 'first'])
+  // Nothing is sent until it's saved.
+  expect(person.server.ran.length).toBe(before)
+  tap('save')
+  await closed()
+  expect(listed()).toEqual(['third', 'second', 'first'])
+  // The one in the middle is where it was.
+  expect(person.server.ran.length).toBe(before + 2)
+  expect(await person.server.accounts(person.ledgerId)).toMatchObject([{ name: 'third' }, { name: 'second' }, { name: 'first' }])
+
+  // The same order on the dashboard.
+  fireEvent.click(screen.getByRole('link', { name: 'dashboard' }))
+  await waitFor(() => expect(listed()).toEqual(['third', 'second', 'first']))
+
+  // One that changed on another device is refused, and the sheet says so. The next try has the latest.
+  const [third] = await person.server.accounts(person.ledgerId)
+  await run(saveAccount(person.ledgerId, { name: 'third', type: 'savings' }, third))
+  fireEvent.click(screen.getByRole('link', { name: 'accounts' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'change the order' }))
+  tap('move third down')
+  tap('save')
+  expect(await screen.findByText(/this account was changed somewhere else/)).toBeTruthy()
+  await screen.findByText('savings')
+  tap('save')
+  await closed()
+  expect(listed()).toEqual(['second', 'third', 'first'])
+  expect(await person.server.accounts(person.ledgerId)).toMatchObject([{ name: 'second' }, { name: 'third', type: 'savings' }, { name: 'first' }])
+})
+
+it('changes the order offline, with an account that was not sent yet', async () => {
+  await run(saveAccount(person.ledgerId, { name: 'checking', type: 'checking' }))
+  await openApp(person, '/accounts')
+  await screen.findByRole('link', { name: /checking/ })
+  // One account has no order to change.
+  expect(screen.queryByRole('button', { name: 'change the order' })).toBeNull()
+  person.server.fault = 'down'
+  tap('add account')
+  type('name', 'cash tin')
+  tap('save')
+  await closed()
+  tap('change the order')
+  tap('move cash tin up')
+  tap('save')
+  await closed()
+  const names = () => screen.getAllByRole('link', { name: /checking|cash tin/ }).map((link) => /^(cash tin|checking)/.exec(link.textContent!)?.[0])
+  expect(names()).toEqual(['cash tin', 'checking'])
+
+  person.server.fault = null
+  fireEvent(window, new Event('online'))
+  await until(async () => (await person.server.accounts(person.ledgerId)).map(({ name }) => name).join() === 'cash tin,checking')
+  await waitFor(() => expect(screen.queryByText('not sent yet')).toBeNull())
+  expect(names()).toEqual(['cash tin', 'checking'])
+})
+
 it('says so when a change is refused after its form was closed', async () => {
   const account = (await run(saveAccount(person.ledgerId, { name: 'checking', type: 'checking' }))).account!
   await openApp(person, `/accounts/${account.id}`)

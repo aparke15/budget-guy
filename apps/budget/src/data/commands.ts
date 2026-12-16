@@ -53,6 +53,10 @@ export function saveAccount(ledgerId: string, input: AccountInput, before?: Acco
   }
 }
 
+/** Puts accounts in the order they're given in. One that's already in its place needs no change. */
+export const orderAccounts = (ledgerId: string, accounts: Account[]): Command[] =>
+  accounts.flatMap((account, sort) => (account.sort === sort ? [] : [saveAccount(ledgerId, { ...account, sort }, account)]))
+
 export function archiveAccount(account: Account, archived = true): Command {
   return {
     name: 'archive_account',

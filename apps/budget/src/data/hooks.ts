@@ -457,6 +457,11 @@ export function useCommands() {
         ])
         return outcomes.find((outcome) => outcome.status === 'refused') ?? outcomes[0]
       },
+      /** The order accounts are listed in everywhere. Leave out the archived ones. */
+      orderAccounts: async (accounts: Account[]): Promise<Outcome> => {
+        const outcomes = await Promise.all(commands.orderAccounts(ledger.id, accounts).map((command) => send(command)))
+        return outcomes.find(({ status }) => status === 'refused' || status === 'held') ?? outcomes[0] ?? { status: 'saved', rows: {} }
+      },
       archiveAccount: (account: Account, archived?: boolean) => send(commands.archiveAccount(account, archived)),
       /** `others` is every category, so a name that's taken can be refused offline too. */
       saveCategory: (input: commands.CategoryInput, others: Category[], before?: Category) =>
