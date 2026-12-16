@@ -18,7 +18,7 @@ const FREQUENCIES: Record<Frequency, string> = {
   yearly: 'every year',
 }
 
-/** Adds a recurring rule to an account, or edits the one given. */
+/** Adds a recurring transaction, which is a rule here and in the database, to an account, or edits the one given. */
 export function RuleSheet({ rule, accountId = '', onClose }: { rule?: RecurringRule; accountId?: string; onClose: () => void }) {
   const today = todayIn(useLedger().time_zone)
   const { data: accounts = [] } = useAccounts()
@@ -61,7 +61,7 @@ export function RuleSheet({ rule, accountId = '', onClose }: { rule?: RecurringR
 
   const at = (field: string) => issueAt(issues, field)
   return (
-    <Sheet title={rule ? 'edit recurring rule' : 'add recurring rule'} onClose={onClose}>
+    <Sheet title={rule ? 'edit recurring transaction' : 'add recurring transaction'} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         noValidate

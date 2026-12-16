@@ -119,7 +119,7 @@ it('checks a transaction the way the server does', async () => {
   expect(checkTransaction({ ...good, date: '' })).toMatchObject([{ path: ['date'] }])
 })
 
-it('checks a recurring rule the way the server does', async () => {
+it('checks a recurring transaction the way the server does', async () => {
   const account_id = (await made(saveAccount(ledgerId, { name: 'three', type: 'checking' }))).account!.id
   const other = (await made(saveAccount(ledgerId, { name: 'four', type: 'savings' }))).account!.id
   const category_id = (await made(saveCategory(ledgerId, { name: 'for rules', kind: 'expense' }))).category!.id

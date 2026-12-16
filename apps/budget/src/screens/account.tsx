@@ -96,7 +96,7 @@ function OneAccount({ account }: { account: Shown<AccountRecord> }) {
           {(balance.outdated || (isMoving && projection.outdated)) && <Late>missing your latest changes</Late>}
         </div>
       )}
-      <RowLink to={`/accounts/${account.id}/recurring`}>recurring rules{rules.length > 0 && ` (${rules.length})`}</RowLink>
+      <RowLink to={`/accounts/${account.id}/recurring`}>recurring transactions{rules.length > 0 && ` (${rules.length})`}</RowLink>
       <Freshness reads={[balances, projections, pending, register]} />
       <ComingUp
         accountId={account.id}

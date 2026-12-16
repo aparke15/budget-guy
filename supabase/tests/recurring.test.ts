@@ -145,12 +145,12 @@ describe('saving a rule', () => {
   })
 
   it.each<[string, () => Record<string, unknown>, Refusal]>([
-    ['one without an id', () => ({ id: null }), invalid('a recurring rule needs an id.', 'id')],
-    ['one without a name', () => ({ name: ' \n ' }), invalid('a recurring rule needs a name.', 'name')],
+    ['one without an id', () => ({ id: null }), invalid('a recurring transaction needs an id.', 'id')],
+    ['one without a name', () => ({ name: ' \n ' }), invalid('a recurring transaction needs a name.', 'name')],
     ['a name that goes on and on', () => ({ name: 'x'.repeat(201) }), invalid("that's too long. use at most 200 characters.", 'name')],
     ['a payee that goes on and on', () => ({ payee: 'x'.repeat(201) }), invalid("that's too long. use at most 200 characters.", 'payee')],
     ['an unknown kind', () => ({ kind: 'split' }), invalid('pick whether this repeats as a transaction or as a transfer.', 'kind')],
-    ['one without an account', () => ({ account_id: null }), invalid('a recurring rule needs an account.', 'account_id')],
+    ['one without an account', () => ({ account_id: null }), invalid('a recurring transaction needs an account.', 'account_id')],
     ['an unknown account', () => ({ account_id: newId() }), refused('not-found', 'that account no longer exists.', 'account_id')],
     ['one without a category', () => ({ category_id: null }), invalid('pick a category for this recurring transaction.', 'category_id')],
     ['an unknown category', () => ({ category_id: newId() }), refused('not-found', 'that category no longer exists.', 'category_id')],
@@ -161,22 +161,22 @@ describe('saving a rule', () => {
     ['a transfer with a category', () => ({ kind: 'transfer', amount_cents: 5, to_account_id: b.savings }), invalid("a recurring transfer can't have a category.", 'category_id')],
     ['a transfer with a payee', () => ({ kind: 'transfer', category_id: null, amount_cents: 5, to_account_id: b.savings, payee: 'me' }), invalid("a recurring transfer can't have a payee.", 'payee')],
     ['a transfer of less than nothing', () => ({ kind: 'transfer', category_id: null, amount_cents: -5, to_account_id: b.savings }), invalid('a recurring transfer needs an amount above zero.', 'amount_cents')],
-    ['one without an amount', () => ({ amount_cents: 0 }), invalid('a recurring rule needs an amount.', 'amount_cents')],
+    ['one without an amount', () => ({ amount_cents: 0 }), invalid('a recurring transaction needs an amount.', 'amount_cents')],
     ['one cent too many', () => ({ amount_cents: 10_000_000_000_001 }), invalid('amounts must be at most 100 billion.', 'amount_cents')],
     ['an unknown frequency', () => ({ frequency: 'daily' }), invalid('pick how often this repeats.', 'frequency')],
-    ['a monthly rule without a day', () => ({ day_of_month: null }), invalid('pick a day of the month for a monthly rule.', 'day_of_month')],
+    ['a monthly rule without a day', () => ({ day_of_month: null }), invalid('pick a day of the month.', 'day_of_month')],
     ['the 32nd', () => ({ day_of_month: 32 }), invalid('a day of the month is from 1 to 31.', 'day_of_month')],
-    ['a monthly rule with a weekday', () => ({ day_of_week: 1 }), invalid('only weekly and biweekly rules have a day of the week.', 'day_of_week')],
-    ['a weekly rule without a weekday', () => ({ frequency: 'weekly', day_of_month: null }), invalid('pick a day of the week for this rule.', 'day_of_week')],
+    ['a monthly rule with a weekday', () => ({ day_of_week: 1 }), invalid('only something that repeats weekly or every 2 weeks has a day of the week.', 'day_of_week')],
+    ['a weekly rule without a weekday', () => ({ frequency: 'weekly', day_of_month: null }), invalid('pick a day of the week.', 'day_of_week')],
     ['an eighth weekday', () => ({ frequency: 'biweekly', day_of_month: null, day_of_week: 7 }), invalid('a day of the week is from 0, for sunday, to 6.', 'day_of_week')],
-    ['a yearly rule with a day of the month', () => ({ frequency: 'yearly' }), invalid('only monthly rules have a day of the month.', 'day_of_month')],
-    ['one without a start date', () => ({ start_date: null }), invalid('pick the date this rule starts.', 'start_date')],
-    ['a mistyped year', () => ({ start_date: '0026-01-01' }), invalid('pick the date this rule starts.', 'start_date')],
-    ['one that ends before it starts', () => ({ end_date: day(-1) }), invalid("a rule can't end before it starts.", 'end_date')],
-    ['one that never ends, the wrong way', () => ({ end_date: 'infinity' }), invalid('pick the date this rule ends, or leave it out.', 'end_date')],
+    ['a yearly rule with a day of the month', () => ({ frequency: 'yearly' }), invalid('only something that repeats monthly has a day of the month.', 'day_of_month')],
+    ['one without a start date', () => ({ start_date: null }), invalid('pick the date this starts.', 'start_date')],
+    ['a mistyped year', () => ({ start_date: '0026-01-01' }), invalid('pick the date this starts.', 'start_date')],
+    ['one that ends before it starts', () => ({ end_date: day(-1) }), invalid("this can't end before it starts.", 'end_date')],
+    ['one that never ends, the wrong way', () => ({ end_date: 'infinity' }), invalid('pick the date this ends, or leave it out.', 'end_date')],
     ['an unknown way of posting', () => ({ posting: 'sometimes' }), invalid('pick whether this posts by itself or waits to be confirmed.', 'posting')],
     ['a save without a ledger', () => ({ ledger_id: null }), refused('not-found', 'that budget no longer exists.', 'ledger_id')],
-    ['an edit to one that does not exist', () => ({ expected_version: 1 }), refused('not-found', 'that recurring rule no longer exists.')],
+    ['an edit to one that does not exist', () => ({ expected_version: 1 }), refused('not-found', 'that recurring transaction no longer exists.')],
   ])('refuses %s', async (_, over, refusal) => {
     expect(await call(pg, b.user, 'save_rule', b.ruleArgs(over()))).toEqual(refusal)
     expect(await read(pg, b.user, 'select id from budget.recurring_rule')).toEqual([])
@@ -189,9 +189,9 @@ describe('saving a rule', () => {
 
   it('refuses an id that is taken, and a stale edit', async () => {
     const rule = await b.rule()
-    expect(await call(pg, b.user, 'save_rule', b.ruleArgs({ id: rule.id }))).toEqual(invalid('this recurring rule already exists.', 'id'))
+    expect(await call(pg, b.user, 'save_rule', b.ruleArgs({ id: rule.id }))).toEqual(invalid('this recurring transaction already exists.', 'id'))
     await b.rule({ id: rule.id, expected_version: 1, name: 'laptop' })
-    const stale = refused('stale', 'this recurring rule was changed somewhere else. check the latest version and try again.', 'expected_version')
+    const stale = refused('stale', 'this recurring transaction was changed somewhere else. check the latest version and try again.', 'expected_version')
     expect(await call(pg, b.user, 'save_rule', b.ruleArgs({ id: rule.id, expected_version: 1, name: 'phone' }))).toEqual(stale)
     expect(await call(pg, b.user, 'stop_rule', { command_id: newId(), id: rule.id, expected_version: 1 })).toEqual(stale)
     expect(await call(pg, b.user, 'remove_rule', { command_id: newId(), id: rule.id, expected_version: 3 })).toEqual(stale)
@@ -298,9 +298,9 @@ describe('posting an occurrence', () => {
   })
 
   it.each<[string, (rule: string) => Record<string, unknown>, Refusal]>([
-    ['a date the rule does not fall on', () => ({ occurrence_date: day(1) }), invalid("this rule doesn't fall on that date.", 'occurrence_date')],
-    ['no date', () => ({ occurrence_date: null }), invalid("this rule doesn't fall on that date.", 'occurrence_date')],
-    ['an unknown rule', () => ({ rule_id: newId() }), refused('not-found', 'that recurring rule no longer exists.', 'rule_id')],
+    ['a date the rule does not fall on', () => ({ occurrence_date: day(1) }), invalid("this recurring transaction doesn't fall on that date.", 'occurrence_date')],
+    ['no date', () => ({ occurrence_date: null }), invalid("this recurring transaction doesn't fall on that date.", 'occurrence_date')],
+    ['an unknown rule', () => ({ rule_id: newId() }), refused('not-found', 'that recurring transaction no longer exists.', 'rule_id')],
     ['a transaction without an id', () => ({ txn_id: null }), invalid('a transaction needs an id.', 'txn_id')],
     ['an amount of nothing', () => ({ amount_cents: 0 }), invalid('a transaction needs an amount.', 'amount_cents')],
     ['one cent too many', () => ({ amount_cents: -10_000_000_000_001 }), invalid('amounts must be at most 100 billion.', 'amount_cents')],
@@ -440,8 +440,8 @@ describe('skipping', () => {
     const rule = await b.rule({ frequency: 'weekly', day_of_month: undefined, day_of_week: new Date(day(0)).getUTCDay() })
     await b.post(rule.id, day(0))
     expect(await b.skip<Refusal>(rule.id, day(0))).toEqual(alreadyPosted)
-    expect(await b.skip<Refusal>(rule.id, day(1))).toEqual(invalid("this rule doesn't fall on that date.", 'occurrence_date'))
-    const unknown = refused('not-found', 'that recurring rule no longer exists.', 'rule_id')
+    expect(await b.skip<Refusal>(rule.id, day(1))).toEqual(invalid("this recurring transaction doesn't fall on that date.", 'occurrence_date'))
+    const unknown = refused('not-found', 'that recurring transaction no longer exists.', 'rule_id')
     expect(await b.skip<Refusal>(newId(), day(0))).toEqual(unknown)
     expect(await unskip(newId(), day(0))).toEqual(unknown)
     expect(await read(pg, b.user, 'select * from budget.occurrence_skip')).toEqual([])
@@ -469,9 +469,9 @@ describe('stopping and removing', () => {
 
   it('a rule cannot be stopped before it starts', async () => {
     const rule = await weekly()
-    expect(await stop<Refusal>(rule.id, 1, day(-8))).toEqual(invalid("this rule hasn't started by then. remove it instead.", 'last_date'))
-    expect(await stop<Refusal>(rule.id, 1, 'infinity')).toEqual(invalid('pick the last date for this rule.', 'last_date'))
-    expect(await stop<Refusal>(newId(), 1)).toEqual(refused('not-found', 'that recurring rule no longer exists.'))
+    expect(await stop<Refusal>(rule.id, 1, day(-8))).toEqual(invalid("this hasn't started by then. remove it instead.", 'last_date'))
+    expect(await stop<Refusal>(rule.id, 1, 'infinity')).toEqual(invalid('pick a last date.', 'last_date'))
+    expect(await stop<Refusal>(newId(), 1)).toEqual(refused('not-found', 'that recurring transaction no longer exists.'))
   })
 
   it('a removed rule has nothing pending, and its transactions stay', async () => {
@@ -488,8 +488,8 @@ describe('stopping and removing', () => {
   it('a removed rule cannot be edited, stopped, posted or skipped', async () => {
     const rule = await weekly()
     await remove(rule.id, 1)
-    const removed = refused('not-found', 'this recurring rule was removed.')
-    const removedRule = refused('not-found', 'this recurring rule was removed.', 'rule_id')
+    const removed = refused('not-found', 'this recurring transaction was removed.')
+    const removedRule = refused('not-found', 'this recurring transaction was removed.', 'rule_id')
     expect(await call(pg, b.user, 'save_rule', b.ruleArgs({ id: rule.id, expected_version: 2 }))).toEqual(removed)
     expect(await stop<Refusal>(rule.id, 2)).toEqual(removed)
     expect(await b.post<Refusal>(rule.id, day(0))).toEqual(removedRule)

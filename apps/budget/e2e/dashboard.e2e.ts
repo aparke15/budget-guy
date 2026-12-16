@@ -9,9 +9,9 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toLoca
 /** Adds a monthly rule to an account, from the list of accounts, and goes back there. */
 async function addRule(page: Page, account: RegExp, name: string, amount: string, from: string, category = '') {
   await page.getByRole('link', { name: account }).click()
-  await page.getByRole('link', { name: /^recurring rules/ }).click()
-  await page.getByRole('button', { name: 'add rule' }).click()
-  const form = sheet(page, 'add recurring rule')
+  await page.getByRole('link', { name: /^recurring transactions/ }).click()
+  await page.getByRole('button', { name: 'add', exact: true }).click()
+  const form = sheet(page, 'add recurring transaction')
   await form.getByLabel('name').fill(name)
   await form.getByLabel('amount').fill(amount)
   if (category) await addCategory(page, form.getByLabel('category'), category)

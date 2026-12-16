@@ -8,7 +8,7 @@ export function More({ theme }: { theme: ThemeController }) {
     <Screen title="more">
       <div className="flex flex-col gap-2">
         <RowLink to="/more/categories">categories</RowLink>
-        <RowLink to="/more/recurring">recurring rules</RowLink>
+        <RowLink to="/more/recurring">recurring transactions</RowLink>
       </div>
       <section aria-labelledby="theme-heading" className="flex flex-col gap-2">
         <h2 id="theme-heading" className="text-sm font-semibold text-dim">

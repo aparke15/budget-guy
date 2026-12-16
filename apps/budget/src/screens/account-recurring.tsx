@@ -9,7 +9,7 @@ import { touches } from '../data/schedule.ts'
 import { NotFound } from './problems.tsx'
 import { Empty, Screen } from './screen.tsx'
 
-/** What happens to one account on a schedule, and where its rules are added. */
+/** What happens to one account on a schedule, and where its recurring transactions are added. */
 export function AccountRecurring() {
   const { accountId = '' } = useParams()
   const accounts = useAccounts()
@@ -21,12 +21,12 @@ export function AccountRecurring() {
   const mine = rules.data?.filter((rule) => touches(rule, accountId))
   return (
     <Screen
-      title="recurring rules"
+      title="recurring transactions"
       back={{ to: `/accounts/${accountId}`, label: account?.name ?? 'the account' }}
       action={
         account?.archived_at === null && (
           <Button size="sm" onClick={() => setAdding(true)}>
-            add rule
+            add
           </Button>
         )
       }

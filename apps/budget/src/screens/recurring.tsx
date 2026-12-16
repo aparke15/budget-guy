@@ -4,16 +4,16 @@ import { Freshness } from '../freshness.tsx'
 import { RuleList } from '../rules/rule-list.tsx'
 import { Empty, Screen } from './screen.tsx'
 
-/** Every recurring rule, under the account it belongs to. They're added from there (docs/adr/0004). */
+/** Every recurring transaction, under the account it belongs to. They're added from there (docs/adr/0004). */
 export function Recurring() {
   const accounts = useAccounts()
   const rules = useRules()
   return (
-    <Screen title="recurring rules" back={{ to: '/more', label: 'more' }}>
+    <Screen title="recurring transactions" back={{ to: '/more', label: 'more' }}>
       <Freshness reads={[accounts, rules]} />
       {rules.data?.length === 0 && (
         <Empty>
-          a recurring rule belongs to an account.{' '}
+          a recurring transaction belongs to an account.{' '}
           <Link to="/accounts" className="text-ink underline underline-offset-4">
             open one
           </Link>{' '}

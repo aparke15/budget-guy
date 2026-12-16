@@ -80,10 +80,10 @@ export function checkRule(input: RuleInput): Issue[] {
     return message ? [issue(message, field)] : []
   }
   return [
-    ...about('name', [!input.name.trim(), 'a recurring rule needs a name.']),
+    ...about('name', [!input.name.trim(), 'a recurring transaction needs a name.']),
     ...tooLong(input.name, 'name'),
     ...tooLong(input.payee, 'payee'),
-    ...about('account_id', [!from, 'a recurring rule needs an account.']),
+    ...about('account_id', [!from, 'a recurring transaction needs an account.']),
     ...about(
       'to_account_id',
       [!isTransfer && Boolean(to), 'only recurring transfers can have a destination account.'],
@@ -98,27 +98,27 @@ export function checkRule(input: RuleInput): Issue[] {
     ...about('payee', [isTransfer && Boolean(input.payee?.trim()), "a recurring transfer can't have a payee."]),
     ...about(
       'amount_cents',
-      [cents === 0, 'a recurring rule needs an amount.'],
+      [cents === 0, 'a recurring transaction needs an amount.'],
       [Math.abs(cents) > MOST_CENTS, 'amounts must be at most 100 billion.'],
       [isTransfer && cents < 0, 'a recurring transfer needs an amount above zero.'],
     ),
     ...about(
       'day_of_month',
-      [isMonthly && monthDay === null, 'pick a day of the month for a monthly rule.'],
-      [!isMonthly && monthDay !== null, 'only monthly rules have a day of the month.'],
+      [isMonthly && monthDay === null, 'pick a day of the month.'],
+      [!isMonthly && monthDay !== null, 'only something that repeats monthly has a day of the month.'],
       [monthDay !== null && (monthDay < 1 || monthDay > 31), 'a day of the month is from 1 to 31.'],
     ),
     ...about(
       'day_of_week',
-      [isWeekly && weekDay === null, 'pick a day of the week for this rule.'],
-      [!isWeekly && weekDay !== null, 'only weekly and biweekly rules have a day of the week.'],
+      [isWeekly && weekDay === null, 'pick a day of the week.'],
+      [!isWeekly && weekDay !== null, 'only something that repeats weekly or every 2 weeks has a day of the week.'],
       [weekDay !== null && (weekDay < 0 || weekDay > 6), 'a day of the week is from 0, for sunday, to 6.'],
     ),
-    ...about('start_date', [!isDate(start), 'pick the date this rule starts.']),
+    ...about('start_date', [!isDate(start), 'pick the date this starts.']),
     ...about(
       'end_date',
-      [end !== null && end < start, "a rule can't end before it starts."],
-      [end !== null && !isDate(end), 'pick the date this rule ends, or leave it out.'],
+      [end !== null && end < start, "this can't end before it starts."],
+      [end !== null && !isDate(end), 'pick the date this ends, or leave it out.'],
     ),
   ]
 }
