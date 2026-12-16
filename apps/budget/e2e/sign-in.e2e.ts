@@ -28,6 +28,31 @@ test.describe('signed out', () => {
     await expect(page.getByRole('button', { name: 'email me a code' })).toBeVisible()
     expect(await budgets(page)).toEqual([])
   })
+
+  test.describe('on a slow connection', () => {
+    // The saved copy would answer for the network.
+    test.use({ serviceWorkers: 'block' })
+
+    test('shows the sign-in screen before the rest of the app is here', async ({ page, person }) => {
+      let arrive = () => {}
+      const arrived = new Promise<void>((resolve) => (arrive = resolve))
+      await page.route(/\/assets\/app-[^/]+\.js$/, async (route) => {
+        await arrived
+        await route.continue()
+      })
+      await page.goto('/')
+      await page.getByLabel('email', { exact: true }).fill(person.email)
+      await page.getByRole('button', { name: 'email me a code' }).click()
+      await page.getByLabel('code from the email').fill((await person.sentCode())!)
+      await page.getByRole('button', { name: 'sign in', exact: true }).click()
+      await expect(page.getByLabel('code from the email')).toBeHidden()
+
+      const tabs = page.getByRole('navigation', { name: 'main' })
+      await expect(tabs).toBeHidden()
+      arrive()
+      await expect(tabs).toBeVisible()
+    })
+  })
 })
 
 test('stays signed in when the app is opened again after its token ran out', async ({ page, app, person, problems }) => {

@@ -123,7 +123,7 @@ Trouble, from `fake.trouble(...)` or a browser test's `person.trouble(...)`. Eac
 
 It supports what the app uses and refuses the rest with a 501 that says what was asked, so a query never runs without a filter the app was counting on. A browser test fails if its person got one. Add what's missing in `packages/testing/src/fake-supabase-rest.ts` (data) or `fake-supabase-auth.ts` (sign-in), with a test in `fake-supabase.test.ts`.
 
-Two things `supabase-js` does that show up in tests of trouble: it sends a read again by itself, up to three times over seven seconds, when there's no answer or a 503, and it never does that for a command.
+Two things Supabase's client does that show up in tests of trouble: it sends a read again by itself, up to three times over seven seconds, when there's no answer or a 503, and it never does that for a command.
 
 ## Adding a package
 

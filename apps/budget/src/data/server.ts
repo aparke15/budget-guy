@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Supabase } from '@kit/auth'
 import type { RecordTable } from './commands.ts'
 import type {
   Account,
@@ -91,14 +91,14 @@ function troubleKind({ status, error }: Answer): TroubleKind {
   return error?.code && NOT_THERE_YET.includes(error.code) ? 'unreachable' : 'broken'
 }
 
-export function supabaseServer(client: SupabaseClient, userId: string): Server {
+export function supabaseServer(client: Supabase, userId: string): Server {
   /*
    * Sends a request as this person and nobody else. Every tab shares one session, so after someone
    * else signs in in another tab, the client would send this person's changes as theirs. And with no
    * session it would send them as nobody. Naming the token on the request rules out both.
    */
   async function ask<T>(
-    request: (db: ReturnType<typeof client.schema>) => {
+    request: (db: ReturnType<typeof client.rest.schema>) => {
       setHeader(name: string, value: string): { abortSignal(signal: AbortSignal): PromiseLike<Answer> }
     },
   ): Promise<T> {
@@ -113,7 +113,7 @@ export function supabaseServer(client: SupabaseClient, userId: string): Server {
       if (error?.name === 'AuthRetryableFetchError') throw new Trouble('unreachable', error.message, { cause: error })
       if (data.session?.user.id !== userId) throw new Trouble('signed-out', 'this person is not signed in.')
 
-      const answer = await request(client.schema('budget'))
+      const answer = await request(client.rest.schema('budget'))
         .setHeader('Authorization', `Bearer ${data.session.access_token}`)
         .abortSignal(signal)
       if (answer.error) throw new Trouble(troubleKind(answer), answer.error.message, { cause: answer.error })
