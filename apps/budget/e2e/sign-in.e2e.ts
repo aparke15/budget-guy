@@ -40,12 +40,15 @@ test.describe('signed out', () => {
         await arrived
         await route.continue()
       })
-      await page.goto('/')
+      // Safari doesn't count the page as loaded until the rest is here, but it's there to use.
+      await page.goto('/', { waitUntil: 'commit' })
       await page.getByLabel('email', { exact: true }).fill(person.email)
       await page.getByRole('button', { name: 'email me a code' }).click()
-      await page.getByLabel('code from the email').fill((await person.sentCode())!)
+      const field = page.getByLabel('code from the email')
+      await expect(field).toBeVisible()
+      await field.fill((await person.sentCode())!)
       await page.getByRole('button', { name: 'sign in', exact: true }).click()
-      await expect(page.getByLabel('code from the email')).toBeHidden()
+      await expect(field).toBeHidden()
 
       const tabs = page.getByRole('navigation', { name: 'main' })
       await expect(tabs).toBeHidden()
