@@ -14,6 +14,7 @@ export const emptyServer = (): Server => ({
   actuals: () => Promise.resolve([]),
   latest: () => Promise.resolve([]),
   register: () => Promise.resolve([]),
+  lastBackup: () => Promise.resolve(null),
   version: () => Promise.resolve(null),
   command: () => Promise.reject(new Error('this test was not meant to change anything')),
 })

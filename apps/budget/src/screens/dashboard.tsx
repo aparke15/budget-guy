@@ -5,6 +5,7 @@ import { ComingUp } from '../accounts/coming-up.tsx'
 import { centsOf, describe } from '../accounts/describe.ts'
 import { addUp, outlook } from '../accounts/figures.ts'
 import { Amount } from '../amount.tsx'
+import { BackupWarning } from '../backup.tsx'
 import {
   useAccounts,
   useActuals,
@@ -57,6 +58,7 @@ export function Dashboard() {
   return (
     <Screen title="dashboard">
       <Freshness reads={[accounts, balances, projections, pending, latest, categories, plan, actuals]} />
+      <BackupWarning />
       {accounts.data && inUse.length === 0 && (
         <>
           <Empty>start with the accounts you use day to day, and what&apos;s in them now.</Empty>

@@ -297,6 +297,24 @@ it('opens a new connection when the device dropped the old one', async () => {
   device.close()
 })
 
+it('reads again after a restart when something was saved since it last did', async () => {
+  const balances = ['balances', ledgerId]
+  const ledger = ['ledger']
+  const isOutdated = (tab: Budget, queryKey: string[]) => tab.queries.getQueryState(queryKey)?.isInvalidated
+  await budget.queries.fetchQuery({ queryKey: balances, queryFn: async () => ({ asOf: Date.now(), rows: await server.balances(ledgerId) }) })
+  await budget.queries.fetchQuery({ queryKey: ledger, queryFn: () => server.ledger('UTC') })
+  await until(async () => (await new Device(userId).use((db) => db.count('cache'))) === 2)
+  budget.close()
+  const restarted = await open()
+  expect([isOutdated(restarted, balances), isOutdated(restarted, ledger)]).toEqual([false, false])
+
+  // Closed right after a save, before it could read what that did.
+  await restarted.outbox.send(coffee())
+  restarted.close()
+  const again = await open()
+  expect([isOutdated(again, balances), isOutdated(again, ledger)]).toEqual([true, false])
+})
+
 it('shows the register the way the server will have it', async () => {
   const read = async (): Promise<Snapshot<RegisterRow>> => ({ asOf: Date.now(), rows: await server.register(account.id, null) })
   const shown = (page: Snapshot<RegisterRow>) =>

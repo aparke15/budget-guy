@@ -1,6 +1,8 @@
 import { Account } from '@kit/auth'
 import type { ThemeController } from '@kit/theme'
 import { ThemePicker } from '@kit/theme/picker'
+import { LastBackup } from '../backup.tsx'
+import { DeleteBudget } from '../delete-budget.tsx'
 import { RowLink, Screen } from './screen.tsx'
 
 export function More({ theme }: { theme: ThemeController }) {
@@ -15,6 +17,13 @@ export function More({ theme }: { theme: ThemeController }) {
           theme
         </h2>
         <ThemePicker controller={theme} />
+      </section>
+      <section aria-labelledby="budget-heading" className="flex flex-col gap-2">
+        <h2 id="budget-heading" className="text-sm font-semibold text-dim">
+          budget
+        </h2>
+        <LastBackup />
+        <DeleteBudget />
       </section>
       {/* Who is signed in, signing out, and deleting the account. */}
       <Account />

@@ -15,12 +15,8 @@
       <p class="dim">Last updated %UPDATED%</p>
 
       <p>
-        budget guy needs an account before it shows or stores anything. This page says what signing in stores, where
-        it goes, and how to delete it.
-      </p>
-      <p>
-        This version is an early preview. It has sign-in, and no screens for entering a budget yet. This page will be
-        updated before it has them.
+        budget guy is a budget you keep by hand. It needs an account before it shows or stores anything. This page says
+        what it stores, where that goes, and how to delete it.
       </p>
 
       <h2>Your account</h2>
@@ -46,11 +42,20 @@
         each app keeps what you enter in it to itself.
       </p>
 
+      <h2>Your budget</h2>
+      <p>
+        We store what you enter: your accounts with their names, types and credit limits, your transactions, categories,
+        recurring transactions and monthly plans, and any notes you add to them. With it we keep your time zone, so the
+        app knows when your day starts, and a record of each change, so that one sent twice only counts once.
+      </p>
+      <p>The app isn't connected to any bank, and never asks for a bank login or a card number.</p>
+
       <h2>On your device</h2>
       <p>The browser, or the app on your home screen, keeps:</p>
       <ul>
         <li>your sign-in, so you stay signed in and the app opens without a connection;</li>
         <li>your email address and account ID, so the app knows whose data is on the device;</li>
+        <li>a copy of your budget, and any changes that haven't been sent yet, so it all works offline;</li>
         <li>the theme you pick;</li>
         <li>a copy of the app itself, so it opens offline.</li>
       </ul>
@@ -62,11 +67,12 @@
       <h2>Where it goes</h2>
       <ul>
         <li>
-          <strong>Supabase</strong> runs the database and the sign-in. Your account, and everything described under
-          “Your account”, is stored there. It also sends the email with your code, through an email delivery service.
+          <strong>Supabase</strong> runs the database and the sign-in. Everything described under “Your account” and “Your
+          budget” is stored there. It also sends the email with your code, through an email delivery service.
         </li>
         <li>
-          <strong>Cloudflare</strong> hosts the app. It handles your IP address and browser details to serve it and
+          <strong>Cloudflare</strong> hosts the app, and stores a private backup of everyone's budgets that is made every
+          night. It handles your IP address and browser details to serve it and
           keep it secure, and may keep them in its logs for a short time. Where the sign-in screen runs a check that
           you are a person before it emails a code, that check is Cloudflare Turnstile, which looks at your browser and
           device to decide.
@@ -79,15 +85,25 @@
       <p>We don't sell or share what we store, and nobody else is sent any of it.</p>
 
       <h2>Deleting it</h2>
+      <p>In the app, open <strong>more</strong>. There are three things you can do there:</p>
+      <ul>
+        <li>
+          <strong>Delete budget</strong> deletes everything you entered, straight away, and leaves you signed in with an
+          empty budget. It can't be undone.
+        </li>
+        <li>
+          <strong>Delete account</strong> deletes your account and everything stored under it, straight away, in this app
+          and in every other app you sign in to with the same account. It can't be undone.
+        </li>
+        <li>
+          <strong>Sign out</strong> removes your sign-in and your data from the device you are using, and leaves your
+          account and your budget as they are.
+        </li>
+      </ul>
       <p>
-        In the app, open <strong>more</strong> and choose <strong>delete account</strong>. That deletes your account
-        and everything stored under it, straight away, in this app and in every other app you sign in to with the same
-        account. It can't be undone. Backups kept by the database host can hold a copy for a short time longer, until
-        they expire.
-      </p>
-      <p>
-        <strong>Sign out</strong>, in the same place, removes your sign-in and your data from the device you are using
-        and leaves your account as it is.
+        What you delete stays in the backups until they expire: 30 days for the nightly ones, and a year for the one we
+        keep from each month. Backups kept by the database host can hold a copy for a short time too. They are all only
+        there to put things back after something goes wrong.
       </p>
       <p>If you can't sign in and want your account deleted, write to the address below from the account's email address.</p>
 

@@ -100,6 +100,8 @@ export function testServer(pg: PGlite, userId: string): TestServer {
       const txns = await select<TxnWithLines>(`${withLines} where t.id = any($1::uuid[])`, [rows.map((row) => row.txn_id)])
       return registerRows(rows, txns)
     },
+    lastBackup: async () =>
+      (await select<{ stored_at: string | null }>('select stored_at from budget.export_log order by stored_at desc nulls last limit 1', []))[0]?.stored_at ?? null,
     version: async (table, id) => (await select<{ version: number }>(`select version from budget.${table} where id = $1`, [id]))[0]?.version ?? null,
   }
   return server

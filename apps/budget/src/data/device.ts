@@ -158,7 +158,8 @@ export const deviceData = {
   },
 }
 
-async function clearPerson(userId: string): Promise<void> {
+/** Deletes everything this device has of someone, and tells every open tab. */
+export async function clearPerson(userId: string): Promise<void> {
   // Open tabs stop first, so none of them writes anything back.
   const channel = new BroadcastChannel(channelName(userId))
   channel.postMessage('cleared' satisfies Message)

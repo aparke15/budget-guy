@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => {
       privacyPage({
         html: resolve(here, 'src/legal/privacy.html'),
         css: resolve(here, 'src/legal/privacy.css'),
-        updated: '15 December 2026',
+        updated: '16 December 2026',
         contact: given('CONTACT_EMAIL'),
       }),
       pwa({

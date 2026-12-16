@@ -108,8 +108,7 @@ export function Account() {
           <form onSubmit={confirmDelete} className="flex flex-col gap-4">
             <p className="text-dim">
               this deletes your {LOGIN_NAME} and everything kept under it, for good: everything in this app, and
-              everything in any other app you sign in to the same way. it can't be undone, and there is no copy to bring
-              back.
+              everything in any other app you sign in to the same way. it can't be undone.
             </p>
             <Field label={`type ${CONFIRM_WORD} to go ahead`} error={problem}>
               {(control) => (

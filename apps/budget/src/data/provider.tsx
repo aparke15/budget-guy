@@ -1,9 +1,10 @@
 import { Button } from '@kit/ui'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { openBudget, type Budget } from './budget.ts'
+import { clearPerson } from './device.ts'
 import { BudgetContext, ledgerQuery } from './hooks.ts'
-import type { Server } from './server.ts'
+import { Trouble, type Server } from './server.ts'
 
 type State = { opened?: Budget; failed?: boolean; cleared?: boolean }
 
@@ -13,6 +14,8 @@ type State = { opened?: Budget; failed?: boolean; cleared?: boolean }
  */
 export function BudgetProvider({ userId, server, children }: { userId: string; server: Server; children: ReactNode }) {
   const [state, setState] = useState<State>({})
+  // Goes up to open the budget again, with nothing of it on the device.
+  const [round, setRound] = useState(0)
 
   useEffect(() => {
     let gone = false
@@ -30,7 +33,20 @@ export function BudgetProvider({ userId, server, children }: { userId: string; s
       opened?.close()
       setState({})
     }
-  }, [userId, server])
+  }, [userId, server, round])
+
+  const { opened } = state
+  const startOver = useCallback(async () => {
+    // Closed first, so that nothing on its way is written back.
+    opened?.close()
+    setState({})
+    try {
+      await clearPerson(userId)
+      setRound((n) => n + 1)
+    } catch {
+      setState({ failed: true })
+    }
+  }, [opened, userId])
 
   if (state.failed) {
     return (
@@ -42,12 +58,37 @@ export function BudgetProvider({ userId, server, children }: { userId: string; s
   // Signing out somewhere else also ends the session here, so this shows for a moment at most. It
   // stays after an update in another tab, where reloading is what's needed.
   if (state.cleared) return <Notice title="this tab is out of date">reload to carry on.</Notice>
-  return state.opened ? <WithLedger budget={state.opened}>{children}</WithLedger> : null
+  return opened ? (
+    <WithLedger budget={opened} startOver={startOver}>
+      {children}
+    </WithLedger>
+  ) : null
 }
 
-function WithLedger({ budget, children }: { budget: Budget; children: ReactNode }) {
+function WithLedger({ budget, startOver, children }: { budget: Budget; startOver: () => Promise<void>; children: ReactNode }) {
   const { data: ledger, isError, isPaused, refetch } = useQuery(ledgerQuery(budget.server), budget.queries)
-  if (ledger) return <BudgetContext value={{ budget, ledger }}>{children}</BudgetContext>
+
+  // The one this device has a copy of. Another one means that it was deleted, on another device, and
+  // what's here goes too: the copy, and any change to it that was still waiting to be sent.
+  const [openedId, setOpenedId] = useState(ledger?.id)
+  if (ledger && !openedId) setOpenedId(ledger.id)
+  const isGone = ledger !== undefined && openedId !== undefined && ledger.id !== openedId
+  useEffect(() => {
+    if (isGone) void startOver()
+  }, [isGone, startOver])
+
+  const deleteBudget = useCallback(
+    async (commandId: string) => {
+      const answer = await budget.server.command('delete_budget_data', { command_id: commandId })
+      if ('issues' in answer) throw new Trouble('broken', answer.issues[0]?.message ?? 'it was refused')
+      await startOver()
+    },
+    [budget, startOver],
+  )
+  const context = useMemo(() => ledger && { budget, ledger, deleteBudget }, [budget, ledger, deleteBudget])
+
+  if (isGone) return null
+  if (context) return <BudgetContext value={context}>{children}</BudgetContext>
   // Only ever on a device that hasn't opened this budget before.
   if (isError || isPaused) {
     const offline = isPaused || !navigator.onLine

@@ -195,3 +195,7 @@ _Avoid_: conflict, outdated
 **Export**:
 Every row of every ledger as one file, which can be restored into an empty database.
 _Avoid_: snapshot (the current app's synced copy), dump
+
+**Backup**:
+An export that is known to be stored somewhere safe. One is made every night, and the app shows when the last one was.
+_Avoid_: export (it may have been made and then lost), sync
