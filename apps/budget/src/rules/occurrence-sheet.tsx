@@ -79,13 +79,14 @@ export function OccurrenceSheet({
           </Field>
         </div>
         <FormEnd busy={busy} issues={issues} fields={['amount_cents', 'date']} label="post it" />
-        <div className="flex gap-2">
-          <Button className="flex-1" disabled={busy} onClick={() => void submit(skip)}>
+        {/* Side by side where both fit on a line. */}
+        <div className="flex flex-wrap gap-2">
+          <Button className="flex-auto" disabled={busy} onClick={() => void submit(skip)}>
             skip this one
           </Button>
           {rule && (
-            <Button className="flex-1" disabled={busy} onClick={() => onEditRule(rule)}>
-              edit the rule
+            <Button className="flex-auto" disabled={busy} onClick={() => onEditRule(rule)}>
+              edit recurring transaction
             </Button>
           )}
         </div>

@@ -2,13 +2,13 @@ import { expect, test } from './fixtures.ts'
 import { looksRight } from './looks.ts'
 import { addAccount, addCategory, sheet } from './steps.ts'
 
-test('adds a recurring rule to an account, and reads it offline', async ({ page, context, app, problems }) => {
+test('adds a recurring transaction to an account, and reads it offline', async ({ page, context, app, problems }) => {
   await app.open('/accounts')
   await addAccount(page, 'everyday', '100')
   await page.getByRole('link', { name: /everyday/ }).click()
-  await page.getByRole('link', { name: 'recurring rules' }).click()
-  await page.getByRole('button', { name: 'add rule' }).click()
-  const form = sheet(page, 'add recurring rule')
+  await page.getByRole('link', { name: 'recurring transactions' }).click()
+  await page.getByRole('button', { name: 'add', exact: true }).click()
+  const form = sheet(page, 'add recurring transaction')
   await expect(form.getByLabel('name')).toBeFocused()
   await form.getByLabel('name').fill('rent')
   await form.getByLabel('amount').fill('900')
@@ -26,7 +26,7 @@ test('adds a recurring rule to an account, and reads it offline', async ({ page,
   await page.reload()
   await expect(rent).toBeVisible()
   await app.goTo('more')
-  await page.getByRole('link', { name: 'recurring rules' }).click()
+  await page.getByRole('link', { name: 'recurring transactions' }).click()
   await expect(page.getByRole('region', { name: 'everyday' }).getByRole('button', { name: /^rent/ })).toBeVisible()
 })
 
@@ -34,17 +34,17 @@ for (const colorScheme of ['dark', 'light'] as const) {
   test.describe(`on a ${colorScheme} device`, () => {
     test.use({ colorScheme })
 
-    test('recurring rules fit and read well with a lot in them', async ({ page, app }) => {
+    test('recurring transactions fit and read well with a lot in them', async ({ page, app }) => {
       await app.open('/accounts')
       await addAccount(page, 'the-account-with-a-name-that-has-no-spaces-in-it-at-all', '99,999,999,999.99')
       await addAccount(page, 'savings', '1')
       await page.getByRole('link', { name: /the-account/ }).click()
-      await page.getByRole('link', { name: 'recurring rules' }).click()
-      await page.getByRole('button', { name: 'add rule' }).click()
-      const form = sheet(page, 'add recurring rule')
+      await page.getByRole('link', { name: 'recurring transactions' }).click()
+      await page.getByRole('button', { name: 'add', exact: true }).click()
+      const form = sheet(page, 'add recurring transaction')
       await form.getByLabel('next date').fill('2026-02-28')
       await form.getByRole('button', { name: 'save' }).click()
-      await expect(form.getByText('a recurring rule needs a name.')).toBeVisible()
+      await expect(form.getByText('a recurring transaction needs a name.')).toBeVisible()
       await looksRight(page, 'the form with something wrong')
 
       await form.getByRole('button', { name: 'transfer' }).click()
@@ -57,16 +57,16 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await expect(form).toBeHidden()
       const rule = page.getByRole('button', { name: /^a-transfer/ })
       await expect(rule).toContainText('the last day of every month')
-      await looksRight(page, "an account's rules")
+      await looksRight(page, "an account's recurring transactions")
 
       await rule.click()
-      await sheet(page, 'edit recurring rule').getByRole('button', { name: 'remove' }).click()
+      await sheet(page, 'edit recurring transaction').getByRole('button', { name: 'remove' }).click()
       await expect(page.getByRole('button', { name: 'keep it' })).toBeFocused()
       await looksRight(page, 'removing one')
       await page.getByRole('button', { name: 'close' }).click()
       await app.open('/more/recurring')
       await expect(rule).toBeVisible()
-      await looksRight(page, 'every rule')
+      await looksRight(page, 'every recurring transaction')
 
       await app.open('/accounts')
       await page.getByRole('link', { name: /the-account/ }).click()
@@ -87,9 +87,9 @@ test('posts what was due, skips the next, and the balance and its projection fol
   await app.open('/accounts')
   await addAccount(page, 'everyday', '1000')
   await page.getByRole('link', { name: /everyday/ }).click()
-  await page.getByRole('link', { name: 'recurring rules' }).click()
-  await page.getByRole('button', { name: 'add rule' }).click()
-  const form = sheet(page, 'add recurring rule')
+  await page.getByRole('link', { name: 'recurring transactions' }).click()
+  await page.getByRole('button', { name: 'add', exact: true }).click()
+  const form = sheet(page, 'add recurring transaction')
   await form.getByLabel('name').fill('gym')
   await form.getByLabel('amount').fill('10')
   await addCategory(page, form.getByLabel('category'), 'health')

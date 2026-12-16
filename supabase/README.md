@@ -26,9 +26,9 @@ Never edit one that has been applied. Add another.
 
 The tests fail if a table is missing from the backup, and the security lint fails on missing row-level security or anything `anon` can reach.
 
-## Recurring rules
+## Recurring transactions
 
-A recurring rule belongs to an account and says what should happen there and when. The dates it falls on are occurrences. They are worked out from the rule each time and never stored. An occurrence is pending until it is posted, which makes a transaction with `rule_id` and `occurrence_date` on it, or skipped, which makes a row in `occurrence_skip`.
+People call these recurring transactions, and here they are rules. A rule belongs to an account and says what should happen there and when. The dates it falls on are occurrences. They are worked out from the rule each time and never stored. An occurrence is pending until it is posted, which makes a transaction with `rule_id` and `occurrence_date` on it, or skipped, which makes a row in `occurrence_skip`.
 
 The commands are `save_rule`, `stop_rule`, `remove_rule`, `post_occurrence`, `skip_occurrence` and `unskip_occurrence`. Besides the usual codes, a refusal can carry `already-posted` or `skipped`.
 

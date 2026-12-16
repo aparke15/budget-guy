@@ -52,13 +52,13 @@ const rules = () => person.server.rules(person.ledgerId)
 
 it('adds a rule to an account, and undoes it', async () => {
   await openApp(person, `/accounts/${checking}`)
-  fireEvent.click(await screen.findByRole('link', { name: 'recurring rules' }))
+  fireEvent.click(await screen.findByRole('link', { name: 'recurring transactions' }))
   expect(await screen.findByText(/add what happens here again and again/)).toBeTruthy()
-  tap('add rule')
+  tap('add')
   expect(document.activeElement).toBe(screen.getByLabelText('name'))
   tap('save')
-  expect(await screen.findByText('a recurring rule needs a name.')).toBeTruthy()
-  expect(screen.getByText('a recurring rule needs an amount.')).toBeTruthy()
+  expect(await screen.findByText('a recurring transaction needs a name.')).toBeTruthy()
+  expect(screen.getByText('a recurring transaction needs an amount.')).toBeTruthy()
   expect(screen.getByText('pick a category for this recurring transaction.')).toBeTruthy()
 
   type('name', 'rent')
@@ -79,7 +79,7 @@ it('adds a rule to an account, and undoes it', async () => {
 it('shows a transfer on both of its accounts', async () => {
   await openApp(person, `/accounts/${checking}/recurring`)
   await screen.findByText(/add what happens here/)
-  tap('add rule')
+  tap('add')
   tap('transfer')
   type('name', 'card payment')
   type('amount', '200')
@@ -92,7 +92,7 @@ it('shows a transfer on both of its accounts', async () => {
 
   cleanup()
   await openApp(person, `/accounts/${visa}`)
-  fireEvent.click(await screen.findByRole('link', { name: 'recurring rules (1)' }))
+  fireEvent.click(await screen.findByRole('link', { name: 'recurring transactions (1)' }))
   expect((await screen.findByRole('button', { name: /^card payment/ })).textContent).toContain('transfer from checking · added by itself+$200.00')
 })
 
@@ -144,7 +144,7 @@ it('asks before it removes one', async () => {
   tap('remove')
   tap('yes, remove it')
   await closed()
-  expect(await screen.findByText(/a recurring rule belongs to an account/)).toBeTruthy()
+  expect(await screen.findByText(/a recurring transaction belongs to an account/)).toBeTruthy()
   expect(await rules()).toEqual([])
 })
 
@@ -152,7 +152,7 @@ it('keeps a rule made offline until it can be sent', async () => {
   await openApp(person, `/accounts/${checking}/recurring`)
   await screen.findByText(/add what happens here/)
   person.server.fault = 'down'
-  tap('add rule')
+  tap('add')
   type('name', 'rent')
   type('amount', '900')
   type('category', home)

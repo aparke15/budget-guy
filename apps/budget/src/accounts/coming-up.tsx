@@ -25,7 +25,7 @@ interface Item {
 type Open = { occurrence: Occurrence } | { transaction: Transaction } | { rule: RecurringRule }
 
 /**
- * What's still to come, soonest first: what recurring rules say (`pending`), and the transactions
+ * What's still to come, soonest first: what recurring transactions say (`pending`), and the transactions
  * dated after today (`later`). What should have happened by now is listed before it. Both are one
  * account's, or every account's without an `accountId`.
  */

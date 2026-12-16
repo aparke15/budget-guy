@@ -1,6 +1,6 @@
 # budget-guy
 
-A personal budgeting app: accounts, categories, transactions, budgets and recurring rules, kept on-device and synced between a user's devices.
+A personal budgeting app: accounts, categories, transactions, budgets and recurring transactions, kept on-device and synced between a user's devices.
 
 ## Language
 
@@ -106,14 +106,14 @@ _Avoid_: net worth, total balance
 An account's transactions in date order, each with the balance after it.
 _Avoid_: history, statement, feed
 
-### Recurring rules
+### Recurring transactions
 
-**Recurring rule**:
-Something that happens to an account on a schedule: pay, rent, a subscription, or a transfer to another account. It belongs to that account.
-_Avoid_: schedule, template, recurring transaction (a transaction is something that happened)
+**Recurring transaction**:
+Something that happens to an account on a schedule: pay, rent, a subscription, or a transfer to another account. It belongs to that account, and it isn't itself a transaction: posting one of its occurrences makes one. The code and the database call it a rule.
+_Avoid_: recurring rule (in anything a person reads), schedule, template
 
 **Occurrence**:
-One date a recurring rule falls on. It is worked out from the rule and never stored.
+One date a recurring transaction falls on. It is worked out each time and never stored.
 _Avoid_: instance, scheduled transaction, expected transaction
 
 **Pending**:
@@ -121,7 +121,7 @@ Said of an occurrence that is neither posted nor skipped.
 _Avoid_: due, unpaid, upcoming (a pending occurrence can be in the past)
 
 **Post**:
-To turn an occurrence into a transaction, by a person confirming it or by a rule that posts itself. Each occurrence can be posted once.
+To turn an occurrence into a transaction, by a person confirming it or by itself on the day. Each occurrence can be posted once.
 _Avoid_: generate, pay, match
 
 **Skip**:
@@ -133,11 +133,11 @@ Said of a pending occurrence dated before today.
 _Avoid_: late, missed
 
 **Stop**:
-To give a recurring rule a last date. Nothing falls after it, and what was pending before it stays pending.
+To give a recurring transaction a last date. Nothing falls after it, and what was pending before it stays pending.
 _Avoid_: pause, deactivate, end
 
 **Remove**:
-To take a recurring rule out of use. Nothing is pending for it any more, and the transactions it made stay.
+To take a recurring transaction out of use. Nothing is pending for it any more, and the transactions it made stay.
 _Avoid_: delete (transactions are deleted), archive (accounts and categories are archived)
 
 **Coming up**:

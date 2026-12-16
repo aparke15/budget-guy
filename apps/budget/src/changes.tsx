@@ -84,7 +84,7 @@ function Description({ entry: { name, rows } }: { entry: Entry }) {
   const { account, category, recurring_rule: rule, txn, txn_line = [] } = rows
   const skip = rows.occurrence_skip ?? rows.deleted_occurrence_skip
   if (skip) {
-    const name = rules?.find(({ id }) => id === skip.rule_id)?.name ?? 'a recurring rule'
+    const name = rules?.find(({ id }) => id === skip.rule_id)?.name ?? 'a recurring transaction'
     const date = formatDate(skip.occurrence_date, todayIn(time_zone))
     return <>{[name, date, rows.occurrence_skip ? 'skipped' : 'no longer skipped'].join(', ')}</>
   }
