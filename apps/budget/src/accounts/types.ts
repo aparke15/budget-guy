@@ -7,3 +7,11 @@ export const ACCOUNT_TYPES: Record<AccountType, string> = {
   cash: 'cash',
   credit: 'credit card',
 }
+
+/** Which side of zero a balance is on. It stands in for a sign, which phone number pads don't have. */
+export type BalanceSide = 'has' | 'owes'
+
+export const BALANCE_SIDES: { value: BalanceSide; label: string }[] = [
+  { value: 'has', label: 'money i have' },
+  { value: 'owes', label: 'money i owe' },
+]

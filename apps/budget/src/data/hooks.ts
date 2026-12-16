@@ -34,7 +34,7 @@ import type {
   Snapshot,
   Transaction,
 } from './rows.ts'
-import { LATEST_READ, type Server, type TroubleKind } from './server.ts'
+import { LATEST_READ, Trouble, type Server, type TroubleKind } from './server.ts'
 
 /** Set by `BudgetProvider`, once the person's ledger is known. */
 export const BudgetContext = createContext<{
@@ -423,6 +423,9 @@ export function useChanges(): Changes {
  */
 export const useDeleteBudget = () => useBudget().deleteBudget
 
+/** The two balances an account has. See GLOSSARY.md. */
+export type BalanceFigure = 'current_cents' | 'cleared_cents'
+
 /** Every change the app can make. Each resolves with what became of it. See `Outcome`. */
 export function useCommands() {
   const { budget, ledger } = useBudget()
@@ -464,6 +467,35 @@ export function useCommands() {
       archiveCategory: (category: Category, archived?: boolean) => send(commands.archiveCategory(category, archived)),
       saveTransaction: (input: commands.TransactionInput, before?: Transaction) =>
         send(commands.saveTransaction(ledger.id, input, before), checkTransaction(input)),
+      /**
+       * Brings a balance to what it really is, with an adjustment dated today. `from` is the balance the
+       * person compared it with, and the server has to say that it's still that: going by an older one,
+       * the difference would hold something that is already in it, or on its way there.
+       */
+      adjustBalance: async (accountId: string, figure: BalanceFigure, from: number, to: number): Promise<Outcome> => {
+        const refused = (message: string): Outcome => ({ status: 'refused', issues: [{ code: 'balance', message }] })
+        let latest: Snapshot<Balance>
+        try {
+          if (!navigator.onLine) throw new Trouble('unreachable', 'offline')
+          latest = await budget.queries.fetchQuery({ ...balancesQuery(budget.server, ledger.id), staleTime: 0 })
+        } catch {
+          return refused("this needs a connection, to check the app's balance first.")
+        }
+        if (accountsChangedSince(latest.asOf, budget.outbox.state.entries).has(accountId)) {
+          return refused("the app's balance doesn't have your latest changes yet. try again once they're sent.")
+        }
+        if (latest.rows.find((balance) => balance.account_id === accountId)?.[figure] !== from) {
+          return refused("the app's balance changed just now. check the difference again.")
+        }
+        const input: commands.TransactionInput = {
+          kind: 'adjustment',
+          date: todayIn(ledger.time_zone),
+          // It's what the bank said.
+          cleared: true,
+          lines: [{ account_id: accountId, amount_cents: to - from }],
+        }
+        return send(commands.saveTransaction(ledger.id, input), checkTransaction(input))
+      },
       deleteTransaction: (transaction: Transaction) => send(commands.deleteTransaction(transaction)),
       restoreTransaction: (transaction: Transaction) => send(commands.restoreTransaction(transaction)),
       saveRule: (input: commands.RuleInput, before?: RecurringRule) => send(commands.saveRule(ledger.id, input, before), checkRule(input)),
@@ -475,5 +507,5 @@ export function useCommands() {
       unskipOccurrence: (occurrence: OccurrenceSkip) => send(commands.unskipOccurrence(occurrence)),
       setPlan: (month: string, amounts: commands.PlanInput[]) => send(commands.setPlan(ledger.id, month, amounts), checkPlan(amounts)),
     }
-  }, [budget, ledger.id])
+  }, [budget, ledger])
 }
