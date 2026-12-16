@@ -7,7 +7,7 @@ import { todayIn } from '../dates.ts'
 import { FormEnd } from '../form-end.tsx'
 import { parseCents, typedCents } from '../money.ts'
 import { issueAt, useSubmit } from '../submit.ts'
-import { ACCOUNT_TYPES } from './types.ts'
+import { ACCOUNT_TYPES, BALANCE_SIDES, type BalanceSide } from './types.ts'
 
 const refused = (message: string, field: string): Outcome => ({ status: 'refused', issues: [{ code: 'invalid-input', message, path: [field] } satisfies Issue] })
 
@@ -23,7 +23,7 @@ export function AccountSheet({ account, onClose }: { account?: Account; onClose:
   const [balance, setBalance] = useState('')
   const [date, setDate] = useState(today)
   // A credit card usually starts with something owed. Picking the other one stays picked.
-  const [picked, setPicked] = useState<'has' | 'owes' | null>(null)
+  const [picked, setPicked] = useState<BalanceSide | null>(null)
   const side = picked ?? (type === 'credit' ? 'owes' : 'has')
 
   async function save(): Promise<Outcome> {
@@ -76,10 +76,7 @@ export function AccountSheet({ account, onClose }: { account?: Account; onClose:
               label="is this money you have or owe?"
               value={side}
               onChange={setPicked}
-              options={[
-                { value: 'has', label: 'money i have' },
-                { value: 'owes', label: 'money i owe' },
-              ]}
+              options={BALANCE_SIDES}
             />
             <Field label="amount" hint="leave this empty to start from zero." error={issueAt(issues, 'balance')}>
               {(control) => <input {...control} inputMode="decimal" autoComplete="off" value={balance} onChange={(e) => setBalance(e.target.value)} />}

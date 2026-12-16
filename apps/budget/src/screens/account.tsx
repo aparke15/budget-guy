@@ -2,6 +2,7 @@ import { Button } from '@kit/ui'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { AccountSheet } from '../accounts/account-sheet.tsx'
+import { AdjustSheet } from '../accounts/adjust-sheet.tsx'
 import { ComingUp } from '../accounts/coming-up.tsx'
 import { Register } from '../accounts/register.tsx'
 import { ACCOUNT_TYPES } from '../accounts/types.ts'
@@ -41,6 +42,7 @@ function OneAccount({ account }: { account: Shown<AccountRecord> }) {
   const pending = usePending()
   const rules = useRules().data?.filter((rule) => touches(rule, account.id)) ?? []
   const [editing, setEditing] = useState(false)
+  const [adjusting, setAdjusting] = useState(false)
   const balance = balances.data?.get(account.id)
   const projection = projections.data?.get(account.id)
   // With nothing coming up, it would only say the same again.
@@ -94,6 +96,9 @@ function OneAccount({ account }: { account: Shown<AccountRecord> }) {
             )}
           </dl>
           {(balance.outdated || (isMoving && projection.outdated)) && <Late>missing your latest changes</Late>}
+          <Button variant="ghost" size="sm" className="mt-2 -mb-2 -ml-3 block" onClick={() => setAdjusting(true)}>
+            adjust balance
+          </Button>
         </div>
       )}
       <RowLink to={`/accounts/${account.id}/recurring`}>recurring transactions{rules.length > 0 && ` (${rules.length})`}</RowLink>
@@ -105,6 +110,7 @@ function OneAccount({ account }: { account: Shown<AccountRecord> }) {
       />
       <Register accountId={account.id} register={register} outdated={balance?.outdated ?? false} />
       {editing && <AccountSheet account={account} onClose={() => setEditing(false)} />}
+      {adjusting && balance && <AdjustSheet account={account} balance={balance} onClose={() => setAdjusting(false)} />}
     </Screen>
   )
 }
