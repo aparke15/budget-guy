@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { looksRight } from './looks.ts'
-import { copied } from './steps.ts'
+import { addAccount, copied, sheet } from './steps.ts'
 
 test('adds an account, and opens it for the first time offline', async ({ page, context, app, problems }) => {
   await app.open('/accounts')
@@ -20,6 +20,29 @@ test('adds an account, and opens it for the first time offline', async ({ page, 
   await page.getByRole('link', { name: /everyday/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'everyday' })).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'opening balance' })).toContainText('+$1,250.50')
+})
+
+test('changes the order of accounts with a keyboard, and keeps it', async ({ page, app }) => {
+  await app.open('/accounts')
+  for (const name of ['checking', 'savings', 'visa']) await addAccount(page, name, '10')
+  await page.getByRole('button', { name: 'change the order' }).click()
+  const order = sheet(page, 'change the order')
+  const first = order.getByRole('button', { name: 'move checking down' })
+  await first.focus()
+  await page.keyboard.press('Enter')
+  // The row moved, and the focus went along with it.
+  await expect(order.getByRole('listitem')).toHaveText(['savings', 'checking', 'visa'])
+  await expect(first).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(order.getByRole('listitem')).toHaveText(['savings', 'visa', 'checking'])
+  await expect(first).toBeFocused()
+  await order.getByRole('button', { name: 'save' }).click()
+  await expect(order).toBeHidden()
+
+  const accounts = page.getByRole('main').getByRole('listitem')
+  await expect(accounts).toHaveText([/^savings/, /^visa/, /^checking/])
+  await page.reload()
+  await expect(accounts).toHaveText([/^savings/, /^visa/, /^checking/])
 })
 
 for (const colorScheme of ['dark', 'light'] as const) {
@@ -42,6 +65,10 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await expect(account).toBeHidden()
       await expect(page.getByText('-$99,999,999,999.99')).toBeVisible()
       await looksRight(page, 'accounts')
+      await addAccount(page, 'checking', '20')
+      await page.getByRole('button', { name: 'change the order' }).click()
+      await looksRight(page, 'the order of accounts')
+      await page.getByRole('button', { name: 'close' }).click()
 
       await page.getByRole('link', { name: /the-card/ }).click()
       await expect(page.getByRole('listitem').filter({ hasText: 'opening balance' })).toBeVisible()

@@ -4,6 +4,7 @@ import {
   archiveAccount,
   archiveCategory,
   deleteTransaction,
+  orderAccounts,
   restoreTransaction,
   saveAccount,
   saveCategory,
@@ -53,6 +54,23 @@ async function run(command: Command): Promise<Rows> {
   expect(comparable(command.rows)).toEqual(comparable(answer))
   return answer
 }
+
+it('puts accounts in order, and leaves alone the ones that are in their place', async () => {
+  const { server, ledgerId } = await newPerson(pg)
+  for (const name of ['a', 'b', 'c', 'd']) {
+    const { name: command, args } = saveAccount(ledgerId, { name, type: 'credit', credit_limit_cents: 100 })
+    await server.command(command, { ...args, command_id: newId() })
+  }
+  const [a, b, c, d] = (await server.accounts(ledgerId)) as [Account, Account, Account, Account]
+  expect(orderAccounts(ledgerId, [a, b, c, d])).toEqual([])
+
+  const changes = orderAccounts(ledgerId, [a, d, b, c])
+  expect(changes.map(({ rows }) => [rows.account?.name, rows.account?.sort])).toEqual([['d', 1], ['b', 2], ['c', 3]])
+  for (const { name, args } of changes) expect(await server.command(name, { ...args, command_id: newId() })).not.toHaveProperty('issues')
+  // Nothing about them changed but their place.
+  const wanted = [a, d, b, c].map(({ name, type, credit_limit_cents }, sort) => ({ name, type, credit_limit_cents, sort }))
+  expect(await server.accounts(ledgerId)).toMatchObject(wanted)
+})
 
 it('shows accounts as the server saves them', async () => {
   const made = (await run(saveAccount(ledgerId, { name: '  visa ', type: 'credit', credit_limit_cents: 500_000 }))).account as Account

@@ -4,6 +4,8 @@ const PATHS = {
   add: 'M12 5v14M5 12h14',
   plan: 'M5 6.5h14v13H5z M5 10.5h14 M9 4v4 M15 4v4',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
 }
 
 export type IconName = keyof typeof PATHS
