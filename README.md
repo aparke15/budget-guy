@@ -1,6 +1,6 @@
 # budget guy
 
-A personal budgeting app. It was rebuilt in place, so for now two things live here at once:
+A personal budgeting app. [The user guide](docs/user-guide.md) says how to use it. It was rebuilt in place, so for now two things live here at once:
 
 | Where | What |
 | --- | --- |

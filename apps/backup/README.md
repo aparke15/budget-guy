@@ -76,7 +76,13 @@ Run these in `apps/backup`. `pnpm wrangler login` first.
 
    Then delete `.dev.vars`. The Worker has its own copy, and the key can read and change everyone's data.
 
-6. Create the check at the monitor and give the Worker its URL: `pnpm wrangler secret put HEARTBEAT_URL`.
+6. Create the check at the monitor: a period of one day, and four hours' grace, so that the night's second run gets its chance before anyone is told. Open its URL once. That starts the check, and shows that the address is right: the answer has to be exactly `OK`, because Healthchecks.io answers 200 to an address it doesn't know as well, with `OK (not found)`. Then give the Worker the URL, which works straight away, without a deploy:
+
+   ```sh
+   pnpm wrangler secret put HEARTBEAT_URL
+   ```
+
+   Last, see an alert arrive. At Healthchecks.io, opening the URL with `/fail` after it sends one, and opening it without sends the all-clear.
 
 7. The morning after, look for the copy: `pnpm wrangler r2 object get budget-backups/daily/<date>.json --remote --file backup.json`.
 
