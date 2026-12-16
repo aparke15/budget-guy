@@ -53,7 +53,7 @@ export async function openBudget({
   const outbox = new Outbox({
     device,
     server,
-    onSaved: () => void queries.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'ledger' }),
+    onSaved: () => void queries.invalidateQueries({ predicate: canChange }),
     onCleared: cleared,
   })
 
@@ -74,6 +74,9 @@ export async function openBudget({
     }
     await outbox.forgetSavedUntil(Math.max(oldestRead(queries), Date.now() - KEEP_SAVED_MS))
     await outbox.start()
+    // The app was closed before it could read what a saved change did. However recent the copies are,
+    // they're from before it, so each is read again as soon as a screen uses it.
+    if (outbox.state.entries.some((entry) => entry.state === 'saved')) await queries.invalidateQueries({ predicate: canChange, refetchType: 'none' })
   } catch (error) {
     close()
     throw error
@@ -114,6 +117,9 @@ export async function openBudget({
   void outbox.flush()
   return { server, queries, outbox, close }
 }
+
+/** Whether the changes the outbox sends can make a difference to a query. */
+const canChange = ({ queryKey: [what] }: { queryKey: readonly unknown[] }) => what !== 'ledger' && what !== 'backup'
 
 /** When the oldest saved list was read. Changes saved before then are in all of them. */
 function oldestRead(queries: QueryClient): number {

@@ -53,6 +53,8 @@ export interface Server {
   latest(ledgerId: string, through: string): Promise<Transaction[]>
   /** An account's newest transactions first, from below a position. */
   register(accountId: string, below: number | null): Promise<RegisterRow[]>
+  /** When everyone's budgets were last backed up, or null if they never were. */
+  lastBackup(): Promise<string | null>
   /** A record's version now, or null if it's gone. */
   version(table: RecordTable, id: string): Promise<number | null>
 }
@@ -183,6 +185,13 @@ export function supabaseServer(client: SupabaseClient, userId: string): Server {
           ),
       )
       return registerRows(rows, txns)
+    },
+    lastBackup: async () => {
+      // An export that isn't known to be stored has no stored_at.
+      const rows = await ask<{ stored_at: string | null }[]>((db) =>
+        db.from('export_log').select('stored_at').order('stored_at', { ascending: false, nullsFirst: false }).limit(1),
+      )
+      return rows[0]?.stored_at ?? null
     },
     version: async (table, id) => {
       const rows = await ask<{ version: number }[]>((db) => db.from(table).select('version').eq('id', id))

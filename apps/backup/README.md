@@ -31,9 +31,9 @@ So restore a copy into a scratch database now and then. It is the only full chec
 
 ## Noticing a failed run
 
-A failed run shows as an error in the Worker's logs and under its cron events in the Cloudflare dashboard, and nobody is told. To be told, set `HEARTBEAT_URL` to a check at a monitor that raises the alarm when its pings stop (a "dead man's switch"), with a period of a day and a few hours' grace. The Worker fetches it after every run that leaves the night's copy in place. That also covers what the Worker can't report itself: a cron that never fires, a Worker that was deleted, a run killed for taking too long.
+A failed run shows as an error in the Worker's logs and under its cron events in the Cloudflare dashboard. The app says when the last backup was, under more, and warns on the dashboard once that is over three days ago. That only helps someone who opens it. To be told without opening it, set `HEARTBEAT_URL` to a check at a monitor that raises the alarm when its pings stop (a "dead man's switch"), with a period of a day and a few hours' grace. The Worker fetches it after every run that leaves the night's copy in place. That also covers what the Worker can't report itself: a cron that never fires, a Worker that was deleted, a run killed for taking too long.
 
-Once the copy is stored, the run also calls `budget.confirm_export()`, which is what a "last backup" time in the app can go by. If that call fails, the copy is kept and the run is marked as failed. The night's second run finds the copy and confirms it then.
+Once the copy is stored, the run also calls `budget.confirm_export()`, which is what the "last backup" time in the app goes by. If that call fails, the copy is kept and the run is marked as failed. The night's second run finds the copy and confirms it then.
 
 ## Setting it up
 

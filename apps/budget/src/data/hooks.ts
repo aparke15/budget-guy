@@ -37,7 +37,12 @@ import type {
 import { LATEST_READ, type Server, type TroubleKind } from './server.ts'
 
 /** Set by `BudgetProvider`, once the person's ledger is known. */
-export const BudgetContext = createContext<{ budget: Budget; ledger: Ledger } | null>(null)
+export const BudgetContext = createContext<{
+  budget: Budget
+  ledger: Ledger
+  /** Deletes the ledger and everything in it, for good, and opens a new one. See `useDeleteBudget`. */
+  deleteBudget: (commandId: string) => Promise<void>
+} | null>(null)
 
 function useBudget() {
   const context = use(BudgetContext)
@@ -59,8 +64,21 @@ export const ledgerQuery = (server: Server) =>
   queryOptions({
     queryKey: ['ledger'],
     queryFn: () => server.ledger(Intl.DateTimeFormat().resolvedOptions().timeZone),
-    // Nothing can change it yet.
-    staleTime: Infinity,
+    // It only changes when the person deletes their budget on another device, and then everything
+    // here is about one that's gone. So it's asked for each time the app opens, and now and then.
+    refetchOnMount: () => (navigator.onLine ? 'always' : true),
+    staleTime: 5 * 60_000,
+  })
+
+const backupQuery = (server: Server) =>
+  queryOptions({
+    queryKey: ['backup'],
+    queryFn: async () => {
+      const askedAt = Date.now()
+      return { askedAt, at: await server.lastBackup() }
+    },
+    // There's one a night.
+    staleTime: 60 * 60_000,
   })
 
 const accountsQuery = (server: Server, ledgerId: string) =>
@@ -347,6 +365,21 @@ export function useOfflineCopies(): void {
   }, [accounts, server, queries, ledger])
 }
 
+/** A backup is made every night, so after this long they have stopped. */
+const BACKUP_IS_OLD_MS = 3 * 86_400_000
+
+/**
+ * When everything was last backed up, as a time, or null if it never was. Undefined until it's known.
+ * `isOld` is about when the server was asked, so a device that was offline for a week doesn't say it.
+ */
+export function useLastBackup(): { at: number | null; isOld: boolean } | undefined {
+  const { budget } = useBudget()
+  const { data } = useQuery(backupQuery(budget.server), budget.queries)
+  if (!data) return undefined
+  const at = data.at === null ? null : Date.parse(data.at)
+  return { at, isOld: at !== null && data.askedAt - at > BACKUP_IS_OLD_MS }
+}
+
 // Changes --------------------------------------------------------------------------------------------
 
 function useEntries(): OutboxState {
@@ -382,6 +415,13 @@ export function useChanges(): Changes {
     }
   }, [entries, trouble, outbox])
 }
+
+/**
+ * Deletes the whole budget, on the server and then on this device, and starts an empty one. It goes
+ * straight to the server: waiting in the outbox, it could delete what was entered since. Rejects with
+ * a `Trouble` if there was no answer. The same `commandId` is then safe to send again.
+ */
+export const useDeleteBudget = () => useBudget().deleteBudget
 
 /** Every change the app can make. Each resolves with what became of it. See `Outcome`. */
 export function useCommands() {
