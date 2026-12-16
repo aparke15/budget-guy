@@ -1,8 +1,8 @@
 name: test
 
-# Typecheck, lint, unit tests and build, for the current app (at the root) and for every workspace
-# package, and browser tests for the new app. No branch filter, so a pull request stacked on another
-# one is checked too.
+# Typecheck, lint, unit tests and build, for the old app (at the root, in a check that branch
+# protection knows as "current app") and for every workspace package, and browser tests for the app.
+# No branch filter, so a pull request stacked on another one is checked too.
 on:
   pull_request:
   push:
@@ -96,7 +96,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The browsers Playwright drives, and the system libraries they need.
       - run: pnpm --filter @app/budget exec playwright install --with-deps chromium webkit
-      # Builds the new app, serves it the way Cloudflare does, and starts the fake Supabase
+      # Builds the app, serves it the way Cloudflare does, and starts the fake Supabase
       # (apps/budget/playwright.config.ts). Nothing here reaches a real project.
       - run: pnpm --filter @app/budget e2e --repeat-each=${{ inputs.repeat || 1 }}
       # What a failed test left behind: a trace and a screenshot each, and the report.

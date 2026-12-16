@@ -1,5 +1,7 @@
 # User guide
 
+> This is the guide to the old app, at the root of the repo. The app that replaced it has no guide yet.
+
 ## 1. Overview
 
 Budget MVP is a local-first personal budgeting app for tracking transactions, transfers, account balances, monthly category budgets, forecasts, and month-by-month progress.
