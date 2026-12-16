@@ -27,7 +27,8 @@ const numbers = async (pg: PGlite, user: string) => ({
 
 beforeAll(async () => {
   source = await startDatabase()
-  const b = await openBudget(source, 'America/New_York')
+  // Not the default time zone, and never on another date than UTC, which is what `day` counts from.
+  const b = await openBudget(source, 'Atlantic/Reykjavik')
   me = b.user
   // A deleted opening balance next to the one that replaced it: only one of them counts.
   const replaced = await b.save({ kind: 'opening', date: day(-40), lines: [b.line(b.checking, 1)] })
