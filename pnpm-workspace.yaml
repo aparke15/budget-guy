@@ -6,6 +6,8 @@ packages:
 # One version of each tool and library that new packages share. They ask for it with "catalog:".
 # The old app, at the root, keeps its own ranges until it is retired.
 catalog:
+  '@supabase/auth-js': ^2.120.0
+  '@supabase/postgrest-js': ^2.120.0
   '@supabase/supabase-js': ^2.120.0
   '@testing-library/react': ^16.3.2
   '@types/node': ^26.6.11

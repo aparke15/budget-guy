@@ -692,6 +692,19 @@ describe('deleting the account', () => {
     expect(leftInStorage()).toEqual([])
   })
 
+  it('never deletes the account of someone who signed in in another tab', async () => {
+    openApp()
+    await signInWithCode()
+    press('delete account')
+    await screen.findByRole('dialog', { name: 'delete your account?' })
+    type('type delete to go ahead', 'delete')
+    // The other tab did this a moment ago, and the news hasn't arrived here yet.
+    localStorage.setItem(FAKE_SESSION_KEY, server.storedSession(BEN))
+    press('delete everything')
+    expect((await screen.findByRole('alert')).textContent).toContain("couldn't delete your account")
+    expect(server.deletedUsers).toEqual([])
+  })
+
   it('changes nothing when it is called off, or when the server cannot be reached', async () => {
     openApp()
     await signInWithCode()

@@ -44,6 +44,26 @@ test('a missing chunk reloads the page once, then offers a repair', async ({ pag
   await expect(page.getByRole('heading', { level: 1, name: 'accounts' })).toBeVisible()
 })
 
+test('the same goes for everything behind the sign-in screen', async ({ page, problems }) => {
+  problems.expectSome()
+  let pageLoads = 0
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) pageLoads += 1
+  })
+  await page.route(/\/assets\/app-[^/]+\.js$/, (route) => route.fulfill(missing))
+  await page.goto('/')
+  const repair = page.getByRole('alertdialog', { name: 'repair' })
+  await expect(repair).toContainText("part of budget guy won't load")
+  expect(pageLoads).toBe(2)
+  // There's something to read and a way on, not an empty page.
+  await repair.getByRole('button', { name: 'not now' }).click()
+  await expect(page.getByRole('heading', { name: "the app didn't load" })).toBeVisible()
+
+  await page.unroute(/\/assets\/app-[^/]+\.js$/)
+  await page.getByRole('button', { name: 'reload' }).click()
+  await expect(page.getByRole('navigation', { name: 'main' })).toBeVisible()
+})
+
 test('a missing entry script shows the repair page, and repairing brings the app back', async ({ page, problems }) => {
   problems.expectSome()
   await page.route(/\/assets\/index-[^/]+\.js$/, (route) => route.fulfill(missing))

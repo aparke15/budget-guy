@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Supabase } from './client.ts'
 import { explain, failed, ok, type Result } from './messages.ts'
 import { takeUnusedCode } from './redirect.ts'
 import { ownerMark, storedSession, type KeyValueStore, type Session } from './session-store.ts'
@@ -56,7 +56,7 @@ export interface Auth {
 }
 
 export interface AuthOptions {
-  client: SupabaseClient
+  client: Supabase
   /** The storage the client keeps its session in, and the key it uses. */
   store: KeyValueStore
   sessionKey: string
@@ -308,10 +308,13 @@ export function createAuth({
     deleteAccount: () =>
       run(async () => {
         if (state.status !== 'signedIn') return failed('sign in first.')
-        const deleted = await attempt(
-          "couldn't delete your account. check your connection and try again.",
-          async () => await client.rpc('delete_account'),
-        )
+        const { userId } = state.session
+        const deleted = await attempt("couldn't delete your account. check your connection and try again.", async () => {
+          const { data, error } = await client.auth.getSession()
+          // Another tab may have signed someone else in, and it mustn't be their account that goes.
+          if (data.session?.user.id !== userId) return { error: error ?? new Error('this person is not signed in.') }
+          return client.rest.rpc('delete_account').setHeader('Authorization', `Bearer ${data.session.access_token}`)
+        })
         if (!deleted.ok) return deleted
         set({ status: 'leaving' })
         // The account is gone whatever happens here, and the next person in gets a cleared device.

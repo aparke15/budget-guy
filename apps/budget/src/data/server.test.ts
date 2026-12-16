@@ -1,4 +1,4 @@
-import { createClient, type Session } from '@supabase/supabase-js'
+import { createSupabase } from '@kit/auth'
 import { expect, it, vi } from 'vitest'
 import { supabaseServer, Trouble } from './server.ts'
 
@@ -8,17 +8,16 @@ const LEDGER = '00000000-0000-4000-8000-00000000000a'
 /** The real client library with a network that answers as told. */
 function connect(answer: (url: URL, init: RequestInit) => Response | Promise<Response>, session: unknown = { user: { id: ME }, access_token: 'my-token' }) {
   const requests: { url: URL; method: string; headers: Headers; body: unknown }[] = []
-  const client = createClient('https://project.example.test', 'public-key', {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: async (input, init = {}) => {
-        const url = new URL(String(input))
-        requests.push({ url, method: init.method ?? 'GET', headers: new Headers(init.headers), body: init.body && JSON.parse(String(init.body)) })
-        return answer(url, init)
-      },
+  const client = createSupabase('https://project.example.test', 'public-key', {
+    persistSession: false,
+    autoRefreshToken: false,
+    fetch: async (input, init = {}) => {
+      const url = new URL(String(input))
+      requests.push({ url, method: init.method ?? 'GET', headers: new Headers(init.headers), body: init.body && JSON.parse(String(init.body)) })
+      return answer(url, init)
     },
   })
-  const getSession = vi.spyOn(client.auth, 'getSession').mockResolvedValue({ data: { session: session as Session }, error: null })
+  const getSession = vi.spyOn(client.auth, 'getSession').mockResolvedValue({ data: { session }, error: null } as never)
   return { server: supabaseServer(client, ME), requests, getSession }
 }
 
@@ -37,6 +36,7 @@ it('sends commands to the budget schema as the person signed in', async () => {
   expect(request!.url.pathname).toBe('/rest/v1/rpc/save_account')
   expect(request!.headers.get('content-profile')).toBe('budget')
   expect(request!.headers.get('authorization')).toBe('Bearer my-token')
+  expect(request!.headers.get('apikey')).toBe('public-key')
 })
 
 it('reads a page of a register, then its transactions', async () => {

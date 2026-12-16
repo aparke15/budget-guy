@@ -4,11 +4,11 @@ import { pinToast } from '@kit/ui'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Gate } from './auth/gate.tsx'
-import { SignedIn } from './auth/signed-in.tsx'
+import { NotLoaded } from './auth/not-loaded.tsx'
 import { deviceData } from './data/device.ts'
-import { supabaseServer, type Server } from './data/server.ts'
 import './index.css'
-import { auth, googleClientId, supabase, turnstileSiteKey } from './supabase.ts'
+import { Later } from './later.tsx'
+import { auth, googleClientId, turnstileSiteKey } from './supabase.ts'
 
 // Before the first render, so the app itself never shows in the wrong colors. The empty page before
 // this script runs follows the device.
@@ -22,17 +22,24 @@ reloadOnChunkError({
   onHeld: (reload) => pinToast("part of the app didn't load.", { label: 'reload', run: reload }),
 })
 
-function serverFor(userId: string): Server {
-  if (!supabase) throw new Error('nobody can be signed in without a project')
-  return supabaseServer(supabase, userId)
+/**
+ * Everything behind the sign-in screen, which is most of the code. The `catch` is apart from the
+ * import, or Vite would take it for part of it and never report that the import failed.
+ */
+async function loadApp() {
+  const { App } = await import('./app.tsx')
+  return App
 }
+// It's asked for right away, but the sign-in screen doesn't wait for it: on a new device, that's the
+// first thing anyone sees.
+const app = loadApp().catch(() => NotLoaded)
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root')
 createRoot(root).render(
   <StrictMode>
     <Gate auth={auth} theme={theme} googleClientId={googleClientId} turnstileSiteKey={turnstileSiteKey}>
-      <SignedIn theme={theme} serverFor={serverFor} />
+      <Later component={app} props={{ theme }} />
     </Gate>
   </StrictMode>,
 )

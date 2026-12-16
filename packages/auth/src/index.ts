@@ -1,6 +1,6 @@
 export { Account } from './account.tsx'
 export type { Auth, AuthState, DeviceData, Held } from './auth.ts'
-export { connect, type Connection, type ConnectOptions } from './client.ts'
+export { connect, createSupabase, type Connection, type ConnectOptions, type Supabase } from './client.ts'
 export { AuthGate } from './gate.tsx'
 export { useSession } from './signed-in.ts'
 export type { Result } from './messages.ts'

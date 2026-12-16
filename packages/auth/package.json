@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "@kit/ui": "workspace:*",
-    "@supabase/supabase-js": "catalog:"
+    "@supabase/auth-js": "catalog:",
+    "@supabase/postgrest-js": "catalog:"
   },
   "peerDependencies": {
     "react": "catalog:",
