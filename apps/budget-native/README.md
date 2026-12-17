@@ -1,0 +1,50 @@
+# budget guy for iPhone (test app)
+
+An Expo test app, not the real app yet. It signs in with an emailed code against the shared Supabase project and shows what `budget.dashboard()` says: net worth now and in 30 days, each account, and the next 14 days. The plan is in `docs/research/react-native.md` (kept local).
+
+iPhone only. Expo SDK 58, React Native 0.88, React 19.3.0.
+
+## Run it on your iPhone (no Mac, no Apple account)
+
+1. Install **Expo Go** from the App Store.
+2. Copy `.env.example` to `.env.local` and fill in the project's URL and publishable key (the same ones the web app is built with).
+3. From the repo root:
+
+   ```sh
+   pnpm install
+   pnpm --filter @app/budget-native start
+   ```
+
+   If the phone isn't on the same Wi-Fi as the computer, or Windows' firewall blocks port 8081, use `pnpm --filter @app/budget-native start --tunnel`.
+4. Scan the QR code with the iPhone's Camera app. It opens in Expo Go.
+
+Everything this app uses (expo-sqlite, safe areas, the URL polyfill) is in Expo Go, so it doesn't need a build.
+
+## What to check on the phone
+
+- [ ] The email code arrives, and iOS offers it above the keyboard.
+- [ ] Signing in shows the dashboard, with the same numbers as the web app.
+- [ ] Pull to refresh works.
+- [ ] Force-quit and reopen: still signed in (the session is kept in SQLite).
+- [ ] Light and dark mode follow the phone (paper and midnight from `@kit/theme`).
+- [ ] Amounts show with their sign (`-$4.50`): Hermes' `Intl` formats currency.
+
+## Install it from a Mac
+
+With Xcode on a Mac (Gaius) and the iPhone plugged in, this builds the app and installs it directly, no Expo Go needed. It's also how the app gets native modules Expo Go doesn't have, such as Google sign-in or a widget.
+
+```sh
+pnpm install
+cd apps/budget-native
+npx expo run:ios --device
+```
+
+Pick the iPhone when asked. Xcode can sign with a free Apple ID (Xcode → Settings → Accounts), and the iPhone needs Developer Mode on (Settings → Privacy & Security). A build signed this way stops opening after 7 days; build again to renew it. The first run writes an `ios/` folder, which is generated and ignored.
+
+## A real install (later)
+
+Needs the Apple Developer Program ($99 a year) and an Expo account. Then `npx eas-cli build --platform ios --profile preview` builds in the cloud, and `eas submit` sends it to TestFlight. Change `ios.bundleIdentifier` in `app.json` (a placeholder for now) to a reverse domain you own first.
+
+## Checks
+
+`pnpm --filter @app/budget-native typecheck`, `lint` and `test` run in CI like every other package. Only the plain TypeScript is unit tested; screens need a phone.
