@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // DOM for the shared packages, which name fetch, URL and localStorage. React Native provides
+    // those at run time (localStorage through expo-sqlite).
+    "lib": ["ES2023", "DOM"],
+    "types": []
+  },
+  "include": ["*.ts", "*.tsx", "src"]
+}
