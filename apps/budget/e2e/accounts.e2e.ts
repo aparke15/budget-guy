@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { looksRight } from './looks.ts'
-import { addAccount, copied, sheet } from './steps.ts'
+import { addAccount, addCategory, copied, sheet } from './steps.ts'
 
 test('adds an account, and opens it for the first time offline', async ({ page, context, app, problems }) => {
   await app.open('/accounts')
@@ -73,6 +73,28 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await page.getByRole('link', { name: /the-card/ }).click()
       await expect(page.getByRole('listitem').filter({ hasText: 'opening balance' })).toBeVisible()
       await looksRight(page, 'an account')
+
+      await page.getByRole('link', { name: 'recurring transactions' }).click()
+      for (const [name, date] of [['streaming', '2026-01-31'], ['a-subscription-with-a-name-that-has-no-spaces-in-it-at-all', '2099-01-31']] as const) {
+        await page.getByRole('button', { name: 'add', exact: true }).click()
+        const form = sheet(page, 'add recurring transaction')
+        await form.getByLabel('name').fill(name)
+        await form.getByLabel('amount').fill('12')
+        if (name === 'streaming') await addCategory(page, form.getByLabel('category'), 'fun')
+        else await form.getByLabel('category').selectOption('fun')
+        await form.getByLabel('next date').fill(date)
+        await form.getByRole('button', { name: 'save' }).click()
+        await expect(form).toBeHidden()
+      }
+      await page.goBack()
+      await page.getByRole('button', { name: 'edit', exact: true }).click()
+      const edit = sheet(page, 'edit account')
+      await edit.getByRole('button', { name: 'archive this account' }).click()
+      await expect(edit.getByRole('button', { name: "don't archive" })).toBeFocused()
+      await looksRight(page, 'what to do with recurring transactions when archiving')
+      await edit.getByRole('button', { name: 'stop them and archive' }).click()
+      await expect(edit).toBeHidden()
+      await expect(page.getByText(/limit, archived$/)).toBeVisible()
 
       await app.open('/more/categories')
       await page.getByRole('button', { name: 'add category' }).click()

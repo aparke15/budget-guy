@@ -1,4 +1,4 @@
-import { Button, Field, Segmented, Sheet, showToast } from '@kit/ui'
+import { Field, Segmented, Sheet } from '@kit/ui'
 import { useState, type FormEvent } from 'react'
 import { useCommands, useLedger } from '../data/hooks.ts'
 import type { Outcome } from '../data/outbox.ts'
@@ -7,6 +7,7 @@ import { todayIn } from '../dates.ts'
 import { FormEnd } from '../form-end.tsx'
 import { parseCents, typedCents } from '../money.ts'
 import { issueAt, useSubmit } from '../submit.ts'
+import { ArchiveAccount } from './archive-account.tsx'
 import { ACCOUNT_TYPES, BALANCE_SIDES, type BalanceSide } from './types.ts'
 
 const refused = (message: string, field: string): Outcome => ({ status: 'refused', issues: [{ code: 'invalid-input', message, path: [field] } satisfies Issue] })
@@ -14,7 +15,7 @@ const refused = (message: string, field: string): Outcome => ({ status: 'refused
 /** Adds an account, or edits the one given. */
 export function AccountSheet({ account, onClose }: { account?: Account; onClose: () => void }) {
   const today = todayIn(useLedger().time_zone)
-  const { addAccount, saveAccount, archiveAccount } = useCommands()
+  const { addAccount, saveAccount } = useCommands()
   const { submit, busy, issues } = useSubmit(onClose)
 
   const [name, setName] = useState(account?.name ?? '')
@@ -87,21 +88,7 @@ export function AccountSheet({ account, onClose }: { account?: Account; onClose:
           </fieldset>
         )}
         <FormEnd busy={busy} issues={issues} fields={['name', 'type', 'credit_limit_cents', 'balance', 'date']} />
-        {account && (
-          <Button
-            disabled={busy}
-            onClick={() =>
-              void submit(async () => {
-                const archiving = account.archived_at === null
-                const outcome = await archiveAccount(account, archiving)
-                if (outcome.status !== 'refused') showToast(archiving ? `${account.name} is archived.` : `${account.name} is back.`)
-                return outcome
-              })
-            }
-          >
-            {account.archived_at === null ? 'archive this account' : 'bring this account back'}
-          </Button>
-        )}
+        {account && <ArchiveAccount account={account} busy={busy} submit={submit} />}
       </form>
     </Sheet>
   )
