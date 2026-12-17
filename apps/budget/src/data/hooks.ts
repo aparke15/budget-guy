@@ -465,7 +465,25 @@ export function useCommands() {
         const outcomes = await Promise.all(commands.orderAccounts(ledger.id, accounts).map((command) => send(command)))
         return outcomes.find(({ status }) => status === 'refused' || status === 'held') ?? outcomes[0] ?? { status: 'saved', rows: {} }
       },
-      archiveAccount: (account: Account, archived?: boolean) => send(commands.archiveAccount(account, archived)),
+      /**
+       * Archives an account, or brings it back. `ending` is what to stop first, as of today. One that
+       * hasn't started by then can't be stopped, so it's removed.
+       */
+      archiveAccount: async (account: Account, archived = true, ending: RecurringRule[] = []): Promise<Outcome> => {
+        const today = todayIn(ledger.time_zone)
+        // What can't be undone comes after what can, and the account goes last: if something it was to
+        // take along is refused, it stays where the person can see that.
+        const steps = [
+          ending.filter((rule) => rule.start_date <= today).map((rule) => commands.stopRule(rule, today)),
+          ending.filter((rule) => rule.start_date > today).map((rule) => commands.removeRule(rule)),
+        ]
+        for (const step of steps) {
+          const outcomes = await Promise.all(step.map((command) => send(command)))
+          const failed = outcomes.find(({ status }) => status === 'refused' || status === 'held')
+          if (failed) return failed
+        }
+        return send(commands.archiveAccount(account, archived))
+      },
       /** `others` is every category, so a name that's taken can be refused offline too. */
       saveCategory: (input: commands.CategoryInput, others: Category[], before?: Category) =>
         send(commands.saveCategory(ledger.id, input, before), checkCategory(input, others, before)),

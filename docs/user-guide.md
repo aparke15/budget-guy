@@ -85,7 +85,7 @@ To change the order of your accounts, tap **change the order** in **accounts**. 
 
 ### When you stop using an account
 
-Tap **edit**, then **archive this account**. Its history stays, but it's no longer offered for new transactions or counted in your totals. Stop or remove its recurring transactions too, because archiving the account leaves them running. You can bring it back from the **archived** list. Accounts can't be deleted one at a time.
+Tap **edit**, then **archive this account**. Its history stays, but it's no longer offered for new transactions or counted in your totals. If it still has recurring transactions, the app lists them and asks whether to stop them too. You can bring it back from the **archived** list. Accounts can't be deleted one at a time.
 
 ## Recurring transactions
 
