@@ -1,8 +1,9 @@
 import { createAuth, createSupabase, sessionKey } from '@kit/auth-core'
 import { deleteItemAsync, getItem, setItem } from 'expo-secure-store'
+import Storage from 'expo-sqlite/kv-store'
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
-import { mirroredStore } from './mirrored-store.ts'
+import { mirroredStore, type Removed } from './mirrored-store.ts'
 
 /*
  * The app's one connection to its Supabase project, from the same code as the web app's, set up for
@@ -27,8 +28,24 @@ export const useRound = (): number =>
     () => round,
   )
 
+// Kept outside the keychain, for when the keychain is what isn't working. See mirrored-store.ts.
+const REMOVED_KEY = 'removed-session-keys'
+const readRemoved = (): string[] => {
+  const keys: unknown = JSON.parse(Storage.getItemSync(REMOVED_KEY) ?? '[]')
+  if (!Array.isArray(keys)) throw new Error("the list of removed keys can't be read.")
+  return keys.filter((key) => typeof key === 'string')
+}
+const removedKeys: Removed = {
+  has: (key) => readRemoved().includes(key),
+  add: (key) => Storage.setItemSync(REMOVED_KEY, JSON.stringify([...new Set([...readRemoved(), key])])),
+  delete(key) {
+    const keys = readRemoved()
+    if (keys.includes(key)) Storage.setItemSync(REMOVED_KEY, JSON.stringify(keys.filter((each) => each !== key)))
+  },
+}
+
 function connect(url: string, anonKey: string) {
-  const store = mirroredStore({ get: getItem, set: setItem, remove: deleteItemAsync })
+  const store = mirroredStore({ get: getItem, set: setItem, remove: deleteItemAsync }, removedKeys)
   const key = sessionKey(url)
   const supabase = createSupabase(url, anonKey, {
     storage: store,
