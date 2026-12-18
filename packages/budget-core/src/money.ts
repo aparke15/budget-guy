@@ -1,6 +1,21 @@
 const formats = new Map<string, Intl.NumberFormat>()
 
 /**
+ * Whether the engine knows `signDisplay: 'negative'`, which is newer than the rest: a phone's may
+ * not, and says so by throwing. Without it, 'auto' writes the same thing for everything but a zero
+ * with a minus, which `formatCents` then never gives it.
+ */
+export function knowsNegative(make: (options: Intl.NumberFormatOptions) => unknown = (options) => new Intl.NumberFormat('en-US', options)): boolean {
+  try {
+    make({ signDisplay: 'negative' })
+    return true
+  } catch {
+    return false
+  }
+}
+const quiet = knowsNegative() ? 'negative' : 'auto'
+
+/**
  * Cents as text, such as "-$4.50". The sign is always there: color alone never says which way money
  * went. `plus` also marks money coming in, such as "+$4.50", for where it stands next to money going
  * out.
@@ -9,10 +24,11 @@ export function formatCents(cents: number, currency: string, { plus = false } = 
   const key = `${currency} ${plus}`
   let format = formats.get(key)
   if (!format) {
-    format = new Intl.NumberFormat('en-US', { style: 'currency', currency, signDisplay: plus ? 'exceptZero' : 'negative' })
+    format = new Intl.NumberFormat('en-US', { style: 'currency', currency, signDisplay: plus ? 'exceptZero' : quiet })
     formats.set(key, format)
   }
-  return format.format(cents / 100)
+  // Never a zero with a minus, which only 'negative' would write without one.
+  return format.format(cents / 100 || 0)
 }
 
 /**

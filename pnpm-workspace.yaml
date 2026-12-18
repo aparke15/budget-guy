@@ -29,3 +29,7 @@ allowBuilds:
   esbuild: false
   sharp: false
   workerd: false
+
+# React Native asks for this one loosely, and pnpm would bring the newest. It has to match React Native.
+overrides:
+  '@react-native/metro-config': 0.88.2

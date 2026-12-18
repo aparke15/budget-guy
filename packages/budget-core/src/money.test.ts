@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCents, parseCents, typedCents } from './money.ts'
+import { formatCents, knowsNegative, parseCents, typedCents } from './money.ts'
 
 describe('formatCents', () => {
   it('keeps the sign in the text', () => {
@@ -40,4 +40,17 @@ describe('parseCents', () => {
     for (const cents of [0, 1, 99, 115, 123_456]) expect(parseCents(typedCents(cents))).toBe(cents)
     expect(typedCents(-450)).toBe('4.50')
   })
+})
+
+it("writes amounts on an engine that doesn't know the newest way to leave a plus off", () => {
+  expect(knowsNegative()).toBe(true)
+  expect(
+    knowsNegative(() => {
+      throw new RangeError('negative')
+    }),
+  ).toBe(false)
+  // What such an engine is given instead writes a minus before a zero that has one, so it never gets one.
+  expect(formatCents(-0, 'USD')).toBe('$0.00')
+  const older = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', signDisplay: 'auto' })
+  for (const cents of [-450, 0, 450]) expect(older.format(cents / 100 || 0)).toBe(formatCents(cents, 'USD'))
 })
