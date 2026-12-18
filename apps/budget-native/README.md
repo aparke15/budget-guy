@@ -1,6 +1,6 @@
 # budget guy for iPhone
 
-The iPhone app, being built up screen by screen beside the web app. So far: sign-in with an emailed code, the dashboard, adding a transaction from any tab (it works offline and is sent later), the accounts with their balances, and signing out. Nothing opens to edit yet, and the plan tab is a placeholder. Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
+The iPhone app, being built up screen by screen beside the web app. So far: sign-in with an emailed code, the dashboard, accounts and their registers, and everything about transactions: adding, editing, deleting, splitting between categories and transfers. Accounts can be added, edited, put in order, adjusted to what the bank says, and archived. It all works offline and is sent later. Recurring transactions can be seen but not yet posted or skipped, and the plan tab is a placeholder. Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
 
 It runs on the same data layer as the web app (`@kit/budget-core`): the same reads, kept on the phone so the app opens offline, and the same outbox for changes made without a connection. On a phone those are kept in SQLite (`packages/budget-core/src/sqlite`), one file per person. The session is kept in the keychain. Screens are in `src/app` (Expo Router), built from `@kit/ui-native`.
 
@@ -54,6 +54,20 @@ Adding a transaction:
 - [ ] In airplane mode: saving still works, the row says `not sent yet`, and `more` counts it as waiting. Back online, it's sent without doing anything.
 - [ ] A transfer asks for both accounts and shows as one row in recent.
 - [ ] The keyboard doesn't cover the field being typed in, down to `note`.
+
+Accounts and their transactions:
+
+- [ ] Tapping an account, on the dashboard or the accounts tab, opens it with iOS' own bar. The back button and a swipe from the left edge both go back to the list of accounts, from either tab.
+- [ ] The account shows current and cleared balances, "in 30 days" and the low point when something is coming up, and its transactions under their dates with the balance after each.
+- [ ] `show older` loads more of a long register.
+- [ ] On an account, the `+` button starts a transaction on that account.
+- [ ] Tapping a transaction, in a register, in recent or in coming up, opens it to edit. Saving changes the row; `delete` removes it and offers `undo`.
+- [ ] `split between categories` shares an amount out: it says what's left, won't save until it adds up, and a part can have a minus in front.
+- [ ] An opening balance and an adjustment open with their own wording, and no payee or account to change.
+- [ ] `add account` makes one, with an opening balance if one is typed; a date after today can't be picked.
+- [ ] `edit` on an account changes its name, type and limit. `archive this account` asks first when recurring transactions still use it, and it then shows under `archived`, where it can be brought back.
+- [ ] `change the order` moves accounts up and down, and the dashboard follows.
+- [ ] `adjust balance` says what saving will add or take off, and offline it says that it needs a connection.
 
 ## Install it from a Mac
 

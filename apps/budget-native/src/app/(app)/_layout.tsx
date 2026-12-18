@@ -35,6 +35,7 @@ function Screens() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.base } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="sheet" options={{ presentation: 'modal' }} />
       </Stack>
       {/* Over the add button, which is over the tab bar. */}
       <Toaster above={136} />

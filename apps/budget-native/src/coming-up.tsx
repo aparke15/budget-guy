@@ -7,6 +7,7 @@ import { formatDate, todayIn } from '@kit/budget-core/dates'
 import { seenFrom } from '@kit/budget-core/rules/describe'
 import { FirstFew } from '@kit/ui-native'
 import { EntryRow } from './entry-row.tsx'
+import { useOpenSheet } from './sheets.ts'
 
 interface Item {
   key: string
@@ -16,6 +17,8 @@ interface Item {
   cents: number
   isMove: boolean
   waiting?: boolean | undefined
+  /** Opens it, if there's something to open it with yet. */
+  open?: (() => void) | undefined
 }
 
 /**
@@ -26,6 +29,7 @@ interface Item {
 export function ComingUp({ accountId, pending, later }: { accountId?: string; pending: Occurrence[]; later: Shown<Transaction>[] }) {
   const names = useNames()
   const today = todayIn(useLedger().time_zone)
+  const open = useOpenSheet()
   const isMove = ({ kind }: Occurrence | Transaction) => accountId === undefined && kind === 'transfer'
 
   const expected = pending.map((occurrence): Item => {
@@ -42,12 +46,12 @@ export function ComingUp({ accountId, pending, later }: { accountId?: string; pe
   const entered = later.map((transaction): Item => {
     const { title, detail } = describe(transaction, accountId, names)
     const { id, date, waiting } = transaction
-    return { key: id, date, title, about: detail, cents: centsOf(transaction, accountId), isMove: isMove(transaction), waiting }
+    return { key: id, date, title, about: detail, cents: centsOf(transaction, accountId), isMove: isMove(transaction), waiting, open: () => open({ sheet: 'transaction', transaction }) }
   })
   const overdue = expected.filter(({ date }) => date < today)
   const next = [...expected.filter(({ date }) => date >= today), ...entered].sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? -1 : 1))
 
-  const row = ({ key, date, about, ...item }: Item) => <EntryRow key={key} {...item} detail={[formatDate(date, today), about].filter(Boolean).join(' · ')} />
+  const row = ({ key, date, about, open, ...item }: Item) => <EntryRow key={key} {...item} onOpen={open} detail={[formatDate(date, today), about].filter(Boolean).join(' · ')} />
   return (
     <>
       <FirstFew title={`overdue (${overdue.length})`}>{overdue.map(row)}</FirstFew>
