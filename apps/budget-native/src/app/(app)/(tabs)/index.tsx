@@ -23,6 +23,7 @@ import { useRouter } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 import { AccountRow } from '../../../account-row.tsx'
 import { Amount } from '../../../amount.tsx'
+import { ChangesStatus } from '../../../changes.tsx'
 import { ComingUp } from '../../../coming-up.tsx'
 import { EntryRow } from '../../../entry-row.tsx'
 import { Freshness } from '../../../freshness.tsx'
@@ -55,6 +56,7 @@ export default function Dashboard() {
   return (
     <Screen title="dashboard" refresh={useRefresh()}>
       <Freshness reads={[accounts, balances, projections, pending, latest, categories, plan, actuals]} />
+      <ChangesStatus />
       <BackupWarning />
       {accounts.data && inUse.length === 0 && <Txt tone="dim">start with the accounts you use day to day, and what&apos;s in them now. adding accounts comes to this app next; for now, add them in the web app.</Txt>}
       {inUse.length > 0 && balances.data && <Totals accounts={inUse} balances={balances.data} projections={projections.data} />}

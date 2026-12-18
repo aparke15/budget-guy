@@ -1,18 +1,16 @@
-import { useChanges } from '@kit/budget-core/data/hooks'
 import { Button, Card, Screen, showToast, Txt } from '@kit/ui-native'
 import { useState, useSyncExternalStore } from 'react'
 import { Alert } from 'react-native'
 import { useRefresh } from '../../../use-refresh.ts'
+import { Changes } from '../../../changes.tsx'
 import { auth } from '../../../supabase.ts'
 
 const changes = (count: number) => (count === 1 ? '1 change' : `${count} changes`)
 
-/** Who is signed in, what hasn't reached the server, and the way out. Settings come later. */
+/** What hasn't reached the server, who is signed in, and the way out. Settings come later. */
 export default function More() {
   const state = useSyncExternalStore(auth!.subscribe, auth!.getState)
-  const { waiting, setAside, trouble } = useChanges()
   const [leaving, setLeaving] = useState(false)
-  const refused = setAside.reduce((count, { entries }) => count + entries.length, 0)
 
   async function leave() {
     setLeaving(true)
@@ -44,18 +42,7 @@ export default function More() {
 
   return (
     <Screen title="more" refresh={useRefresh()}>
-      <Card heading="on this phone">
-        <Txt>
-          {waiting.length === 0 && refused === 0
-            ? 'everything has reached the server.'
-            : [waiting.length > 0 && `${changes(waiting.length)} waiting to be sent`, refused > 0 && `${changes(refused)} the server refused`]
-                .filter(Boolean)
-                .join(', ') + '.'}
-        </Txt>
-        {trouble !== null && waiting.length > 0 && (
-          <Txt tone="dim">{trouble === 'unreachable' ? "they'll go when the server can be reached." : "the server isn't taking them right now."}</Txt>
-        )}
-      </Card>
+      <Changes />
       <Card heading="signed in as">
         <Txt>{state.status === 'signedIn' ? (state.session.email ?? 'someone with no email') : ''}</Txt>
         <Button variant="danger" label="sign out" busy={leaving} onPress={() => void signOut()} />

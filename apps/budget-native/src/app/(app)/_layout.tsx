@@ -7,6 +7,9 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { nativePlatform } from '../../platform.ts'
 import { auth, supabase } from '../../supabase.ts'
 
+// A sheet opened by a link still has the tabs under it to go back to.
+export const unstable_settings = { anchor: '(tabs)' }
+
 /**
  * Everything behind the sign-in screen, with the budget of whoever is signed in. The root only shows
  * it to someone signed in, and takes it down when they leave.
