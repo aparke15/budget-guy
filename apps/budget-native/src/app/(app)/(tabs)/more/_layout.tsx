@@ -18,6 +18,7 @@ export default function MoreStack() {
     >
       {/* The title is what the back button on the next screen says. */}
       <Stack.Screen name="index" options={{ headerShown: false, title: 'more' }} />
+      <Stack.Screen name="categories" options={{ title: 'categories' }} />
       <Stack.Screen name="recurring" options={{ title: 'recurring transactions' }} />
     </Stack>
   )

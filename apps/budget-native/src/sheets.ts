@@ -1,7 +1,8 @@
 import type { Shown } from '@kit/budget-core/data/overlay'
-import type { Account, Balance, Occurrence, RecurringRule, Transaction } from '@kit/budget-core/data/rows'
+import type { Account, Balance, Category, Occurrence, RecurringRule, Transaction } from '@kit/budget-core/data/rows'
 import { useRouter } from 'expo-router'
 import { useCallback } from 'react'
+import type { PlanFormProps } from './plan/plan-form.tsx'
 
 /**
  * A form that slides up over the screen, and the record it's about as it was when it was opened: a
@@ -17,6 +18,9 @@ export type SheetRequest =
   | { sheet: 'occurrence'; occurrence: Occurrence; rule: RecurringRule | undefined }
   /** A rule to edit, or a new one for the account. */
   | { sheet: 'rule'; rule?: RecurringRule; accountId?: string }
+  /** A category to edit, or a new one of a kind. `onSaved` gets it as it was saved, for whoever asked for it. */
+  | { sheet: 'category'; category?: Category; kind?: Category['kind']; onSaved?: (category: Category) => void }
+  | ({ sheet: 'plan' } & PlanFormProps)
 
 let asked: SheetRequest | null = null
 

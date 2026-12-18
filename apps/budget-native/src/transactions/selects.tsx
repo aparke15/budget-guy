@@ -2,6 +2,7 @@ import { byGroup } from '@kit/budget-core/categories/groups'
 import { useAccounts, useCategories } from '@kit/budget-core/data/hooks'
 import type { Category } from '@kit/budget-core/data/rows'
 import { Select, type Choice } from '@kit/ui-native'
+import { useOpenSheet } from '../sheets.ts'
 
 type SelectProps = { label: string; value: string; invalid?: boolean; onChange: (id: string) => void }
 
@@ -17,11 +18,12 @@ export function AccountSelect({ label, value, invalid = false, onChange }: Selec
 }
 
 /**
- * Picks a category. Money coming in can also go to an expense category: that's a refund, and it
+ * Picks a category, or adds one on the spot. Money coming in can also go to an expense category: that's a refund, and it
  * lowers what was spent.
  */
 export function CategorySelect({ label, value, invalid = false, onChange, isIncoming }: SelectProps & { isIncoming: boolean }) {
   const { data } = useCategories()
+  const open = useOpenSheet()
   const categories = offered(data, value)
   const ofKind = (kind: Category['kind']) => categories.filter((category) => category.kind === kind)
   const main = ofKind(isIncoming ? 'income' : 'expense')
@@ -36,6 +38,7 @@ export function CategorySelect({ label, value, invalid = false, onChange, isInco
         ...byGroup(main, (category) => category.group_name).map(([title, some]) => ({ title, choices: choices(some) })),
         { title: isIncoming ? 'a refund for' : 'income', choices: choices(others) },
       ]}
+      action={{ label: 'add a category…', run: () => open({ sheet: 'category', kind: isIncoming ? 'income' : 'expense', onSaved: (category) => onChange(category.id) }) }}
       onChange={onChange}
     />
   )

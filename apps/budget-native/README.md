@@ -1,6 +1,6 @@
 # budget guy for iPhone
 
-The iPhone app, being built up screen by screen beside the web app. So far: sign-in with an emailed code, the dashboard, accounts and their registers, everything about transactions (adding, editing, deleting, splits, transfers), and recurring transactions: adding and editing them, and posting or skipping each date they fall on. It all works offline and is sent later. The plan tab is a placeholder, and categories, themes and settings are still to come. Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
+The iPhone app, being built up screen by screen beside the web app. So far: sign-in with an emailed code, the dashboard, accounts and their registers, everything about transactions (adding, editing, deleting, splits, transfers), recurring transactions (adding and editing them, and posting or skipping each date they fall on), the plan for each month, categories, themes, and deleting the budget. It all works offline and is sent later, except deleting the budget, which needs a connection. Not here yet: making a theme of your own (one made in the web app isn't carried over), and deleting the login itself, which the web app does. Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
 
 It runs on the same data layer as the web app (`@kit/budget-core`): the same reads, kept on the phone so the app opens offline, and the same outbox for changes made without a connection. On a phone those are kept in SQLite (`packages/budget-core/src/sqlite`), one file per person. The session is kept in the keychain. Screens are in `src/app` (Expo Router), built from `@kit/ui-native`.
 
@@ -104,3 +104,27 @@ Needs the Apple Developer Program ($99 a year) and an Expo account. Then `npx ea
 After a change to what the app depends on, also run `npx expo-doctor` and `npx expo export --platform ios` here: the first checks the versions against the Expo SDK, the second that the iOS bundle still builds.
 
 React's version comes from the workspace catalog (`pnpm-workspace.yaml`), and has to be exactly the one this React Native is built for. `npx expo install --check` says when they disagree.
+
+The plan:
+
+- [ ] The plan tab shows this month: what is spent and earned against the plan, and what is left to plan, then every category with a bar, and they match the web app.
+- [ ] The arrows go to other months, and `back to this month` returns. A past month says what was spent, not what's left.
+- [ ] Tapping a category opens the plan with the number pad up on that category's amount. `left to plan` stays at the top and changes as amounts are typed.
+- [ ] `save` at the top saves and closes. Something that isn't an amount is said under its category and nothing is saved.
+- [ ] `fill in …'s amounts` copies last month's plan into the empty ones only.
+- [ ] Offline: saving a plan works, and it's sent later.
+- [ ] The dashboard's plan rows look the same as the plan tab's, and tapping one goes to the plan tab.
+
+Categories:
+
+- [ ] `more`, then `categories`, lists them by kind and group. Tapping one opens it to rename, regroup or archive.
+- [ ] The groups there already are sit under the group field, and tapping one fills it in.
+- [ ] An archived category leaves the lists, shows under `archived`, and can be brought back.
+- [ ] In a transaction, the category list ends with `add a category…`: it closes the list, opens the category form over the transaction, and saving it puts the new category on the transaction with everything else typed still there.
+
+Themes and the budget:
+
+- [ ] `more` shows the themes, light and dark. Picking one changes every screen at once, tab bar included, and it's still picked after a force-quit.
+- [ ] `system` follows light and dark mode again.
+- [ ] `budget` says when it was last backed up, the same as the web app's settings.
+- [ ] `delete budget` asks for the word `delete`. A wrong word deletes nothing. The right one empties everything and says so, still signed in. In airplane mode it says that the server can't be reached, and nothing is deleted. Try this on a budget you can lose.
