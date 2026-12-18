@@ -1,0 +1,29 @@
+# Opens the app as it is on a new phone, and signs in through the screens as someone new, who has
+# an empty budget. Every flow starts here. The email is left in `output.email`.
+appId: dev.budgetguy.app
+---
+- evalScript: ${output.email = 'iphone-' + Date.now() + '-' + Math.floor(Math.random() * 100000) + '@example.test'}
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- tapOn:
+    id: email
+- inputText: ${output.email}
+- tapOn: email me a code
+# The field for the code is there once the fake has "sent" one.
+- extendedWaitUntil:
+    visible:
+      id: code
+    timeout: 15000
+- runScript:
+    file: sent-code.js
+    env:
+      FAKE: ${FAKE}
+      EMAIL: ${output.email}
+- tapOn:
+    id: code
+- inputText: ${output.code}
+- tapOn: sign in
+- extendedWaitUntil:
+    visible: go to accounts
+    timeout: 20000

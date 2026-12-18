@@ -1,0 +1,24 @@
+# Signing in with an emailed code, staying signed in, and signing out.
+appId: dev.budgetguy.app
+env:
+  FAKE: http://127.0.0.1:54331
+---
+- runFlow: steps/sign-in.yaml
+- assertVisible: dashboard
+
+# The session is in the keychain: closing the app doesn't sign anyone out.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: go to accounts
+    timeout: 20000
+
+- tapOn: more
+- scrollUntilVisible:
+    element: sign out
+    direction: DOWN
+- assertVisible: ${output.email}
+- tapOn: sign out
+- extendedWaitUntil:
+    visible: email me a code
+    timeout: 15000

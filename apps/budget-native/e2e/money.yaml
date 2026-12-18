@@ -1,0 +1,59 @@
+# An account with an opening balance, then a transaction on it, with a category made on the way.
+appId: dev.budgetguy.app
+env:
+  FAKE: http://127.0.0.1:54331
+---
+- runFlow: steps/sign-in.yaml
+
+- tapOn: go to accounts
+- tapOn: add account
+- tapOn:
+    id: name
+- inputText: everyday
+- tapOn:
+    id: amount
+- inputText: '1000'
+# The keyboard is over the end of the form. Scrolling brings the button clear of it.
+- scroll
+- tapOn: save
+- extendedWaitUntil:
+    visible: .*everyday.*
+    timeout: 15000
+- assertVisible: .*\$1,000\.00.*
+
+- tapOn: add transaction
+- tapOn:
+    id: amount
+- inputText: '12.50'
+- tapOn:
+    id: paid to
+- inputText: corner shop
+- tapOn:
+    id: category
+# Not in the list yet: the list offers to add it, over the transaction.
+- tapOn: add a category…
+- extendedWaitUntil:
+    visible: add category
+    timeout: 10000
+- tapOn:
+    id: name
+- inputText: groceries
+- scroll
+- tapOn: save
+# Back on the transaction, with the new category picked and what was typed still there.
+- extendedWaitUntil:
+    notVisible: add category
+    timeout: 10000
+- scrollUntilVisible:
+    element: save
+    direction: DOWN
+- tapOn: save
+- extendedWaitUntil:
+    visible: .*added corner shop.*
+    timeout: 15000
+
+# Where it shows: the account's balance, and the dashboard's recent transactions.
+- assertVisible: .*\$987\.50.*
+- tapOn: dashboard
+- assertVisible: .*corner shop.*
+- assertVisible: .*\$987\.50.*

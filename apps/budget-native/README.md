@@ -22,6 +22,26 @@ iPhone only. Expo SDK 58, React Native 0.88, React 19.3.0.
 
 Everything this app uses (Expo Router, expo-sqlite, the keychain, the network's state, iOS' date picker) is in Expo Go, so it doesn't need a build.
 
+## Tests that use the app
+
+[Maestro](https://maestro.dev) opens the app in an iPhone simulator and uses it the way a person would: it signs in with an emailed code, adds an account and a transaction, adds a category, and plans a month. The flows are in `e2e/`, one YAML file each, and every one starts as someone new with an empty budget.
+
+They run against the fake Supabase from `@kit/testing`, the one the web app's browser tests use, so nothing reaches a real project. The app is built with the fake's address in it, which is why this needs a build of its own and can't use Expo Go. A build for the simulator needs Xcode, and no Apple account.
+
+CI runs them on a Mac (`.github/workflows/iphone.yml`) when the iPhone app or what it's made of changes. To run them yourself, on a Mac with Xcode and [Maestro installed](https://docs.maestro.dev/getting-started/installing-maestro):
+
+```sh
+cd apps/budget-native
+EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54331 EXPO_PUBLIC_SUPABASE_ANON_KEY=fake-anon-key \
+  npx expo run:ios --configuration Release
+pnpm e2e                # every flow
+pnpm e2e e2e/plan.yaml  # one of them
+```
+
+`expo run:ios` builds the app, starts a simulator and installs it there; it only has to be run again when the app changes. `pnpm e2e` starts the fake Supabase and runs the flows in whichever simulator is booted. That build talks to the fake only: build again without those two settings (or with `.env.local`'s) to get the real app back.
+
+A flow finds things by the words on them, which are the labels VoiceOver reads. A field's own label is also its id (`tapOn: { id: amount }`), because the same words are in the text above it.
+
 ## What to check on the phone
 
 Signing in and the shell:

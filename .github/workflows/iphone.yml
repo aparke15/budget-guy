@@ -1,0 +1,88 @@
+name: iphone
+
+# Builds the iPhone app for a simulator and has Maestro use it, against the fake Supabase
+# (apps/budget-native/e2e). It needs a Mac, takes a while, and isn't a required check, so it only
+# runs when something the iPhone app is made of changes.
+on:
+  pull_request:
+    paths:
+      - apps/budget-native/**
+      - packages/auth-core/**
+      - packages/budget-core/**
+      - packages/palettes/**
+      - packages/testing/**
+      - packages/ui-native/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/iphone.yml
+  workflow_dispatch:
+
+concurrency:
+  group: iphone-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PNPM_VERSION: 12.29.0
+  SUPABASE_URL: http://127.0.0.1:54331
+
+jobs:
+  maestro:
+    name: iphone tests
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # A release build, with the app's code inside it, so nothing has to serve it. It's for the
+      # simulator, which needs no Apple account and no signing. The address of the fake Supabase
+      # is built in.
+      - name: build the app for the simulator
+        working-directory: apps/budget-native
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: fake-anon-key
+          EXPO_NO_TELEMETRY: 1
+        run: |
+          pnpm exec expo prebuild --platform ios
+          workspace=$(ls -d ios/*.xcworkspace)
+          scheme=$(basename "$workspace" .xcworkspace)
+          xcodebuild -quiet -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ios/build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
+
+      - name: install Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: start a simulator with the app on it
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" apps/budget-native/ios/build/Build/Products/Release-iphonesimulator/*.app
+
+      - name: run the tests
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: 1
+          MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
+        run: sh apps/budget-native/e2e/run.sh --debug-output maestro-output --flatten-debug-output e2e
+
+      # What a failed flow left behind: a screenshot, the screen's hierarchy and Maestro's log.
+      - if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: iphone-test-results
+          path: apps/budget-native/maestro-output/
+          retention-days: 7
