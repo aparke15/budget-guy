@@ -15,6 +15,9 @@ export interface ChoiceGroup {
   choices: Choice[]
 }
 
+/** How long iOS takes to slide a sheet away, and a little more. */
+const LEAVING_MS = 450
+
 /**
  * Picks one of a list, which opens as a sheet over the screen. `label` names the field, for the
  * sheet's title and for VoiceOver. Nothing picked is ''.
@@ -25,6 +28,7 @@ export function Select({
   groups,
   placeholder,
   invalid = false,
+  action,
   onChange,
 }: {
   label: string
@@ -32,6 +36,8 @@ export function Select({
   groups: ChoiceGroup[]
   placeholder: string
   invalid?: boolean
+  /** Something to do instead of picking, such as adding what isn't in the list. It runs once the list has gone. */
+  action?: { label: string; run: () => void } | undefined
   onChange: (value: string) => void
 }) {
   const { colors } = useTheme()
@@ -96,6 +102,22 @@ export function Select({
                     })}
                   </View>
                 ))}
+              {action && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={action.label}
+                  onPress={() => {
+                    setOpen(false)
+                    // iOS won't open one sheet while another is still on its way out.
+                    setTimeout(action.run, LEAVING_MS)
+                  }}
+                  style={({ pressed }) => [styles.choice, { borderBottomColor: colors.line }, pressed && { backgroundColor: colors.pressed }]}
+                >
+                  <Txt size="strong" style={styles.choiceLabel}>
+                    {action.label}
+                  </Txt>
+                </Pressable>
+              )}
             </ScrollView>
           </SafeAreaView>
         </SafeAreaProvider>

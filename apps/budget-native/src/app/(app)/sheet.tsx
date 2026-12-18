@@ -1,5 +1,7 @@
 import { Sheet } from '@kit/ui-native'
 import { useEffect, useState } from 'react'
+import { CategoryForm } from '../../categories/category-form.tsx'
+import { PlanSheet } from '../../plan/plan-form.tsx'
 import { AccountForm } from '../../accounts/account-form.tsx'
 import { AdjustForm } from '../../accounts/adjust-form.tsx'
 import { OrderForm } from '../../accounts/order-form.tsx'
@@ -54,6 +56,14 @@ export default function FormSheet() {
           <RuleForm key={request.rule?.id} rule={request.rule} accountId={request.accountId} onDone={close} />
         </Sheet>
       )
+    case 'category':
+      return (
+        <Sheet title={request.category ? 'edit category' : 'add category'} onClose={close}>
+          <CategoryForm category={request.category} kind={request.kind} onSaved={request.onSaved} onDone={close} />
+        </Sheet>
+      )
+    case 'plan':
+      return <PlanSheet {...request} onDone={close} />
     case 'order':
       return (
         <Sheet title="change the order" onClose={close}>

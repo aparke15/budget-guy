@@ -6,6 +6,7 @@ import { View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { deviceData } from '../platform.ts'
 import { auth, useRound } from '../supabase.ts'
+import { useThemeChoice } from '../theme-choice.ts'
 
 // Before the first render: someone already signed in on this phone goes straight in.
 auth?.start(deviceData)
@@ -13,9 +14,10 @@ auth?.start(deviceData)
 export default function Root() {
   // A new key takes everything down and puts it back with nothing in memory. See supabase.ts.
   const round = useRound()
+  const theme = useThemeChoice()
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
+      <ThemeProvider choice={theme}>
         <Gate key={round} />
       </ThemeProvider>
     </SafeAreaProvider>
