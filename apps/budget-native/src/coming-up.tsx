@@ -1,0 +1,57 @@
+import { centsOf, describe } from '@kit/budget-core/accounts/describe'
+import { occurrenceKey } from '@kit/budget-core/data/commands'
+import { useLedger, useNames } from '@kit/budget-core/data/hooks'
+import type { Shown } from '@kit/budget-core/data/overlay'
+import type { Occurrence, Transaction } from '@kit/budget-core/data/rows'
+import { formatDate, todayIn } from '@kit/budget-core/dates'
+import { seenFrom } from '@kit/budget-core/rules/describe'
+import { FirstFew } from '@kit/ui-native'
+import { EntryRow } from './entry-row.tsx'
+
+interface Item {
+  key: string
+  date: string
+  title: string
+  about: string
+  cents: number
+  isMove: boolean
+  waiting?: boolean | undefined
+}
+
+/**
+ * What's still to come, soonest first: what recurring transactions say (`pending`), and the transactions
+ * dated after today (`later`). What should have happened by now is listed before it. Both are one
+ * account's, or every account's without an `accountId`.
+ */
+export function ComingUp({ accountId, pending, later }: { accountId?: string; pending: Occurrence[]; later: Shown<Transaction>[] }) {
+  const names = useNames()
+  const today = todayIn(useLedger().time_zone)
+  const isMove = ({ kind }: Occurrence | Transaction) => accountId === undefined && kind === 'transfer'
+
+  const expected = pending.map((occurrence): Item => {
+    const { about, cents } = seenFrom(occurrence, accountId, names)
+    return {
+      key: occurrenceKey(occurrence),
+      date: occurrence.occurrence_date,
+      title: occurrence.name,
+      about: [about, occurrence.posting === 'auto' && 'added by itself'].filter(Boolean).join(' · '),
+      cents,
+      isMove: isMove(occurrence),
+    }
+  })
+  const entered = later.map((transaction): Item => {
+    const { title, detail } = describe(transaction, accountId, names)
+    const { id, date, waiting } = transaction
+    return { key: id, date, title, about: detail, cents: centsOf(transaction, accountId), isMove: isMove(transaction), waiting }
+  })
+  const overdue = expected.filter(({ date }) => date < today)
+  const next = [...expected.filter(({ date }) => date >= today), ...entered].sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? -1 : 1))
+
+  const row = ({ key, date, about, ...item }: Item) => <EntryRow key={key} {...item} detail={[formatDate(date, today), about].filter(Boolean).join(' · ')} />
+  return (
+    <>
+      <FirstFew title={`overdue (${overdue.length})`}>{overdue.map(row)}</FirstFew>
+      <FirstFew title="coming up">{next.map(row)}</FirstFew>
+    </>
+  )
+}

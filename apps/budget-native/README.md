@@ -1,6 +1,6 @@
 # budget guy for iPhone
 
-The iPhone app, being built up screen by screen beside the web app. So far it's the shell: sign-in with an emailed code, the four tabs (dashboard, accounts, plan, more), the accounts with their balances, and signing out. The dashboard and plan tabs are placeholders. Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
+The iPhone app, being built up screen by screen beside the web app. So far: sign-in with an emailed code, the dashboard, adding a transaction from any tab (it works offline and is sent later), the accounts with their balances, and signing out. Nothing opens to edit yet, and the plan tab is a placeholder. Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
 
 It runs on the same data layer as the web app (`@kit/budget-core`): the same reads, kept on the phone so the app opens offline, and the same outbox for changes made without a connection. On a phone those are kept in SQLite (`packages/budget-core/src/sqlite`), one file per person. The session is kept in the keychain. Screens are in `src/app` (Expo Router), built from `@kit/ui-native`.
 
@@ -20,20 +20,40 @@ iPhone only. Expo SDK 58, React Native 0.88, React 19.3.0.
    If the phone isn't on the same Wi-Fi as the computer, or Windows' firewall blocks port 8081, use `pnpm --filter @app/budget-native start --tunnel`.
 4. Scan the QR code with the iPhone's Camera app. It opens in Expo Go.
 
-Everything this app uses (Expo Router, expo-sqlite, the keychain, the network's state) is in Expo Go, so it doesn't need a build.
+Everything this app uses (Expo Router, expo-sqlite, the keychain, the network's state, iOS' date picker) is in Expo Go, so it doesn't need a build.
 
 ## What to check on the phone
 
+Signing in and the shell:
+
 - [ ] The email code arrives, and iOS offers it above the keyboard.
 - [ ] Signing in shows the four tabs, on iOS' own tab bar, with the right one lit.
-- [ ] The accounts tab lists the same accounts and balances as the web app, without the archived ones.
 - [ ] Pull to refresh works on each tab.
 - [ ] Force-quit and reopen: still signed in (the session is in the keychain), with no flash of the sign-in screen.
-- [ ] Airplane mode, force-quit and reopen: the accounts still show, from what the phone last read.
-- [ ] Sign out returns to the sign-in screen. Signing in again shows the accounts again.
+- [ ] Airplane mode, force-quit and reopen: the dashboard and accounts still show, from what the phone last read.
+- [ ] Open the app on a new phone in airplane mode, turn it off, press `try again`: the budget opens.
+- [ ] Sign out returns to the sign-in screen. Signing in again shows everything again.
 - [ ] Light and dark mode follow the phone (paper and midnight from `@kit/palettes`), tab bar included.
 - [ ] Nothing sits under the notch or the home bar, and the keyboard doesn't cover the sign-in button.
-- [ ] Amounts show with their sign (`-$4.50`).
+
+The dashboard:
+
+- [ ] Cash, owed and net, with "in 30 days" under each, match the web app's dashboard. Big amounts shrink to fit instead of being cut off.
+- [ ] Overdue, accounts, coming up, the month's plan and recent all match the web app.
+- [ ] Amounts show with their sign and color (`-$4.50` in red, `+$20.00` in green).
+
+Adding a transaction:
+
+- [ ] The round `+` button sits clear of the tab bar on every tab, and isn't covered by it or by a toast.
+- [ ] It opens a sheet with the number pad up. Swiping the sheet down closes it.
+- [ ] Typing in `paid to` offers earlier payees, and picking one brings its category.
+- [ ] The category and account lists open as sheets over the form, and picking closes them.
+- [ ] The date opens iOS' calendar, in the app's colors, and the day picked is the day saved.
+- [ ] Saving closes the sheet, shows `added …` with `undo`, and the dashboard's figures change. Undo takes it back.
+- [ ] Saving with no amount, or no category, says what's missing under the field and keeps the sheet open.
+- [ ] In airplane mode: saving still works, the row says `not sent yet`, and `more` counts it as waiting. Back online, it's sent without doing anything.
+- [ ] A transfer asks for both accounts and shows as one row in recent.
+- [ ] The keyboard doesn't cover the field being typed in, down to `note`.
 
 ## Install it from a Mac
 
