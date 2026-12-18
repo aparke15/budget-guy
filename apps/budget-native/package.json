@@ -38,6 +38,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "e2e": "sh e2e/run.sh",
     "doctor": "expo-doctor"
   },
   "main": "index.ts"

@@ -24,7 +24,11 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
   )
 }
 
-/** A line of text to type. Give it the field's label as `accessibilityLabel`, and `invalid` when the field has an error. */
+/**
+ * A line of text to type. Give it the field's label as `accessibilityLabel`, and `invalid` when the
+ * field has an error. The label is its `testID` too, unless it's given one: the same words are in
+ * the text above it, and a test has to be able to tell the two apart.
+ */
 export function Input({ invalid = false, style, onFocus, onBlur, ...rest }: TextInputProps & { invalid?: boolean }) {
   const { colors, scheme } = useTheme()
   const [focused, setFocused] = useState(false)
@@ -33,6 +37,7 @@ export function Input({ invalid = false, style, onFocus, onBlur, ...rest }: Text
       placeholderTextColor={colors.faint}
       selectionColor={colors.accent}
       keyboardAppearance={scheme}
+      testID={rest.accessibilityLabel}
       {...rest}
       onFocus={(event) => {
         setFocused(true)
