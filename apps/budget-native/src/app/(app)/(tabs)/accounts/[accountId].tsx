@@ -1,12 +1,12 @@
 import { ACCOUNT_TYPES } from '@kit/budget-core/accounts/types'
-import { useAccounts, useBalances, useLedger, usePending, useProjections, useRegister } from '@kit/budget-core/data/hooks'
+import { useAccounts, useBalances, useLedger, usePending, useProjections, useRegister, useRules } from '@kit/budget-core/data/hooks'
 import type { Shown } from '@kit/budget-core/data/overlay'
 import type { Account as AccountRecord } from '@kit/budget-core/data/rows'
 import { touches } from '@kit/budget-core/data/schedule'
 import { formatDate, todayIn } from '@kit/budget-core/dates'
 import { formatCents } from '@kit/budget-core/money'
 import { Button, Late, Screen, Txt, useTheme } from '@kit/ui-native'
-import { Stack, useLocalSearchParams } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Register } from '../../../../accounts/register.tsx'
 import { Amount } from '../../../../amount.tsx'
@@ -38,6 +38,8 @@ function OneAccount({ account }: { account: Shown<AccountRecord> }) {
   const register = useRegister(account.id)
   const pending = usePending()
   const open = useOpenSheet()
+  const router = useRouter()
+  const rules = useRules().data?.filter((rule) => touches(rule, account.id)) ?? []
   const balance = balances.data?.get(account.id)
   const projection = projections.data?.get(account.id)
   // With nothing coming up, it would only say the same again.
@@ -84,6 +86,10 @@ function OneAccount({ account }: { account: Shown<AccountRecord> }) {
           <Button variant="ghost" size="sm" label="adjust balance" style={styles.adjust} onPress={() => open({ sheet: 'adjust', account, balance })} />
         </View>
       )}
+      <Button
+        label={`recurring transactions${rules.length > 0 ? ` (${rules.length})` : ''}`}
+        onPress={() => router.push({ pathname: '/accounts/recurring/[accountId]', params: { accountId: account.id } })}
+      />
       <Freshness reads={[balances, projections, pending, register]} />
       <ComingUp
         accountId={account.id}

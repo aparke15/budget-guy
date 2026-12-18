@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { AccountForm } from '../../accounts/account-form.tsx'
 import { AdjustForm } from '../../accounts/adjust-form.tsx'
 import { OrderForm } from '../../accounts/order-form.tsx'
+import { OccurrenceForm } from '../../rules/occurrence-form.tsx'
+import { RuleForm } from '../../rules/rule-form.tsx'
 import { forgetSheet, sheetRequest } from '../../sheets.ts'
 import { TransactionForm } from '../../transactions/transaction-form.tsx'
 import { TITLES } from '../../transactions/titles.ts'
@@ -10,13 +12,15 @@ import { useClose } from '../../use-close.ts'
 
 /** Every form but adding a transaction: whichever one `useOpenSheet` asked for. */
 export default function FormSheet() {
-  const [request] = useState(sheetRequest)
+  const [asked] = useState(sheetRequest)
+  // One form can lead to another, which takes its place: from a date a rule falls on, to the rule.
+  const [request, setRequest] = useState(asked)
   const close = useClose()
   // Opened with nothing to show, which only a restored screen could do.
   useEffect(() => {
     if (!request) close()
   }, [request, close])
-  useEffect(() => () => forgetSheet(request), [request])
+  useEffect(() => () => forgetSheet(asked), [asked])
   if (!request) return null
 
   switch (request.sheet) {
@@ -36,6 +40,18 @@ export default function FormSheet() {
       return (
         <Sheet title="adjust balance" onClose={close}>
           <AdjustForm account={request.account} balance={request.balance} onDone={close} />
+        </Sheet>
+      )
+    case 'occurrence':
+      return (
+        <Sheet title={request.occurrence.name} onClose={close}>
+          <OccurrenceForm occurrence={request.occurrence} rule={request.rule} onEditRule={(rule) => setRequest({ sheet: 'rule', rule })} onDone={close} />
+        </Sheet>
+      )
+    case 'rule':
+      return (
+        <Sheet title={request.rule ? 'edit recurring transaction' : 'add recurring transaction'} onClose={close}>
+          <RuleForm key={request.rule?.id} rule={request.rule} accountId={request.accountId} onDone={close} />
         </Sheet>
       )
     case 'order':
