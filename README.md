@@ -30,9 +30,12 @@ To work on the app, run `pnpm dev` in `apps/budget`. `pnpm preview` there builds
 
 | Package | What it has |
 | --- | --- |
-| `@kit/theme` | Color themes as JSON, the CSS tokens written from them, and the theme picker. After changing the JSON, run `pnpm --filter @kit/theme tokens`. |
+| `@kit/palettes` | Color themes as JSON, and the math that checks one can be read. Data only, so the iPhone app uses it too. |
+| `@kit/theme` | The web's side of themes: the CSS tokens written from the palettes, and the theme picker. After changing the JSON, run `pnpm --filter @kit/theme tokens`. |
 | `@kit/ui` | Sheet, toast, button, field, segmented control and bottom nav. Styled only with `@kit/theme`'s color tokens. |
-| `@kit/auth` | Sign-in for every app: an email code or Google, the gate that keeps an app closed until someone is signed in, and signing out, which clears the device. |
+| `@kit/auth-core` | Who is signed in and whose data is on the device, in plain TypeScript: the Supabase clients, signing in with an email code or Google, and signing out, which clears the device. |
+| `@kit/auth` | The web's sign-in screens on top of `@kit/auth-core`, and the gate that keeps an app closed until someone is signed in. |
+| `@kit/budget-core` | Budget guy's data layer and rules, for the web app and the iPhone app: commands, the outbox, what's read and how waiting changes show over it. See [ADR 0008](docs/adr/0008-a-native-client-beside-the-web-app.md). |
 | `@kit/platform` | What every app needs around it: Vite plugins for security headers, the privacy page and installing as an app, and what to do when part of the app won't load. |
 | `@kit/testing` | For tests only: the real migrations running in PGlite, and a fake Supabase in front of them that `supabase-js` can't tell from a project. |
 

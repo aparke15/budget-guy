@@ -1,11 +1,11 @@
 import { Button } from '@kit/ui'
 import { useState } from 'react'
 import { useParams } from 'react-router'
-import { useAccounts, useRules } from '../data/hooks.ts'
+import { useAccounts, useRules } from '@kit/budget-core/data/hooks'
 import { Freshness } from '../freshness.tsx'
 import { RuleList } from '../rules/rule-list.tsx'
 import { RuleSheet } from '../rules/rule-sheet.tsx'
-import { touches } from '../data/schedule.ts'
+import { touches } from '@kit/budget-core/data/schedule'
 import { NotFound } from './problems.tsx'
 import { Empty, Screen } from './screen.tsx'
 

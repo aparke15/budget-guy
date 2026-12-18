@@ -1,9 +1,8 @@
 export { Account } from './account.tsx'
-export type { Auth, AuthState, DeviceData, Held } from './auth.ts'
-export { connect, createSupabase, type Connection, type ConnectOptions, type Supabase } from './client.ts'
+export { connect, type Connection, type ConnectOptions } from './client.ts'
 export { AuthGate } from './gate.tsx'
 export { useSession } from './signed-in.ts'
-export type { Result } from './messages.ts'
-export { LOGIN_NAME } from './name.ts'
-export type { Session } from './session-store.ts'
 export type { SignInOptions } from './sign-in.tsx'
+// The sign-in itself is plain TypeScript, in a package of its own that an app without a web page can
+// use too. Web apps get it from here.
+export { createSupabase, LOGIN_NAME, type Auth, type AuthState, type DeviceData, type Held, type Result, type Session, type Supabase } from '@kit/auth-core'

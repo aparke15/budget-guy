@@ -5,7 +5,7 @@ import themeData from './themes.json' with { type: 'json' }
 /*
  * Themes are data: themes.json holds each built-in palette, and schemes.json the colors that mean
  * something about money, one set for dark themes and one for light. The JSON is the only copy, so
- * something that isn't a web page can read it too; tokens.css is written from it (see css.ts).
+ * something that isn't a web page can read it too; the web's tokens.css is written from it (see css.ts in @kit/theme).
  *
  * A theme can also be "system", which follows the device's light or dark mode, or "custom": three
  * colors a person picks, from which every other token is worked out here.

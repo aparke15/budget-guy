@@ -1,7 +1,5 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { contrast, mix, textOn } from './color.ts'
-import { tokensCss } from './css.ts'
 import {
   BUILT_IN_THEMES,
   builtInTokens,
@@ -57,10 +55,6 @@ describe('theme data', () => {
       expect(Object.keys(SCHEMES[scheme])).toEqual([...MONEY_TOKENS])
       expect(BUILT_IN_THEMES.find((t) => t.id === SYSTEM_THEMES[scheme])?.scheme).toBe(scheme)
     }
-  })
-
-  it('matches tokens.css (if not, run `pnpm --filter @kit/theme tokens`)', () => {
-    expect(readFileSync(new URL('./tokens.css', import.meta.url), 'utf8')).toBe(tokensCss())
   })
 })
 

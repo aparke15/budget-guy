@@ -1,15 +1,15 @@
 import { useState } from 'react'
-import { occurrenceKey } from '../data/commands.ts'
-import { useLedger, useNames, useRules } from '../data/hooks.ts'
-import type { Shown } from '../data/overlay.ts'
-import type { Occurrence, RecurringRule, Transaction } from '../data/rows.ts'
-import { formatDate, todayIn } from '../dates.ts'
+import { occurrenceKey } from '@kit/budget-core/data/commands'
+import { useLedger, useNames, useRules } from '@kit/budget-core/data/hooks'
+import type { Shown } from '@kit/budget-core/data/overlay'
+import type { Occurrence, RecurringRule, Transaction } from '@kit/budget-core/data/rows'
+import { formatDate, todayIn } from '@kit/budget-core/dates'
 import { EntryRow, FirstFew } from '../list.tsx'
-import { seenFrom } from '../rules/describe.ts'
+import { seenFrom } from '@kit/budget-core/rules/describe'
 import { OccurrenceSheet } from '../rules/occurrence-sheet.tsx'
 import { RuleSheet } from '../rules/rule-sheet.tsx'
 import { TransactionSheet } from '../transactions/transaction-sheet.tsx'
-import { centsOf, describe } from './describe.ts'
+import { centsOf, describe } from '@kit/budget-core/accounts/describe'
 
 interface Item {
   key: string

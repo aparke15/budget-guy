@@ -1,4 +1,4 @@
-import { createSupabase } from '@kit/auth'
+import { createSupabase } from '@kit/auth-core'
 import { expect, it, vi } from 'vitest'
 import { supabaseServer, Trouble } from './server.ts'
 

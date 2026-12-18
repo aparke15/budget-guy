@@ -6,9 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./picker": "./src/picker.tsx",
-    "./tokens.css": "./src/tokens.css",
-    "./themes.json": "./src/themes.json",
-    "./schemes.json": "./src/schemes.json"
+    "./tokens.css": "./src/tokens.css"
   },
   "scripts": {
     "typecheck": "tsc",
@@ -17,6 +15,7 @@
     "tokens": "node scripts/write-tokens.ts"
   },
   "dependencies": {
+    "@kit/palettes": "workspace:*",
     "@kit/ui": "workspace:*"
   },
   "peerDependencies": {

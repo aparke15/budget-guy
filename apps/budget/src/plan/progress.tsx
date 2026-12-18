@@ -1,7 +1,7 @@
 import { cx } from '@kit/ui'
 import type { ReactNode } from 'react'
-import { useLedger } from '../data/hooks.ts'
-import { describe, type Amounts } from './month.ts'
+import { useLedger } from '@kit/budget-core/data/hooks'
+import { describe, type Amounts } from '@kit/budget-core/plan/month'
 
 /** How an amount that was planned is going: what's left of it, a bar, and the figures. For inside a row. */
 export function Progress({ name, isPast = false, children, ...amounts }: Amounts & { name: string; isPast?: boolean; children?: ReactNode }) {

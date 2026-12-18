@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Amount } from '../amount.tsx'
-import type { Shown } from '../data/overlay.ts'
-import type { Account, Balance } from '../data/rows.ts'
+import type { Shown } from '@kit/budget-core/data/overlay'
+import type { Account, Balance } from '@kit/budget-core/data/rows'
 import { Late } from '../freshness.tsx'
 
 /** An account and what's in it, with a line about it under its name. Opens the account. */

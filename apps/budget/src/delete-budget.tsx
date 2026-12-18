@@ -1,9 +1,9 @@
 import { Button, Field, Sheet, showToast } from '@kit/ui'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { useDeleteBudget } from './data/hooks.ts'
-import { newId } from './data/ids.ts'
-import { Trouble } from './data/server.ts'
+import { useDeleteBudget } from '@kit/budget-core/data/hooks'
+import { newId } from '@kit/budget-core/data/ids'
+import { Trouble } from '@kit/budget-core/data/server'
 
 const CONFIRM_WORD = 'delete'
 

@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import type { PGlite } from '@kit/testing'
 import { cleanup, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
-import { newPerson, startBudgetDatabase, until, type TestServer } from './data/testing.ts'
+import { newPerson, startBudgetDatabase, until, type TestServer } from '@kit/budget-core/data/testing'
 import { openApp } from './screens/testing.tsx'
 
 const DAY_MS = 86_400_000

@@ -1,6 +1,6 @@
 import type { ThemeController } from '@kit/theme'
 import { SignedIn } from './auth/signed-in.tsx'
-import { supabaseServer, type Server } from './data/server.ts'
+import { supabaseServer, type Server } from '@kit/budget-core/data/server'
 import { supabase } from './supabase.ts'
 
 function serverFor(userId: string): Server {

@@ -3,10 +3,10 @@ import 'fake-indexeddb/auto'
 import type { PGlite } from '@kit/testing'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
-import { saveAccount } from './data/commands.ts'
-import { Device } from './data/device.ts'
-import { newId } from './data/ids.ts'
-import { newPerson, startBudgetDatabase, testServer, until, type TestServer } from './data/testing.ts'
+import { saveAccount } from '@kit/budget-core/data/commands'
+import { WebDevice } from '@kit/budget-core/web/device'
+import { newId } from '@kit/budget-core/data/ids'
+import { newPerson, startBudgetDatabase, testServer, until, type TestServer } from '@kit/budget-core/data/testing'
 import { openApp } from './screens/testing.tsx'
 
 let pg: PGlite
@@ -32,7 +32,7 @@ const open = (path?: string) => openApp({ userId, server }, path)
 const ledgerNow = async () => (await testServer(pg, userId).ledger('UTC')).id
 /** Everything this device has kept, as text. */
 async function onDevice(): Promise<string> {
-  const device = new Device(userId)
+  const device = new WebDevice(userId)
   const kept = await device.use(async (db) => [await db.getAll('entries'), await db.getAll('cache')])
   device.close()
   return JSON.stringify(kept)

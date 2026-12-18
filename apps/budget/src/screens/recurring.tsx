@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { useAccounts, useRules } from '../data/hooks.ts'
+import { useAccounts, useRules } from '@kit/budget-core/data/hooks'
 import { Freshness } from '../freshness.tsx'
 import { RuleList } from '../rules/rule-list.tsx'
 import { Empty, Screen } from './screen.tsx'

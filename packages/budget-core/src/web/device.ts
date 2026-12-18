@@ -1,63 +1,48 @@
 import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { Issue, Rows } from './rows.ts'
+import type { Device, Entry, Heard, NewEntry, SavedQuery, Storage } from '../data/device.ts'
 
 /*
- * What the app keeps on this device, in one IndexedDB database per person: the changes that are
+ * What the app keeps in a browser, in one IndexedDB database per person: the changes that are
  * waiting to be sent, and a copy of what the server said last. A database each means that nobody can
  * be shown someone else's, and that signing out has one thing to delete.
+ *
+ * A browser can have the app open in several tabs. They tell each other what they wrote over a
+ * BroadcastChannel, and take turns sending with a Web Lock.
  */
-
-/** A change on its way to the server. The shape has to stay readable by later versions of the app. */
-export interface Entry {
-  /** The order changes were made in, which is the order they are sent in. */
-  seq: number
-  /** The command's id. It's the same each time the command is sent, so it only ever runs once. */
-  id: string
-  name: string
-  args: Record<string, unknown>
-  /** The id of the record it changes. */
-  record: string
-  /** The record as the person sees it: their change, then what the server answered. */
-  rows: Rows
-  madeAt: number
-  /**
-   * - waiting: not answered yet
-   * - saved: kept until what was read from the server is newer than it
-   * - refused: the server said no, for the reasons in `issues`
-   * - held: not sent, because an earlier change to the same record was refused
-   */
-  state: 'waiting' | 'saved' | 'refused' | 'held'
-  savedAt?: number
-  issues?: Issue[]
-}
-
-export type NewEntry = Omit<Entry, 'seq'>
 
 interface Schema extends DBSchema {
   entries: { key: number; value: Entry }
   /** What each query last read, by the query's hash. */
-  cache: { key: string; value: unknown }
+  cache: { key: string; value: SavedQuery }
 }
 
 type Database = IDBPDatabase<Schema>
 
 const PREFIX = 'budget:'
 const databaseName = (userId: string) => `${PREFIX}${userId}`
-export const channelName = databaseName
 
 /** What tabs tell each other. */
-export type Message = 'changed' | 'cleared'
+type Message = 'changed' | 'cleared'
 
-export class Device {
+// Used only where Web Locks are missing, which also means old enough to have one window.
+const inOrder = (() => {
+  let last: Promise<unknown> = Promise.resolve()
+  return <T>(work: () => Promise<T>): Promise<T> => {
+    const mine = last.then(work, work)
+    last = mine.catch(() => undefined)
+    return mine
+  }
+})()
+
+export class WebDevice implements Device {
   readonly userId: string
   #db: Promise<Database> | undefined
   #closed = false
-  readonly #onGone: () => void
+  #channel: BroadcastChannel | undefined
+  readonly #heard = new Set<Heard>()
 
-  /** `onGone` runs when this person's data is being deleted, here or in another tab. */
-  constructor(userId: string, onGone: () => void = () => undefined) {
+  constructor(userId: string) {
     this.userId = userId
-    this.#onGone = onGone
   }
 
   #open(): Promise<Database> {
@@ -67,9 +52,11 @@ export class Device {
         db.createObjectStore('entries', { keyPath: 'seq', autoIncrement: true })
         db.createObjectStore('cache')
       },
+      // This person's data is being deleted, here or in another tab.
       blocking: () => {
+        const heard = [...this.#heard]
         this.close()
-        this.#onGone()
+        for (const each of heard) each.cleared()
       },
       terminated: () => {
         this.#db = undefined
@@ -117,9 +104,45 @@ export class Device {
     })
   }
 
+  saved(): Promise<SavedQuery[]> {
+    return this.use((db) => db.getAll('cache'))
+  }
+
+  async save(hash: string, query: SavedQuery): Promise<void> {
+    await this.use((db) => db.put('cache', query, hash))
+  }
+
+  alone<T>(work: () => Promise<T>): Promise<T> {
+    return globalThis.navigator?.locks ? (navigator.locks.request(`${databaseName(this.userId)}:outbox`, work) as Promise<T>) : inOrder(work)
+  }
+
+  /** One for both ways, because a channel doesn't hear what it says itself. */
+  #tabs(): BroadcastChannel {
+    if (!this.#channel) {
+      this.#channel = new BroadcastChannel(databaseName(this.userId))
+      this.#channel.onmessage = ({ data }: MessageEvent<Message>) => {
+        for (const each of [...this.#heard]) each[data]()
+      }
+    }
+    return this.#channel
+  }
+
+  tellChanged(): void {
+    if (!this.#closed) this.#tabs().postMessage('changed' satisfies Message)
+  }
+
+  listen(heard: Heard): () => void {
+    if (this.#closed) return () => undefined
+    this.#heard.add(heard)
+    this.#tabs()
+    return () => this.#heard.delete(heard)
+  }
+
   close(): void {
     if (this.#closed) return
     this.#closed = true
+    this.#heard.clear()
+    this.#channel?.close()
     void this.#db?.then(
       (db) => db.close(),
       () => undefined,
@@ -127,50 +150,28 @@ export class Device {
   }
 }
 
-/** Whether a change still exists only on this device. */
-export const isUnsaved = (entry: Entry): boolean => entry.state !== 'saved'
-
-/** Whether a change needs the person to decide what happens to it. */
-export const isSetAside = (entry: Entry): boolean => entry.state === 'refused' || entry.state === 'held'
-
-/** Everyone with something on this device. That's one person, unless an earlier sign-out went wrong. */
-const everyoneHere = async (): Promise<string[]> =>
-  (await indexedDB.databases()).flatMap(({ name }) => (name?.startsWith(PREFIX) ? [name.slice(PREFIX.length)] : []))
-
-/**
- * What signing out needs to know and do. It works whether or not the budget is open, and covers
- * everyone with something here, so that nothing can be left behind for want of knowing whose it is.
- */
-export const deviceData = {
-  async unsavedChanges(): Promise<number> {
-    const counts = (await everyoneHere()).map(async (userId) => {
-      const device = new Device(userId)
-      try {
-        return (await device.entries()).filter(isUnsaved).length
-      } finally {
-        device.close()
-      }
-    })
-    return (await Promise.all(counts)).reduce((sum, n) => sum + n, 0)
-  },
-  async clear(): Promise<void> {
-    await Promise.all((await everyoneHere()).map(clearPerson))
-  },
-}
-
-/** Deletes everything this device has of someone, and tells every open tab. */
-export async function clearPerson(userId: string): Promise<void> {
+/** Deletes everything this browser has of someone, and tells every open tab. */
+async function clear(userId: string): Promise<void> {
   // Open tabs stop first, so none of them writes anything back.
-  const channel = new BroadcastChannel(channelName(userId))
+  const channel = new BroadcastChannel(databaseName(userId))
   channel.postMessage('cleared' satisfies Message)
   channel.close()
 
   // Emptied before it's deleted: a tab that is frozen in the background can hold up the delete.
-  const device = new Device(userId)
+  const device = new WebDevice(userId)
   await device.use(async (db) => {
     const tx = db.transaction(['entries', 'cache'], 'readwrite')
     await Promise.all([tx.objectStore('entries').clear(), tx.objectStore('cache').clear(), tx.done])
   })
   device.close()
   await Promise.race([deleteDB(databaseName(userId)), new Promise((resolve) => setTimeout(resolve, 1000))])
+}
+
+export const webStorage: Storage = {
+  open: (userId) => new WebDevice(userId),
+  everyone: async () =>
+    (await indexedDB.databases()).flatMap(({ name }) => (name?.startsWith(PREFIX) ? [name.slice(PREFIX.length)] : [])),
+  clear,
+  // Waiting changes exist only here, so ask the browser not to make room by deleting them.
+  persist: () => void globalThis.navigator?.storage?.persist?.().catch(() => undefined),
 }

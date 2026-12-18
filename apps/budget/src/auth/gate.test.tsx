@@ -5,8 +5,8 @@ import { FAKE_ANON_KEY, FAKE_SESSION_KEY, FAKE_URL, fakeServer } from '@kit/auth
 import { startTheme } from '@kit/theme'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { deviceData } from '../data/device.ts'
-import { emptyServer } from '../empty-server.ts'
+import { deviceData } from '@kit/budget-core/web/platform'
+import { emptyServer } from '@kit/budget-core/data/empty-server'
 import { Gate } from './gate.tsx'
 import { SignedIn } from './signed-in.tsx'
 

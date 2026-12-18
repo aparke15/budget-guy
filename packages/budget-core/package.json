@@ -1,0 +1,33 @@
+{
+  "name": "@kit/budget-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./data/provider": "./src/data/provider.tsx",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kit/auth-core": "workspace:*",
+    "idb": "^8.0.4"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@kit/testing": "workspace:*",
+    "@tanstack/react-query": "^5.108.7",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "fake-indexeddb": "^6.2.9",
+    "react": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

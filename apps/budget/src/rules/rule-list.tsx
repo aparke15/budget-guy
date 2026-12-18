@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Amount } from '../amount.tsx'
-import { useLedger, useNames } from '../data/hooks.ts'
-import type { Shown } from '../data/overlay.ts'
-import type { RecurringRule } from '../data/rows.ts'
-import { todayIn } from '../dates.ts'
+import { useLedger, useNames } from '@kit/budget-core/data/hooks'
+import type { Shown } from '@kit/budget-core/data/overlay'
+import type { RecurringRule } from '@kit/budget-core/data/rows'
+import { todayIn } from '@kit/budget-core/dates'
 import { Late } from '../freshness.tsx'
 import { List } from '../list.tsx'
 import { RuleSheet } from './rule-sheet.tsx'
-import { describeSchedule, seenFrom } from './describe.ts'
+import { describeSchedule, seenFrom } from '@kit/budget-core/rules/describe'
 
 /** Some of the recurring rules, as `accountId` sees them. A tap opens one to edit. */
 export function RuleList({ rules, accountId }: { rules: Shown<RecurringRule>[]; accountId: string }) {

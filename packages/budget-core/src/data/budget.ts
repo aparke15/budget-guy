@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { Device } from './device.ts'
+import type { Platform, SavedQuery } from './device.ts'
 import { Outbox } from './outbox.ts'
 import type { Snapshot } from './rows.ts'
 import type { Server } from './server.ts'
@@ -8,37 +8,37 @@ import type { Server } from './server.ts'
 const CACHE_VERSION = 1
 const KEEP_SAVED_MS = 30 * 86_400_000
 
-interface SavedQuery {
-  version: number
-  key: readonly unknown[]
-  data: unknown
-  updatedAt: number
-}
-
 /** One person's budget, open on this device: the saved copy of the server's data, and the outbox. */
 export interface Budget {
   server: Server
   /** Holds only this person's data, so the query keys don't need to say whose it is. */
   queries: QueryClient
   outbox: Outbox
+  /** False only when the device is sure that it has no connection. */
+  isOnline(): boolean
   close(): void
 }
 
-/** `onCleared` runs when this person signs out on this device, in any tab. The budget is closed by then. */
+/**
+ * `platform` is what the device supplies: see device.ts. `onCleared` runs when this person signs out on
+ * this device, in any tab. The budget is closed by then.
+ */
 export async function openBudget({
   userId,
   server,
+  platform: { storage, connectivity, lifecycle },
   onCleared = () => undefined,
 }: {
   userId: string
   server: Server
+  platform: Platform
   onCleared?: () => void
 }): Promise<Budget> {
   const cleared = () => {
     close()
     onCleared()
   }
-  const device = new Device(userId, cleared)
+  const device = storage.open(userId)
   const queries = new QueryClient({
     defaultOptions: {
       queries: {
@@ -53,6 +53,7 @@ export async function openBudget({
   const outbox = new Outbox({
     device,
     server,
+    connectivity,
     onSaved: () => void queries.invalidateQueries({ predicate: canChange }),
     onCleared: cleared,
   })
@@ -69,7 +70,7 @@ export async function openBudget({
   }
 
   try {
-    for (const { version, key, data, updatedAt } of (await device.use((db) => db.getAll('cache'))) as SavedQuery[]) {
+    for (const { version, key, data, updatedAt } of await device.saved()) {
       if (version === CACHE_VERSION) queries.setQueryData(key, data, { updatedAt })
     }
     await outbox.forgetSavedUntil(Math.max(oldestRead(queries), Date.now() - KEEP_SAVED_MS))
@@ -81,7 +82,8 @@ export async function openBudget({
     close()
     throw error
   }
-  if (closed) return { server, queries, outbox, close }
+  const budget: Budget = { server, queries, outbox, isOnline: connectivity.isOnline, close }
+  if (closed) return budget
 
   // Each answer is saved as it arrives: the app can be closed at any moment, and iOS ends it without
   // a word.
@@ -95,27 +97,20 @@ export async function openBudget({
       updatedAt: query.state.dataUpdatedAt,
     }
     // It's only a copy. Without it the next visit reads from the server.
-    device.use((db) => db.put('cache', saved, query.queryHash)).catch(() => undefined)
+    device.save(query.queryHash, saved).catch(() => undefined)
   })
-  const wake = () => {
-    if (document.visibilityState === 'visible') void outbox.flush()
-  }
-  if (typeof window !== 'undefined') {
-    window.addEventListener('online', outbox.flush)
-    document.addEventListener('visibilitychange', wake)
-  }
+  const stopOnline = connectivity.onOnline(() => void outbox.flush())
+  const stopForeground = lifecycle.onForeground(() => void outbox.flush())
   stopWatching = () => {
     unsubscribe()
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('online', outbox.flush)
-      document.removeEventListener('visibilitychange', wake)
-    }
+    stopOnline()
+    stopForeground()
   }
 
-  // Waiting changes exist only here, so ask the browser not to make room by deleting them.
-  void globalThis.navigator?.storage?.persist?.().catch(() => undefined)
+  // Waiting changes exist only here.
+  storage.persist?.()
   void outbox.flush()
-  return { server, queries, outbox, close }
+  return budget
 }
 
 /** Whether the changes the outbox sends can make a difference to a query. */

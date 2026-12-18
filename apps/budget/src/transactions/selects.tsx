@@ -1,9 +1,9 @@
 import type { ControlProps } from '@kit/ui'
 import { useState } from 'react'
 import { CategorySheet } from '../categories/category-sheet.tsx'
-import { byGroup } from '../categories/groups.ts'
-import { useAccounts, useCategories } from '../data/hooks.ts'
-import type { Category } from '../data/rows.ts'
+import { byGroup } from '@kit/budget-core/categories/groups'
+import { useAccounts, useCategories } from '@kit/budget-core/data/hooks'
+import type { Category } from '@kit/budget-core/data/rows'
 
 type SelectProps = { control: ControlProps; value: string; onChange: (id: string) => void }
 

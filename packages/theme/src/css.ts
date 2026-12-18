@@ -7,7 +7,7 @@ import {
   TINT_PERCENT,
   type BuiltInTheme,
   type Scheme,
-} from './themes.ts'
+} from '@kit/palettes'
 
 const block = (selector: string, lines: string[], indent = '') =>
   [`${indent}${selector} {`, ...lines.map((l) => `${indent}  ${l}`), `${indent}}`].join('\n')
