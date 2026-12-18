@@ -21,7 +21,8 @@ interface Props {
 export function ArchiveAccount({ account, busy, submit }: Props) {
   const { archiveAccount } = useCommands()
   const today = todayIn(useLedger().time_zone)
-  const rules = useRules().data?.filter((rule) => touches(rule, account.id) && nextOn(rule, addDays(today, 1)) !== null) ?? []
+  const { data: every } = useRules()
+  const rules = every?.filter((rule) => touches(rule, account.id) && nextOn(rule, addDays(today, 1)) !== null) ?? []
   const [asking, setAsking] = useState(false)
   const isArchived = account.archived_at !== null
 
@@ -33,6 +34,15 @@ export function ArchiveAccount({ account, busy, submit }: Props) {
     return outcome
   }
 
+  // Not knowing what still uses the account isn't the same as nothing using it: archiving then would
+  // leave recurring transactions running without having asked.
+  if (!isArchived && !every) {
+    return (
+      <Txt size="small" tone="dim">
+        this phone hasn&apos;t loaded your recurring transactions yet, so the account can&apos;t be archived from here until there&apos;s a connection.
+      </Txt>
+    )
+  }
   if (asking && rules.length > 0) {
     return <Question account={account} busy={busy} rules={rules} today={today} onArchive={(ending) => void submit(() => archive(ending))} onCancel={() => setAsking(false)} />
   }

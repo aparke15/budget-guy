@@ -100,9 +100,11 @@ export function TransactionForm({ transaction, accountId, onDone }: { transactio
 
   const at = (...path: (string | number)[]) => issueAt(issues, ...path)
   const lineFields = ['amount_cents', 'account_id', 'category_id', 'memo']
+  // A split that was started stays in the form while it's a transfer, out of sight, and says nothing then.
+  const parts = isTransfer ? null : values.parts
   // For a split, the account is asked for once, and every line would say that it's missing.
-  const shown = values.parts ? issues.filter((issue) => !(issue.path?.[2] === 'account_id' && issue.path[1] !== 0)) : issues
-  const amountIssue = values.parts ? undefined : (at('lines', 0, 'amount_cents') ?? at('lines', 1, 'amount_cents'))
+  const shown = parts ? issues.filter((issue) => !(issue.path?.[2] === 'account_id' && issue.path[1] !== 0)) : issues
+  const amountIssue = parts ? undefined : (at('lines', 0, 'amount_cents') ?? at('lines', 1, 'amount_cents'))
   const payeeLabel = isTransfer ? 'name' : isIncoming ? 'from' : 'paid to'
 
   return (
@@ -205,7 +207,7 @@ export function TransactionForm({ transaction, accountId, onDone }: { transactio
       <FormEnd
         busy={busy}
         issues={shown}
-        fields={['date', 'payee', 'memo', ...(values.parts ?? [0, 1]).flatMap((_, n) => lineFields.map((field) => `lines,${n},${field}`))]}
+        fields={['date', 'payee', 'memo', ...(parts ?? [0, 1]).flatMap((_, n) => lineFields.map((field) => `lines,${n},${field}`))]}
         onSave={() => void submit(save)}
       />
       {transaction && <Button variant="danger" label="delete" disabled={busy} onPress={() => void submit(() => deleteTransaction(transaction))} />}
