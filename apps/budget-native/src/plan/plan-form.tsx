@@ -1,8 +1,8 @@
 import { byGroup } from '@kit/budget-core/categories/groups'
-import { useCommands, useLedger } from '@kit/budget-core/data/hooks'
+import { useActuals, useCommands, useLedger, usePlan } from '@kit/budget-core/data/hooks'
 import type { Outcome } from '@kit/budget-core/data/outbox'
 import type { PlannedAmount } from '@kit/budget-core/data/rows'
-import { formatMonth, todayIn } from '@kit/budget-core/dates'
+import { addMonths, formatMonth, todayIn } from '@kit/budget-core/dates'
 import { formatCents, parseCents, typedCents } from '@kit/budget-core/money'
 import { totals, type PlanRow } from '@kit/budget-core/plan/month'
 import { Button, Input, Sheet, Txt } from '@kit/ui-native'
@@ -20,7 +20,6 @@ export interface PlanFormProps {
   month: string
   rows: PlanRow[]
   plan: ReadonlyMap<string, PlannedAmount>
-  previous: { month: string; rows: PlanRow[] }
   /** The category to start on. */
   focusOn?: string | undefined
 }
@@ -29,28 +28,32 @@ export interface PlanFormProps {
  * Every planned amount of a month, in one form, as a whole sheet: what's left to plan stays in view
  * at the top, with a save button, because the keyboard covers the bottom.
  */
-export function PlanSheet({ month, rows, plan, previous, focusOn, onDone }: PlanFormProps & { onDone: () => void }) {
+export function PlanSheet({ month, rows, plan, focusOn, onDone }: PlanFormProps & { onDone: () => void }) {
   const { currency, time_zone } = useLedger()
   const { setPlan } = useCommands()
   const { submit, busy, issues } = useSubmit(onDone)
   const today = todayIn(time_zone)
-  const lastMonth = formatMonth(previous.month, today)
-  const planBefore = new Map(previous.rows.map((row) => [row.category.id, row]))
+  // Last month, to plan by. Read here and not handed over: either can arrive after this opens.
+  const previous = addMonths(month, -1)
+  const lastMonth = formatMonth(previous, today)
+  const planBefore = usePlan(previous).data
+  const actualsBefore = useActuals(previous).data?.cents
 
   // As they were when this was opened. A save says what it replaces, so it can't undo someone else's unseen.
   const [start] = useState(plan)
   const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(rows.map(({ category, planned }) => [category.id, planned ? typedCents(planned) : ''])))
   const amountOf = (id: string) => typed[id] ?? ''
   const fromLastMonth = rows.flatMap(({ category: { id } }) => {
-    const planned = planBefore.get(id)?.planned
+    const planned = planBefore?.get(id)?.planned_cents
     return planned && !start.get(id)?.planned_cents ? [[id, typedCents(planned)] as const] : []
   })
   /** What happened last month, to plan by: "november: $385.00 of $400.00". */
   const hintFor = (id: string) => {
-    const before = planBefore.get(id)
-    if (!before || (!before.planned && !before.actual)) return undefined
-    const planned = before.planned > 0 && ` of ${formatCents(before.planned, currency)}`
-    return `${lastMonth}: ${formatCents(before.actual, currency)}${planned || ''}`
+    // Without both, it would say that nothing was spent, or that nothing was planned.
+    if (!planBefore || !actualsBefore) return undefined
+    const [planned, actual] = [planBefore.get(id)?.planned_cents ?? 0, actualsBefore.get(id) ?? 0]
+    if (!planned && !actual) return undefined
+    return `${lastMonth}: ${formatCents(actual, currency)}${planned > 0 ? ` of ${formatCents(planned, currency)}` : ''}`
   }
 
   const amounts = rows.map(({ category: { id } }) => ({ id, cents: centsFrom(amountOf(id)), before: start.get(id) }))

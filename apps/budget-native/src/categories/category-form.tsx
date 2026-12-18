@@ -1,7 +1,7 @@
 import { useCategories, useCommands } from '@kit/budget-core/data/hooks'
 import type { Category } from '@kit/budget-core/data/rows'
 import { Button, Field, Input, Segmented, showToast, Txt, useTheme } from '@kit/ui-native'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { FormEnd } from '../form-end.tsx'
 import { issueAt, useSubmit } from '../submit.ts'
@@ -21,8 +21,15 @@ export function CategoryForm({
   const { colors } = useTheme()
   const { data: categories = [] } = useCategories()
   const { saveCategory, archiveCategory } = useCommands()
+  // Whoever asked for the category was told as this opened. Once it's swiped away they've moved on,
+  // and handing it over then would put back what their form held at that time.
+  const here = useRef(false)
+  useEffect(() => {
+    here.current = true
+    return () => void (here.current = false)
+  }, [])
   const { submit, busy, issues } = useSubmit((outcome) => {
-    if ('rows' in outcome && outcome.rows.category) onSaved?.(outcome.rows.category)
+    if (here.current && 'rows' in outcome && outcome.rows.category) onSaved?.(outcome.rows.category)
     onDone()
   })
 

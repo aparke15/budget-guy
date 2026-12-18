@@ -27,16 +27,14 @@ function OneMonth({ month, today, onPick }: { month: string; today: string; onPi
   const categories = useCategories()
   const plan = usePlan(month)
   const actuals = useActuals(month)
-  // For the form. Read here, so that it's there when that opens.
-  const previous = addMonths(month, -1)
-  const planBefore = usePlan(previous).data
-  const actualsBefore = useActuals(previous).data
+  // For the form, which reads them itself. Asked for here, so that they're there when it opens.
+  usePlan(addMonths(month, -1))
+  useActuals(addMonths(month, -1))
   const open = useOpenSheet()
 
   const rows = categories.data && plan.data && actuals.data && planRows(categories.data, plan.data, actuals.data.cents)
-  const before = planRows(categories.data ?? [], planBefore ?? new Map(), actualsBefore?.cents ?? new Map())
   const isPast = month < monthOf(today)
-  const edit = (focusOn?: string) => rows && plan.data && open({ sheet: 'plan', month, rows, plan: plan.data, previous: { month: previous, rows: before }, focusOn })
+  const edit = (focusOn?: string) => rows && plan.data && open({ sheet: 'plan', month, rows, plan: plan.data, focusOn })
 
   return (
     <Screen title="plan" refresh={useRefresh()}>

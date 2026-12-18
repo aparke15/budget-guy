@@ -95,10 +95,11 @@ function LastBackup() {
 
 const CONFIRM_WORD = 'delete'
 
+// No answer isn't a no: the server may have deleted it and the answer got lost on the way back.
 const WHY_NOT = {
-  unreachable: "the server can't be reached. try again once there's a connection.",
-  'signed-out': 'sign in again first.',
-  broken: "that didn't work. try again.",
+  unreachable: { title: 'your budget may not be deleted', message: "the server didn't answer, so this phone can't tell. try again once there's a connection: trying again is safe." },
+  'signed-out': { title: 'your budget was not deleted', message: 'sign in again first.' },
+  broken: { title: 'your budget was not deleted', message: "that didn't work. try again." },
 }
 
 /**
@@ -120,7 +121,8 @@ function DeleteBudget() {
       showToast('your budget is deleted. this is a new one.')
     } catch (error) {
       setBusy(false)
-      Alert.alert('your budget was not deleted', WHY_NOT[error instanceof Trouble ? error.kind : 'broken'])
+      const { title, message } = WHY_NOT[error instanceof Trouble ? error.kind : 'broken']
+      Alert.alert(title, message)
     }
   }
 
