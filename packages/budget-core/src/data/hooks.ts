@@ -1,5 +1,5 @@
 import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery, type FetchQueryOptions, type InfiniteData } from '@tanstack/react-query'
-import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { createContext, use, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { Budget } from './budget.ts'
 import { addDays, addMonths, monthOf, todayIn } from '../dates.ts'
 import { checkAccount, checkCategory, checkPlan, checkPost, checkRule, checkTransaction } from './checks.ts'
@@ -363,6 +363,18 @@ export function useOfflineCopies(): void {
       if (isMissing(register.queryKey)) void queries.prefetchInfiniteQuery(register)
     }
   }, [accounts, server, queries, ledger])
+}
+
+/**
+ * Reads again everything that a screen is showing, for pull to refresh, and sends what's waiting.
+ * Resolves when it's done, whether or not it worked: each read says for itself when it's stuck.
+ */
+export function useReadAgain(): () => Promise<void> {
+  const { queries, outbox } = useBudget().budget
+  return useCallback(async () => {
+    await outbox.flush()
+    await queries.invalidateQueries()
+  }, [queries, outbox])
 }
 
 /** A backup is made every night, so after this long they have stopped. */
