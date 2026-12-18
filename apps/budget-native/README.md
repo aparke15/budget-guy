@@ -1,6 +1,6 @@
 # budget guy for iPhone
 
-The iPhone app, being built up screen by screen beside the web app. So far: sign-in with an emailed code, the dashboard, accounts and their registers, and everything about transactions: adding, editing, deleting, splitting between categories and transfers. Accounts can be added, edited, put in order, adjusted to what the bank says, and archived. It all works offline and is sent later. Recurring transactions can be seen but not yet posted or skipped, and the plan tab is a placeholder. Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
+The iPhone app, being built up screen by screen beside the web app. So far: sign-in with an emailed code, the dashboard, accounts and their registers, everything about transactions (adding, editing, deleting, splits, transfers), and recurring transactions: adding and editing them, and posting or skipping each date they fall on. It all works offline and is sent later. The plan tab is a placeholder, and categories, themes and settings are still to come. Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
 
 It runs on the same data layer as the web app (`@kit/budget-core`): the same reads, kept on the phone so the app opens offline, and the same outbox for changes made without a connection. On a phone those are kept in SQLite (`packages/budget-core/src/sqlite`), one file per person. The session is kept in the keychain. Screens are in `src/app` (Expo Router), built from `@kit/ui-native`.
 
@@ -68,6 +68,18 @@ Accounts and their transactions:
 - [ ] `edit` on an account changes its name, type and limit. `archive this account` asks first when recurring transactions still use it, and it then shows under `archived`, where it can be brought back.
 - [ ] `change the order` moves accounts up and down, and the dashboard follows.
 - [ ] `adjust balance` says what saving will add or take off, and offline it says that it needs a connection.
+
+Recurring transactions:
+
+- [ ] Tapping something overdue or coming up that a recurring transaction made opens it: `post it` adds the transaction with the amount and date typed, and offers `undo`; `skip this one` takes it off the list, with `undo`.
+- [ ] `edit recurring transaction` on that sheet turns it into the recurring transaction's own form, in place.
+- [ ] An account's `recurring transactions` button lists them with when they fall next, and adds one for that account.
+- [ ] Adding one: the next date starts on today, `set a last date` and `no last date` work, and a monthly one on the last day of a short month offers `on the last day of every month`.
+- [ ] Changing the next date of one with overdue dates says that they'll go away.
+- [ ] `skipped` on a recurring transaction lists the skipped dates, and `bring back` puts one back in coming up.
+- [ ] `stop after today` ends it, with `undo`; `remove` asks first.
+- [ ] `recurring transactions` on the more tab lists every account's, and an account's name there opens that account's list, with back going to the account.
+- [ ] Ordinals read right in the lists: "the 1st of every month", "the 22nd", "the 13th".
 
 ## Install it from a Mac
 

@@ -1,5 +1,5 @@
 import type { Shown } from '@kit/budget-core/data/overlay'
-import type { Account, Balance, Transaction } from '@kit/budget-core/data/rows'
+import type { Account, Balance, Occurrence, RecurringRule, Transaction } from '@kit/budget-core/data/rows'
 import { useRouter } from 'expo-router'
 import { useCallback } from 'react'
 
@@ -13,6 +13,10 @@ export type SheetRequest =
   | { sheet: 'account'; account?: Shown<Account> }
   | { sheet: 'adjust'; account: Account; balance: Balance & { outdated: boolean } }
   | { sheet: 'order'; accounts: Account[] }
+  /** One date a rule falls on, to post or skip, with the rule if this phone has it. */
+  | { sheet: 'occurrence'; occurrence: Occurrence; rule: RecurringRule | undefined }
+  /** A rule to edit, or a new one for the account. */
+  | { sheet: 'rule'; rule?: RecurringRule; accountId?: string }
 
 let asked: SheetRequest | null = null
 

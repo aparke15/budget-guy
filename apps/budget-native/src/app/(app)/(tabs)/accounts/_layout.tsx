@@ -19,6 +19,7 @@ export default function AccountsStack() {
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="[accountId]" options={{ title: '' }} />
+      <Stack.Screen name="recurring/[accountId]" options={{ title: 'recurring transactions', headerBackTitle: 'account' }} />
     </Stack>
   )
 }
