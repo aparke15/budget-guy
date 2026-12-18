@@ -14,10 +14,10 @@ export default function MoreStack() {
         headerStyle: { backgroundColor: colors.base },
         headerShadowVisible: false,
         headerTintColor: colors.ink,
-        headerBackTitle: 'more',
       }}
     >
-      <Stack.Screen name="index" options={{ headerShown: false }} />
+      {/* The title is what the back button on the next screen says. */}
+      <Stack.Screen name="index" options={{ headerShown: false, title: 'more' }} />
       <Stack.Screen name="recurring" options={{ title: 'recurring transactions' }} />
     </Stack>
   )

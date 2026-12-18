@@ -78,7 +78,7 @@ Recurring transactions:
 - [ ] Changing the next date of one with overdue dates says that they'll go away.
 - [ ] `skipped` on a recurring transaction lists the skipped dates, and `bring back` puts one back in coming up.
 - [ ] `stop after today` ends it, with `undo`; `remove` asks first.
-- [ ] `recurring transactions` on the more tab lists every account's, and an account's name there opens that account's list, with back going to the account.
+- [ ] `recurring transactions` on the more tab lists every account's, and an account's name there opens that account's list, with back going to the list of accounts.
 - [ ] Ordinals read right in the lists: "the 1st of every month", "the 22nd", "the 13th".
 
 ## Install it from a Mac

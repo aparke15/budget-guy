@@ -141,7 +141,7 @@ export function RuleForm({ rule, accountId = '', onDone }: { rule?: RecurringRul
         ]}
         onSave={() => void submit(save)}
       />
-      {rule && <Skipped rule={rule} today={today} busy={busy} submit={submit} />}
+      {rule && <Skipped rule={rule} today={today} busy={busy} />}
       {rule && <EndRule rule={rule} today={today} busy={busy} submit={submit} />}
     </>
   )
@@ -154,9 +154,14 @@ interface PartProps {
   submit: (send: () => Promise<Outcome>) => Promise<void>
 }
 
-/** The dates that were skipped, each with a way back. */
-function Skipped({ rule, today, busy, submit }: PartProps) {
+/**
+ * The dates that were skipped, each with a way back. Bringing one back is done on its own and leaves
+ * the form open: closing it would throw away whatever else was changed in it.
+ */
+function Skipped({ rule, today, busy: formBusy }: Omit<PartProps, 'submit'>) {
   const { unskipOccurrence } = useCommands()
+  const { submit, busy: ownBusy, issues } = useSubmit(() => undefined)
+  const busy = formBusy || ownBusy
   const { data = [] } = useSkips()
   const [shown, setShown] = useState(false)
   // A date it no longer falls on wouldn't come back.
@@ -187,6 +192,11 @@ function Skipped({ rule, today, busy, submit }: PartProps) {
             </View>
           )
         })}
+      {issues.map((issue, i) => (
+        <Txt key={i} size="small" tone="bad" accessibilityRole="alert">
+          {issue.message}
+        </Txt>
+      ))}
     </>
   )
 }

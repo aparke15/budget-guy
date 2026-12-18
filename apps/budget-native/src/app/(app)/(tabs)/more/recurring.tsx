@@ -28,7 +28,7 @@ export default function Recurring() {
             <Button
               variant="ghost"
               label={account.name}
-              accessibilityHint="opens this account's recurring transactions"
+              accessibilityHint="opens this account's recurring transactions, over the list of accounts"
               style={styles.name}
               onPress={() => router.push({ pathname: '/accounts/recurring/[accountId]', params: { accountId: account.id } }, { withAnchor: true })}
             />
