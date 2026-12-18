@@ -45,7 +45,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # A release build, with the app's code inside it, so nothing has to serve it. It's for the
-      # simulator, which needs no Apple account and no signing. The address of the fake Supabase
+      # simulator, which needs no Apple account. Xcode signs it for this Mac only, and it has to: an
+      # app that isn't signed at all is refused by the keychain, where the session is. The address of the fake Supabase
       # is built in.
       - name: build the app for the simulator
         working-directory: apps/budget-native
@@ -59,7 +60,7 @@ jobs:
           scheme=$(basename "$workspace" .xcworkspace)
           xcodebuild -quiet -workspace "$workspace" -scheme "$scheme" -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath ios/build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
+            -derivedDataPath ios/build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES
 
       - name: install Maestro
         run: |

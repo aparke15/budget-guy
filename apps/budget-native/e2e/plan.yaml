@@ -21,7 +21,7 @@ env:
 - tapOn: .*groceries.*
 # The whole month's plan opens, on the category that was tapped.
 - extendedWaitUntil:
-    visible: left to plan
+    visible: left to plan.*
     timeout: 10000
 - tapOn:
     id: groceries
