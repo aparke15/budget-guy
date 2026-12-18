@@ -1,9 +1,9 @@
 import { Button, Sheet, showToast } from '@kit/ui'
 import { useState } from 'react'
-import type { Entry } from './data/device.ts'
-import { useChanges, useLedger, useNames, useRules } from './data/hooks.ts'
-import { formatDate, formatMonth, todayIn } from './dates.ts'
-import { formatCents } from './money.ts'
+import type { Entry } from '@kit/budget-core/data/device'
+import { useChanges, useLedger, useNames, useRules } from '@kit/budget-core/data/hooks'
+import { formatDate, formatMonth, todayIn } from '@kit/budget-core/dates'
+import { formatCents } from '@kit/budget-core/money'
 
 const count = (n: number) => (n === 1 ? '1 change' : `${n} changes`)
 

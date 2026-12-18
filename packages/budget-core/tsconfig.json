@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // DOM for fetch, URL and AbortSignal, which a phone has too, and for src/web, which is the
+  // browser's side. The lint rules keep the rest of the browser out of everything else.
+  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"] },
+  "include": ["src"],
+  // These are checked by tsconfig.test.json.
+  "exclude": ["src/**/*.test.ts", "src/data/testing.ts"]
+}

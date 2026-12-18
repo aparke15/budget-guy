@@ -1,5 +1,5 @@
 import { changedRecord, plannedArgs, type Command } from './commands.ts'
-import { channelName, isSetAside, type Device, type Entry, type Message, type NewEntry } from './device.ts'
+import { isSetAside, type Connectivity, type Device, type Entry, type NewEntry } from './device.ts'
 import { newId } from './ids.ts'
 import type { Issue, Rows } from './rows.ts'
 import { Trouble, type Server, type TroubleKind } from './server.ts'
@@ -8,7 +8,7 @@ import { Trouble, type Server, type TroubleKind } from './server.ts'
  * Changes on their way to the server. Each one is on the device before it's sent, so closing the app
  * or losing the connection can't lose it, and it carries an id that makes it safe to send again.
  *
- * They go one at a time, in the order they were made, from one tab at a time.
+ * They go one at a time, in the order they were made, from one tab at a time where there are tabs.
  */
 
 /** What became of a change, as far as it's known. */
@@ -33,25 +33,12 @@ const PATIENCE_MS = 10_000
 const FIRST_RETRY_MS = 2_000
 const LAST_RETRY_MS = 5 * 60_000
 
-// Used only where Web Locks are missing, which also means old enough to have one window.
-const inOrder = (() => {
-  let last: Promise<unknown> = Promise.resolve()
-  return <T>(work: () => Promise<T>): Promise<T> => {
-    const mine = last.then(work, work)
-    last = mine.catch(() => undefined)
-    return mine
-  }
-})()
-
-const oneTabAtATime = <T>(name: string, work: () => Promise<T>): Promise<T> =>
-  globalThis.navigator?.locks ? (navigator.locks.request(name, work) as Promise<T>) : inOrder(work)
-
 export class Outbox {
   readonly #device: Device
   readonly #server: Server
   readonly #onSaved: () => void
-  readonly #onCleared: () => void
-  readonly #channel: BroadcastChannel
+  readonly #isOnline: () => boolean
+  readonly #stopListening: () => void
   readonly #listeners = new Set<() => void>()
   readonly #forms = new Map<string, (entry: Entry | undefined) => void>()
 
@@ -69,16 +56,15 @@ export class Outbox {
    * `onSaved` runs when changes have reached the server and none are left to send, from this tab or
    * another: what was read before is out of date. `onCleared` runs when someone signs out.
    */
-  constructor(options: { device: Device; server: Server; onSaved: () => void; onCleared: () => void }) {
+  constructor(options: { device: Device; server: Server; connectivity: Pick<Connectivity, 'isOnline'>; onSaved: () => void; onCleared: () => void }) {
     this.#device = options.device
     this.#server = options.server
+    this.#isOnline = options.connectivity.isOnline
     this.#onSaved = options.onSaved
-    this.#onCleared = options.onCleared
-    this.#channel = new BroadcastChannel(channelName(options.device.userId))
-    this.#channel.onmessage = ({ data }: MessageEvent<Message>) => {
-      if (data === 'cleared') this.#onCleared()
-      else void this.#reload().catch(() => undefined)
-    }
+    this.#stopListening = options.device.listen({
+      changed: () => void this.#reload().catch(() => undefined),
+      cleared: options.onCleared,
+    })
   }
 
   get state(): OutboxState {
@@ -148,7 +134,8 @@ export class Outbox {
       return this.#nextFlush
     }
     clearTimeout(this.#retry)
-    this.#flushing = oneTabAtATime(`${channelName(this.#device.userId)}:outbox`, () => this.#drain())
+    this.#flushing = this.#device
+      .alone(() => this.#drain())
       // The device's storage failed. The changes are still where they were.
       .catch(() => this.#stopped('unreachable'))
       .finally(() => {
@@ -161,7 +148,7 @@ export class Outbox {
     while (!this.#closed) {
       const entry = (await this.#device.entries()).find((e) => e.state === 'waiting')
       if (!entry) return this.#set({ trouble: null })
-      if (globalThis.navigator?.onLine === false) return this.#stopped('unreachable')
+      if (!this.#isOnline()) return this.#stopped('unreachable')
 
       let answer: Rows | { issues: Issue[] }
       try {
@@ -255,14 +242,14 @@ export class Outbox {
   close(): void {
     this.#closed = true
     clearTimeout(this.#retry)
-    this.#channel.close()
+    this.#stopListening()
     for (const answer of this.#forms.values()) answer(undefined)
     this.#listeners.clear()
   }
 
   /** After a write: every tab reads the entries again. */
   async #changed(): Promise<void> {
-    if (!this.#closed) this.#channel.postMessage('changed' satisfies Message)
+    if (!this.#closed) this.#device.tellChanged()
     await this.#reload()
   }
 

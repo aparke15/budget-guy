@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
-import type { Auth } from './auth.ts'
+import type { Auth } from '@kit/auth-core'
 import { SignedInContext } from './signed-in.ts'
 import { SignInScreen, type SignInOptions } from './sign-in.tsx'
 

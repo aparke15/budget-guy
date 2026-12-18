@@ -1,6 +1,6 @@
 import { createContext, use } from 'react'
-import type { Auth } from './auth.ts'
-import type { Session } from './session-store.ts'
+import type { Auth } from '@kit/auth-core'
+import type { Session } from '@kit/auth-core'
 
 export interface SignedIn {
   auth: Auth

@@ -6,5 +6,5 @@
   },
   "include": ["src"],
   // These are checked by tsconfig.test.json.
-  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/data/testing.ts"]
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
 }

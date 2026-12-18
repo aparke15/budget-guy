@@ -1,0 +1,7 @@
+{
+  // Many tests run the real SQL, so they need Node's types as well.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["src", "vitest.config.ts"],
+  "exclude": []
+}

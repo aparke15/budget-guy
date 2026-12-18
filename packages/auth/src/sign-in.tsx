@@ -1,9 +1,9 @@
 import { Button, Field, Sheet } from '@kit/ui'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { Auth, Held } from './auth.ts'
+import type { Auth, Held } from '@kit/auth-core'
 import { popUpCanWork } from './google-support.ts'
 import { GoogleButton, GoogleLogo } from './google.tsx'
-import type { Result } from './messages.ts'
+import type { Result } from '@kit/auth-core'
 import { Turnstile } from './turnstile.tsx'
 
 export interface SignInOptions {

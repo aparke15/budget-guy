@@ -1,15 +1,15 @@
 import { Button, Field, Segmented, Sheet, showToast } from '@kit/ui'
 import { useState, type FormEvent } from 'react'
-import { useAccounts, useCategories, useCommands, useLedger, usePending, useSkips } from '../data/hooks.ts'
-import type { Outcome } from '../data/outbox.ts'
-import type { Frequency, RecurringRule } from '../data/rows.ts'
-import { nextOn } from '../data/schedule.ts'
-import { formatDate, todayIn } from '../dates.ts'
+import { useAccounts, useCategories, useCommands, useLedger, usePending, useSkips } from '@kit/budget-core/data/hooks'
+import type { Outcome } from '@kit/budget-core/data/outbox'
+import type { Frequency, RecurringRule } from '@kit/budget-core/data/rows'
+import { nextOn } from '@kit/budget-core/data/schedule'
+import { formatDate, todayIn } from '@kit/budget-core/dates'
 import { FormEnd } from '../form-end.tsx'
 import { issueAt, undoing, useSubmit } from '../submit.ts'
 import { AccountSelect, CategorySelect } from '../transactions/selects.tsx'
-import { SIDES, type Side } from '../transactions/values.ts'
-import { blankValues, canBeLastDay, isRescheduled, toInput, valuesOf, type Values } from './values.ts'
+import { SIDES, type Side } from '@kit/budget-core/transactions/values'
+import { blankValues, canBeLastDay, isRescheduled, toInput, valuesOf, type Values } from '@kit/budget-core/rules/values'
 
 const FREQUENCIES: Record<Frequency, string> = {
   weekly: 'every week',

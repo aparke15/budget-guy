@@ -9,7 +9,7 @@ import {
   type BuiltInTheme,
   type CustomTheme,
   type ThemeChoice,
-} from './themes.ts'
+} from '@kit/palettes'
 
 /*
  * Puts a theme on the page. `data-theme` picks a built-in set of tokens from tokens.css; a custom

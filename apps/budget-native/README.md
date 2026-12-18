@@ -1,6 +1,8 @@
 # budget guy for iPhone (test app)
 
-An Expo test app, not the real app yet. It signs in with an emailed code against the shared Supabase project and shows what `budget.dashboard()` says: net worth now and in 30 days, each account, and the next 14 days. The plan is in `docs/research/react-native.md` (kept local).
+An Expo test app, not the real app yet. It signs in with an emailed code against the shared Supabase project and shows what `budget.dashboard()` says: net worth now and in 30 days, each account, and the next 14 days. Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
+
+Its Supabase clients, money formatting and colors come from the packages the web app uses: `@kit/auth-core`, `@kit/budget-core` and `@kit/palettes`.
 
 iPhone only. Expo SDK 58, React Native 0.88, React 19.3.0.
 
@@ -26,7 +28,7 @@ Everything this app uses (expo-sqlite, safe areas, the URL polyfill) is in Expo 
 - [ ] Signing in shows the dashboard, with the same numbers as the web app.
 - [ ] Pull to refresh works.
 - [ ] Force-quit and reopen: still signed in (the session is kept in SQLite).
-- [ ] Light and dark mode follow the phone (paper and midnight from `@kit/theme`).
+- [ ] Light and dark mode follow the phone (paper and midnight from `@kit/palettes`).
 - [ ] Amounts show with their sign (`-$4.50`): Hermes' `Intl` formats currency.
 
 ## Install it from a Mac
@@ -48,3 +50,7 @@ Needs the Apple Developer Program ($99 a year) and an Expo account. Then `npx ea
 ## Checks
 
 `pnpm --filter @app/budget-native typecheck`, `lint` and `test` run in CI like every other package. Only the plain TypeScript is unit tested; screens need a phone.
+
+After a change to what the app depends on, also run `npx expo-doctor` and `npx expo export --platform ios` here: the first checks the versions against the Expo SDK, the second that the iOS bundle still builds.
+
+React's version comes from the workspace catalog (`pnpm-workspace.yaml`), and has to be exactly the one this React Native is built for. `npx expo install --check` says when they disagree.

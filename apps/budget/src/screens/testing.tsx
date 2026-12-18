@@ -3,7 +3,7 @@ import { configure, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
 import { BudgetProvider } from '../data/provider.tsx'
-import type { Server } from '../data/server.ts'
+import type { Server } from '@kit/budget-core/data/server'
 import { createRoutes } from '../routes.tsx'
 
 configure({ asyncUtilTimeout: 8000 })

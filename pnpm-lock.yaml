@@ -31,11 +31,11 @@ catalogs:
       specifier: ^29.0.2
       version: 29.0.2
     react:
-      specifier: ^19.3.1
-      version: 19.3.1
+      specifier: 19.3.0
+      version: 19.3.0
     react-dom:
-      specifier: ^19.3.1
-      version: 19.3.1
+      specifier: 19.3.0
+      version: 19.3.0
     typescript:
       specifier: ~6.0.2
       version: 6.0.3
@@ -159,6 +159,9 @@ importers:
       '@kit/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@kit/budget-core':
+        specifier: workspace:*
+        version: link:../../packages/budget-core
       '@kit/platform':
         specifier: workspace:*
         version: link:../../packages/platform
@@ -170,19 +173,16 @@ importers:
         version: link:../../packages/ui
       '@tanstack/react-query':
         specifier: ^5.108.7
-        version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
-      idb:
-        specifier: ^8.0.4
-        version: 8.0.4
+        version: 5.108.7(@types/react@19.3.3)(react@19.3.0)
       react:
         specifier: 'catalog:'
-        version: 19.3.1
+        version: 19.3.0
       react-dom:
         specifier: 'catalog:'
-        version: 19.3.1(react@19.3.1)
+        version: 19.3.0(react@19.3.0)
       react-router:
         specifier: ^8.5.4
-        version: 8.5.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 8.5.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
     devDependencies:
       '@kit/testing':
         specifier: workspace:*
@@ -195,7 +195,7 @@ importers:
         version: 4.3.5(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -235,9 +235,15 @@ importers:
 
   apps/budget-native:
     dependencies:
-      '@kit/theme':
+      '@kit/auth-core':
         specifier: workspace:*
-        version: link:../../packages/theme
+        version: link:../../packages/auth-core
+      '@kit/budget-core':
+        specifier: workspace:*
+        version: link:../../packages/budget-core
+      '@kit/palettes':
+        specifier: workspace:*
+        version: link:../../packages/palettes
       '@supabase/auth-js':
         specifier: 'catalog:'
         version: 2.120.0
@@ -254,7 +260,7 @@ importers:
         specifier: ~58.0.6
         version: 58.0.6(expo@58.1.4(@babel/core@7.29.0(supports-color@10.2.2))(react-dom@19.2.5(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3))(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       react:
-        specifier: 19.3.0
+        specifier: 'catalog:'
         version: 19.3.0
       react-native:
         specifier: 0.88.2
@@ -278,19 +284,16 @@ importers:
 
   packages/auth:
     dependencies:
+      '@kit/auth-core':
+        specifier: workspace:*
+        version: link:../auth-core
       '@kit/ui':
         specifier: workspace:*
         version: link:../ui
-      '@supabase/auth-js':
-        specifier: 'catalog:'
-        version: 2.120.0
-      '@supabase/postgrest-js':
-        specifier: 'catalog:'
-        version: 2.120.0
     devDependencies:
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
@@ -302,10 +305,69 @@ importers:
         version: 29.0.2
       react:
         specifier: 'catalog:'
-        version: 19.3.1
+        version: 19.3.0
       react-dom:
         specifier: 'catalog:'
-        version: 19.3.1(react@19.3.1)
+        version: 19.3.0(react@19.3.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.12(@types/node@24.12.2)(jsdom@29.0.2)(vite@8.4.2(@types/node@24.12.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))
+
+  packages/auth-core:
+    dependencies:
+      '@supabase/auth-js':
+        specifier: 'catalog:'
+        version: 2.120.0
+      '@supabase/postgrest-js':
+        specifier: 'catalog:'
+        version: 2.120.0
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.12(@types/node@24.12.2)(jsdom@29.0.2)(vite@8.4.2(@types/node@24.12.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))
+
+  packages/budget-core:
+    dependencies:
+      '@kit/auth-core':
+        specifier: workspace:*
+        version: link:../auth-core
+      idb:
+        specifier: ^8.0.4
+        version: 8.0.4
+    devDependencies:
+      '@kit/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@tanstack/react-query':
+        specifier: ^5.108.7
+        version: 5.108.7(@types/react@19.3.3)(react@19.3.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      fake-indexeddb:
+        specifier: ^6.2.9
+        version: 6.2.9
+      react:
+        specifier: 'catalog:'
+        version: 19.3.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.12(@types/node@26.6.12)(jsdom@29.0.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))
+
+  packages/palettes:
+    devDependencies:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -359,13 +421,16 @@ importers:
 
   packages/theme:
     dependencies:
+      '@kit/palettes':
+        specifier: workspace:*
+        version: link:../palettes
       '@kit/ui':
         specifier: workspace:*
         version: link:../ui
     devDependencies:
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -380,10 +445,10 @@ importers:
         version: 29.0.2
       react:
         specifier: 'catalog:'
-        version: 19.3.1
+        version: 19.3.0
       react-dom:
         specifier: 'catalog:'
-        version: 19.3.1(react@19.3.1)
+        version: 19.3.0(react@19.3.0)
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -395,7 +460,7 @@ importers:
     devDependencies:
       '@testing-library/react':
         specifier: 'catalog:'
-        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
@@ -407,10 +472,10 @@ importers:
         version: 29.0.2
       react:
         specifier: 'catalog:'
-        version: 19.3.1
+        version: 19.3.0
       react-dom:
         specifier: 'catalog:'
-        version: 19.3.1(react@19.3.1)
+        version: 19.3.0(react@19.3.0)
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -4912,10 +4977,10 @@ packages:
     peerDependencies:
       react: ^19.2.5
 
-  react-dom@19.3.1:
-    resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
+  react-dom@19.3.0:
+    resolution: {integrity: sha512-JDk8dgif51OjFoDE70+OT9ICyYr+69HlmihNwp1+Nsfbna3t5sIiCa9ZJktDmQ4/1b/rn26hIAR2uYXDMr5r0Q==}
     peerDependencies:
-      react: ^19.3.1
+      react: ^19.3.0
 
   react-is@17.0.2:
     resolution: {integrity: sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w==}
@@ -4988,10 +5053,6 @@ packages:
 
   react@19.3.0:
     resolution: {integrity: sha512-E8LUcbtBWt20bbl2YoHfx4ZDBdxVTfOKtCZn9cDSJ4l6/nuoApcpIBcj47t2wZoVX8g2ZHuMHbiShgCR1T5Sog==}
-    engines: {node: '>=0.10.0'}
-
-  react@19.3.1:
-    resolution: {integrity: sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==}
     engines: {node: '>=0.10.0'}
 
   reflect.getprototypeof@1.0.10:
@@ -8271,10 +8332,10 @@ snapshots:
     transitivePeerDependencies:
       - react-dom
 
-  '@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1)':
+  '@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.0)':
     dependencies:
       '@tanstack/query-core': 5.108.7
-      react: 19.3.1
+      react: 19.3.0
     optionalDependencies:
       '@types/react': 19.3.3
 
@@ -8308,12 +8369,12 @@ snapshots:
       '@types/react': 19.2.14
       '@types/react-dom': 19.2.3(@types/react@19.2.14)
 
-  '@testing-library/react@16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@testing-library/react@16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@babel/runtime': 7.29.2
       '@testing-library/dom': 10.4.1
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
     optionalDependencies:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
@@ -10859,9 +10920,9 @@ snapshots:
       scheduler: 0.27.0
     optional: true
 
-  react-dom@19.3.1(react@19.3.1):
+  react-dom@19.3.0(react@19.3.0):
     dependencies:
-      react: 19.3.1
+      react: 19.3.0
       scheduler: 0.28.0
 
   react-is@17.0.2: {}
@@ -10936,21 +10997,19 @@ snapshots:
     optionalDependencies:
       react-dom: 19.2.5(react@19.2.5)
 
-  react-router@8.5.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  react-router@8.5.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
     dependencies:
       '@remix-run/route-pattern': 0.22.1
       cookie-es: 3.1.1
-      react: 19.3.1
+      react: 19.3.0
     optionalDependencies:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
-      react-dom: 19.3.1(react@19.3.1)
+      react-dom: 19.3.0(react@19.3.0)
 
   react@19.2.5: {}
 
   react@19.3.0: {}
-
-  react@19.3.1: {}
 
   reflect.getprototypeof@1.0.10:
     dependencies:

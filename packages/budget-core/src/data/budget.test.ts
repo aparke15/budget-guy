@@ -3,7 +3,9 @@ import type { PGlite } from '@kit/testing'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openBudget, type Budget } from './budget.ts'
 import { saveAccount, saveCategory, saveTransaction, setPlan, toTransaction } from './commands.ts'
-import { deviceData, Device, isSetAside } from './device.ts'
+import { isSetAside } from './device.ts'
+import { WebDevice } from '../web/device.ts'
+import { deviceData, webPlatform } from '../web/platform.ts'
 import type { Account, Category, RegisterRow, Snapshot, Transaction } from './rows.ts'
 import { registerWithChanges } from './overlay.ts'
 import { newPerson, startBudgetDatabase, testServer, until, type TestServer } from './testing.ts'
@@ -23,7 +25,7 @@ const opened: Budget[] = []
 
 /** Another tab, or the app after a restart. */
 async function open(with_ = server, onCleared?: () => void): Promise<Budget> {
-  const tab = await openBudget({ userId, server: with_, ...(onCleared && { onCleared }) })
+  const tab = await openBudget({ userId, server: with_, platform: webPlatform, ...(onCleared && { onCleared }) })
   opened.push(tab)
   return tab
 }
@@ -270,7 +272,7 @@ describe('signing out', () => {
 
   it('clears what anyone else left here too, and counts it first', async () => {
     const other = await newPerson(pg)
-    const theirs = await openBudget({ userId: other.userId, server: other.server })
+    const theirs = await openBudget({ userId: other.userId, server: other.server, platform: webPlatform })
     opened.push(theirs)
     other.server.fault = 'down'
     await theirs.outbox.send(saveAccount(other.ledgerId, { name: 'theirs', type: 'cash' }))
@@ -283,7 +285,7 @@ describe('signing out', () => {
     server.fault = 'down'
     await budget.outbox.send(coffee())
     const other = await newPerson(pg)
-    const theirs = await openBudget({ userId: other.userId, server: other.server })
+    const theirs = await openBudget({ userId: other.userId, server: other.server, platform: webPlatform })
     opened.push(theirs)
     expect(theirs.outbox.state.entries).toEqual([])
     expect(budget.outbox.state.entries.length).toBeGreaterThan(0)
@@ -291,7 +293,7 @@ describe('signing out', () => {
 })
 
 it('opens a new connection when the device dropped the old one', async () => {
-  const device = new Device(userId)
+  const device = new WebDevice(userId)
   await device.use(async (db) => db.close())
   expect((await device.entries()).length).toBeGreaterThan(0)
   device.close()
@@ -303,7 +305,7 @@ it('reads again after a restart when something was saved since it last did', asy
   const isOutdated = (tab: Budget, queryKey: string[]) => tab.queries.getQueryState(queryKey)?.isInvalidated
   await budget.queries.fetchQuery({ queryKey: balances, queryFn: async () => ({ asOf: Date.now(), rows: await server.balances(ledgerId) }) })
   await budget.queries.fetchQuery({ queryKey: ledger, queryFn: () => server.ledger('UTC') })
-  await until(async () => (await new Device(userId).use((db) => db.count('cache'))) === 2)
+  await until(async () => (await new WebDevice(userId).use((db) => db.count('cache'))) === 2)
   budget.close()
   const restarted = await open()
   expect([isOutdated(restarted, balances), isOutdated(restarted, ledger)]).toEqual([false, false])

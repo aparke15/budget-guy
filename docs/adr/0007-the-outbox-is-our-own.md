@@ -2,7 +2,7 @@
 
 TanStack DB was the first choice for the client's data. It keeps collections, shows a change before the server has it, and has an offline queue. It was still a release candidate in December 2026. The queue holds changes that exist nowhere else until they're sent, so a new version that reads an old queue differently could lose them. Changing libraries later would have the same problem.
 
-So the outbox is a small module of our own (`apps/budget/src/data/outbox.ts`) on IndexedDB. Reads use TanStack Query, whose saved copy can be thrown away at any time.
+So the outbox is a small module of our own (`packages/budget-core/src/data/outbox.ts`) on IndexedDB, and on SQLite in the iPhone app ([0008](0008-a-native-client-beside-the-web-app.md)). Reads use TanStack Query, whose saved copy can be thrown away at any time.
 
 The two are kept apart. The cache holds only what the server said. A screen shows that with the waiting changes laid over it, worked out each time it reads.
 

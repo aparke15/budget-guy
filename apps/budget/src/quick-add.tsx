@@ -1,6 +1,6 @@
 import { Sheet } from '@kit/ui'
 import { Link, useMatch } from 'react-router'
-import { useAccounts } from './data/hooks.ts'
+import { useAccounts } from '@kit/budget-core/data/hooks'
 import { TransactionSheet } from './transactions/transaction-sheet.tsx'
 
 /** Adds a transaction from anywhere. From an account's page, it starts on that account. */

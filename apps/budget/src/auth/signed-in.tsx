@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { BudgetProvider } from '../data/provider.tsx'
-import type { Server } from '../data/server.ts'
+import type { Server } from '@kit/budget-core/data/server'
 import { createRoutes } from '../routes.tsx'
 
 /**

@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // DOM for fetch, URL and the like, which a phone has too. The lint rules keep the rest of the
+  // browser out.
+  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"] },
+  "include": ["src"]
+}

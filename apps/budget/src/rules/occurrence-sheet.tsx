@@ -1,14 +1,14 @@
 import { Button, Field, Sheet, showToast } from '@kit/ui'
 import { useState, type FormEvent } from 'react'
-import { toTransaction } from '../data/commands.ts'
-import { useCommands, useLedger, useNames } from '../data/hooks.ts'
-import type { Outcome } from '../data/outbox.ts'
-import type { Occurrence, RecurringRule } from '../data/rows.ts'
-import { formatDate, todayIn } from '../dates.ts'
+import { toTransaction } from '@kit/budget-core/data/commands'
+import { useCommands, useLedger, useNames } from '@kit/budget-core/data/hooks'
+import type { Outcome } from '@kit/budget-core/data/outbox'
+import type { Occurrence, RecurringRule } from '@kit/budget-core/data/rows'
+import { formatDate, todayIn } from '@kit/budget-core/dates'
 import { FormEnd } from '../form-end.tsx'
-import { formatCents, parseCents, typedCents } from '../money.ts'
+import { formatCents, parseCents, typedCents } from '@kit/budget-core/money'
 import { issueAt, undoing, useSubmit } from '../submit.ts'
-import { repeats, seenFrom } from './describe.ts'
+import { repeats, seenFrom } from '@kit/budget-core/rules/describe'
 
 /** One date a rule falls on: post it as it really happened, or skip it. */
 export function OccurrenceSheet({

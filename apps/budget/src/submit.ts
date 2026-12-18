@@ -1,7 +1,7 @@
 import { dismissToast, pinToast, showToast } from '@kit/ui'
 import { useEffect, useRef, useState } from 'react'
-import type { Outcome } from './data/outbox.ts'
-import type { Issue } from './data/rows.ts'
+import type { Outcome } from '@kit/budget-core/data/outbox'
+import type { Issue } from '@kit/budget-core/data/rows'
 
 /**
  * Sends what a form holds, and keeps what was wrong with it. `onSaved` runs once the change is safe:

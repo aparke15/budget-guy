@@ -60,13 +60,13 @@ async function snapshot<T>(read: Promise<T[]>): Promise<Snapshot<T>> {
   return { asOf, rows: await read }
 }
 
-export const ledgerQuery = (server: Server) =>
+export const ledgerQuery = ({ server, isOnline }: Pick<Budget, 'server' | 'isOnline'>) =>
   queryOptions({
     queryKey: ['ledger'],
     queryFn: () => server.ledger(Intl.DateTimeFormat().resolvedOptions().timeZone),
     // It only changes when the person deletes their budget on another device, and then everything
     // here is about one that's gone. So it's asked for each time the app opens, and now and then.
-    refetchOnMount: () => (navigator.onLine ? 'always' : true),
+    refetchOnMount: () => (isOnline() ? 'always' : true),
     staleTime: 5 * 60_000,
   })
 
@@ -499,7 +499,7 @@ export function useCommands() {
         const refused = (message: string): Outcome => ({ status: 'refused', issues: [{ code: 'balance', message }] })
         let latest: Snapshot<Balance>
         try {
-          if (!navigator.onLine) throw new Trouble('unreachable', 'offline')
+          if (!budget.isOnline()) throw new Trouble('unreachable', 'offline')
           latest = await budget.queries.fetchQuery({ ...balancesQuery(budget.server, ledger.id), staleTime: 0 })
         } catch {
           return refused("this needs a connection, to check the app's balance first.")

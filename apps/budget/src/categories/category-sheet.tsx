@@ -1,7 +1,7 @@
 import { Button, Field, Segmented, Sheet, showToast } from '@kit/ui'
 import { useId, useState, type FormEvent } from 'react'
-import { useCategories, useCommands } from '../data/hooks.ts'
-import type { Category } from '../data/rows.ts'
+import { useCategories, useCommands } from '@kit/budget-core/data/hooks'
+import type { Category } from '@kit/budget-core/data/rows'
 import { FormEnd } from '../form-end.tsx'
 import { issueAt, useSubmit } from '../submit.ts'
 

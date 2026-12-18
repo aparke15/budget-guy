@@ -1,11 +1,11 @@
 import { Button, showToast } from '@kit/ui'
 import { useState } from 'react'
-import { useCommands, useLedger, useNames, usePending, useRules } from '../data/hooks.ts'
-import type { Outcome } from '../data/outbox.ts'
-import type { Account } from '../data/rows.ts'
-import { nextOn, touches } from '../data/schedule.ts'
-import { addDays, todayIn } from '../dates.ts'
-import { describeSchedule, seenFrom } from '../rules/describe.ts'
+import { useCommands, useLedger, useNames, usePending, useRules } from '@kit/budget-core/data/hooks'
+import type { Outcome } from '@kit/budget-core/data/outbox'
+import type { Account } from '@kit/budget-core/data/rows'
+import { nextOn, touches } from '@kit/budget-core/data/schedule'
+import { addDays, todayIn } from '@kit/budget-core/dates'
+import { describeSchedule, seenFrom } from '@kit/budget-core/rules/describe'
 
 interface Props {
   account: Account

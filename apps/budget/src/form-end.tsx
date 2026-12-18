@@ -1,5 +1,5 @@
 import { Button } from '@kit/ui'
-import type { Issue } from './data/rows.ts'
+import type { Issue } from '@kit/budget-core/data/rows'
 
 /** The end of every form: what's wrong that isn't about any of its fields, then the button. */
 export function FormEnd({ busy, issues, fields, label = 'save' }: { busy: boolean; issues: Issue[]; fields: string[]; label?: string }) {

@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Account } from './account.tsx'
-import type { DeviceData } from './auth.ts'
+import type { DeviceData } from '@kit/auth-core'
 import { connect, type Connection } from './client.ts'
 import { AuthGate } from './gate.tsx'
 import type { SignInOptions } from './sign-in.tsx'
