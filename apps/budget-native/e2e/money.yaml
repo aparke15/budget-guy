@@ -1,5 +1,5 @@
 # An account with an opening balance, then a transaction on it, with a category made on the way.
-appId: dev.budgetguy.app
+appId: dev.budgetguy.app.e2e
 env:
   FAKE: http://127.0.0.1:54331
 ---

@@ -1,5 +1,5 @@
 # Signing in with an emailed code, staying signed in, and signing out.
-appId: dev.budgetguy.app
+appId: dev.budgetguy.app.e2e
 env:
   FAKE: http://127.0.0.1:54331
 ---

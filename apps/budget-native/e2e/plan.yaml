@@ -1,5 +1,5 @@
 # A category, an amount planned for it this month, and a theme.
-appId: dev.budgetguy.app
+appId: dev.budgetguy.app.e2e
 env:
   FAKE: http://127.0.0.1:54331
 ---

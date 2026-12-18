@@ -32,13 +32,14 @@ CI runs them on a Mac (`.github/workflows/iphone.yml`) when the iPhone app or wh
 
 ```sh
 cd apps/budget-native
-EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54331 EXPO_PUBLIC_SUPABASE_ANON_KEY=fake-anon-key \
-  npx expo run:ios --configuration Release
+export E2E=1 EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54331 EXPO_PUBLIC_SUPABASE_ANON_KEY=fake-anon-key
+npx expo prebuild --platform ios --clean
+npx expo run:ios --configuration Release
 pnpm e2e                # every flow
 pnpm e2e e2e/plan.yaml  # one of them
 ```
 
-`expo run:ios` builds the app, starts a simulator and installs it there; it only has to be run again when the app changes. `pnpm e2e` starts the fake Supabase and runs the flows in whichever simulator is booted. That build talks to the fake only: build again without those two settings (or with `.env.local`'s) to get the real app back.
+`expo run:ios` builds the app, starts a simulator and installs it there; it only has to be run again when the app changes. `pnpm e2e` starts the fake Supabase and runs the flows in whichever simulator is booted. `E2E=1` makes it an app of its own, "budget guy tests", beside the real one (`app.config.ts`): the flows wipe the app they run, and it talks to the fake only. To build the real app on that Mac again, run the `prebuild` line in a new terminal, without those settings.
 
 A flow finds things by the words on them, which are the labels VoiceOver reads. A field's own label is also its id (`tapOn: { id: amount }`), because the same words are in the text above it.
 

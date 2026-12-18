@@ -1,6 +1,6 @@
 # Opens the app as it is on a new phone, and signs in through the screens as someone new, who has
 # an empty budget. Every flow starts here. The email is left in `output.email`.
-appId: dev.budgetguy.app
+appId: dev.budgetguy.app.e2e
 ---
 - evalScript: ${output.email = 'iphone-' + Date.now() + '-' + Math.floor(Math.random() * 100000) + '@example.test'}
 - launchApp:
