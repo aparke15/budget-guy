@@ -1,6 +1,6 @@
 import { Button, Field, Input, Txt, useTheme } from '@kit/ui-native'
 import { useState, useSyncExternalStore } from 'react'
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native'
+import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native'
 import { APP_NAME } from '../name.ts'
 import { auth } from '../supabase.ts'
 
@@ -8,7 +8,8 @@ import { auth } from '../supabase.ts'
 export default function SignIn() {
   const { colors } = useTheme()
   const state = useSyncExternalStore(auth!.subscribe, auth!.getState)
-  const [email, setEmail] = useState('')
+  // Changes held for someone wait for that person, so the form starts with them.
+  const [email, setEmail] = useState(() => (state.status === 'signedOut' ? (state.held?.email ?? '') : ''))
   const [code, setCode] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -34,6 +35,13 @@ export default function SignIn() {
     )
   const verify = () => run(() => auth!.verifyCode(sentTo ?? '', code))
   const held = state.status === 'signedOut' ? state.held : undefined
+  const one = held?.count === 1
+  const heldChanges = one ? '1 change' : `${held?.count} changes`
+  const discard = () =>
+    Alert.alert(`discard ${heldChanges}?`, `${one ? 'it was' : 'they were'} made on this phone and never reached the server. this can't be undone.`, [
+      { text: 'keep', style: 'cancel' },
+      { text: 'discard', style: 'destructive', onPress: () => void run(() => auth!.discardHeld()) },
+    ])
   const notice = state.status === 'signedOut' ? state.notice : undefined
 
   return (
@@ -46,10 +54,11 @@ export default function SignIn() {
         {held && (
           <View style={[styles.box, { borderColor: colors.line, backgroundColor: colors.panel }]}>
             <Txt>
-              {held.count === 1 ? '1 change' : `${held.count} changes`} from {held.email ?? 'the last person signed in'} never reached the server. sign
-              in as them to send {held.count === 1 ? 'it' : 'them'}.
+              you were signed out with {heldChanges} on this phone that {one ? "hasn't" : "haven't"} been saved yet. sign in as{' '}
+              <Txt size="strong">{held.email ?? 'the same account'}</Txt> to keep {one ? 'it' : 'them'}. signing in as anyone else discards{' '}
+              {one ? 'it' : 'them'}.
             </Txt>
-            <Button variant="danger" size="sm" label={held.count === 1 ? 'give it up' : 'give them up'} disabled={busy} onPress={() => void run(() => auth!.discardHeld())} />
+            <Button variant="danger" size="sm" label={one ? 'discard it' : 'discard them'} disabled={busy} onPress={discard} />
           </View>
         )}
         {notice && !held && <Txt tone="dim">{notice}</Txt>}

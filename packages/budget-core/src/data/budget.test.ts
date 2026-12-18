@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
 import type { PGlite } from '@kit/testing'
+import { onlineManager, QueryObserver } from '@tanstack/react-query'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openBudget, type Budget } from './budget.ts'
 import { saveAccount, saveCategory, saveTransaction, setPlan, toTransaction } from './commands.ts'
@@ -290,6 +291,24 @@ describe('signing out', () => {
     expect(theirs.outbox.state.entries).toEqual([])
     expect(budget.outbox.state.entries.length).toBeGreaterThan(0)
   })
+})
+
+it('reads what waited for a connection once there is one, where reads wait', async () => {
+  const phone = await openBudget({ userId, server, platform: { ...webPlatform, pausesReads: true } })
+  opened.push(phone)
+  onlineManager.setOnline(false)
+  try {
+    const read = vi.fn(async () => 'read')
+    const observer = new QueryObserver(phone.queries, { queryKey: ['anything'], queryFn: read })
+    const stop = observer.subscribe(() => undefined)
+    expect(observer.getCurrentResult().isPaused).toBe(true)
+    onlineManager.setOnline(true)
+    await until(() => observer.getCurrentResult().data === 'read')
+    expect(read).toHaveBeenCalledTimes(1)
+    stop()
+  } finally {
+    onlineManager.setOnline(true)
+  }
 })
 
 it('opens a new connection when the device dropped the old one', async () => {

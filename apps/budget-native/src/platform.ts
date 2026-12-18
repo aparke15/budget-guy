@@ -13,13 +13,12 @@ import { AppState } from 'react-native'
 
 /** The database files there are, by name. Written before a file is made and after it's deleted, so it never misses one. */
 const FILES_KEY = 'budget-database-files'
+// It throws when it can't be read. A list that came back empty then would let signing out leave
+// someone's budget on the phone, so nothing opens and nothing is called cleared until it can be.
 const known = (): string[] => {
-  try {
-    const names: unknown = JSON.parse(Storage.getItemSync(FILES_KEY) ?? '[]')
-    return Array.isArray(names) ? names.filter((name) => typeof name === 'string') : []
-  } catch {
-    return []
-  }
+  const names: unknown = JSON.parse(Storage.getItemSync(FILES_KEY) ?? '[]')
+  if (!Array.isArray(names)) throw new Error("the list of database files can't be read.")
+  return names.filter((name) => typeof name === 'string')
 }
 
 const files: Files = {
@@ -62,6 +61,8 @@ NetInfo.addEventListener(({ isConnected }) => {
 })
 
 export const nativePlatform: Platform = {
+  // See the end of this file.
+  pausesReads: true,
   storage: sqliteStorage(files),
   connectivity: {
     isOnline: () => online,

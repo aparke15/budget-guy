@@ -26,7 +26,7 @@ export interface Budget {
 export async function openBudget({
   userId,
   server,
-  platform: { storage, connectivity, lifecycle },
+  platform: { storage, connectivity, lifecycle, pausesReads = false },
   onCleared = () => undefined,
 }: {
   userId: string
@@ -58,12 +58,16 @@ export async function openBudget({
     onCleared: cleared,
   })
 
+  // Without this, a read that waited for a connection would never be told that there is one.
+  if (pausesReads) queries.mount()
+
   let closed = false
   let stopWatching = () => undefined as void
   function close(): void {
     if (closed) return
     closed = true
     stopWatching()
+    if (pausesReads) queries.unmount()
     outbox.close()
     device.close()
     queries.clear()

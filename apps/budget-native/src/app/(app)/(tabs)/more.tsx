@@ -27,11 +27,14 @@ export default function More() {
   async function signOut() {
     if (leaving) return
     // Signing out clears the phone, and what never reached the server goes with it.
-    const unsaved = await auth!.unsavedChanges().catch(() => 0)
+    // Not knowing isn't the same as none: it's said, and the person decides.
+    const unsaved = await auth!.unsavedChanges().catch(() => null)
     if (unsaved === 0) return leave()
     Alert.alert(
-      `${changes(unsaved)} will be lost`,
-      `${unsaved === 1 ? "it hasn't" : "they haven't"} reached the server yet, and signing out clears this phone.`,
+      unsaved === null ? 'changes may be lost' : `${changes(unsaved)} will be lost`,
+      unsaved === null
+        ? "the phone couldn't say whether everything has reached the server. signing out clears this phone, and anything that hasn't goes with it."
+        : `${unsaved === 1 ? "it hasn't" : "they haven't"} reached the server yet, and signing out clears this phone.`,
       [
         { text: 'stay signed in', style: 'cancel' },
         { text: 'sign out anyway', style: 'destructive', onPress: () => void leave() },

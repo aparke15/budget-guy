@@ -40,6 +40,15 @@ it('says what was written or removed at once, and passes it on', async () => {
   await vi.waitFor(() => expect(kept.kept.has('session')).toBe(false))
 })
 
+it('removes for good even when the keychain never gets to deleting', () => {
+  const kept = keeper({ session: 'ann' })
+  kept.remove = vi.fn(() => Promise.reject(new Error('not now')))
+  mirroredStore(kept).removeItem('session')
+  // The app starts again, and reads what the keychain has.
+  expect(kept.kept.get('session')).toBe('')
+  expect(mirroredStore(kept).getItem('session')).toBeNull()
+})
+
 it('keeps going when the keychain refuses, and asks it again later', () => {
   const kept = keeper({ session: 'ann' })
   const store = mirroredStore(kept)
