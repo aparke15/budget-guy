@@ -27,6 +27,7 @@ import { ChangesStatus } from '../../../changes.tsx'
 import { ComingUp } from '../../../coming-up.tsx'
 import { EntryRow } from '../../../entry-row.tsx'
 import { Freshness } from '../../../freshness.tsx'
+import { useOpenSheet } from '../../../sheets.ts'
 import { useRefresh } from '../../../use-refresh.ts'
 
 /** How many of the latest transactions there are to look through. The rest are in their accounts. */
@@ -58,7 +59,8 @@ export default function Dashboard() {
       <Freshness reads={[accounts, balances, projections, pending, latest, categories, plan, actuals]} />
       <ChangesStatus />
       <BackupWarning />
-      {accounts.data && inUse.length === 0 && <Txt tone="dim">start with the accounts you use day to day, and what&apos;s in them now. adding accounts comes to this app next; for now, add them in the web app.</Txt>}
+      {accounts.data && inUse.length === 0 && <Txt tone="dim">start with the accounts you use day to day, and what&apos;s in them now.</Txt>}
+      {accounts.data && inUse.length === 0 && <Button variant="primary" label="go to accounts" onPress={() => router.navigate('/accounts')} />}
       {inUse.length > 0 && balances.data && <Totals accounts={inUse} balances={balances.data} projections={projections.data} />}
       <ComingUp pending={expected.filter(({ occurrence_date }) => occurrence_date < today)} later={[]} />
       {inUse.length > 0 && (
@@ -196,6 +198,7 @@ function Month({ name, rows, outdated, onOpen }: { name: string; rows: PlanRow[]
 /** The latest transactions of every account. */
 function Recent({ transactions, today }: { transactions: Shown<Transaction>[]; today: string }) {
   const names = useNames()
+  const open = useOpenSheet()
   return (
     <FirstFew title="recent">
       {transactions.map((transaction) => {
@@ -208,6 +211,7 @@ function Recent({ transactions, today }: { transactions: Shown<Transaction>[]; t
             cents={centsOf(transaction, undefined)}
             isMove={transaction.kind === 'transfer'}
             waiting={transaction.waiting}
+            onOpen={() => open({ sheet: 'transaction', transaction })}
           />
         )
       })}

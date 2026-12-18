@@ -3,8 +3,8 @@ import DateTimePicker from '@react-native-community/datetimepicker'
 import { StyleSheet, View } from 'react-native'
 import { dateOf, dayOf } from './day.ts'
 
-/** Picks a day, with iOS' own calendar. */
-export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (day: string) => void }) {
+/** Picks a day, with iOS' own calendar. `max` is the last day that can be picked. */
+export function DateField({ label, value, max, onChange }: { label: string; value: string; max?: string; onChange: (day: string) => void }) {
   const { colors, scheme } = useTheme()
   return (
     <View style={styles.box}>
@@ -13,6 +13,7 @@ export function DateField({ label, value, onChange }: { label: string; value: st
         mode="date"
         display="compact"
         value={dateOf(value)}
+        {...(max !== undefined && { maximumDate: dateOf(max) })}
         onChange={(_, date) => date && onChange(dayOf(date))}
         themeVariant={scheme}
         accentColor={colors.accent}
