@@ -1,9 +1,10 @@
 import { Button, Card, Screen, showToast, Txt } from '@kit/ui-native'
 import { useState, useSyncExternalStore } from 'react'
+import { useRouter } from 'expo-router'
 import { Alert } from 'react-native'
-import { useRefresh } from '../../../use-refresh.ts'
-import { Changes } from '../../../changes.tsx'
-import { auth } from '../../../supabase.ts'
+import { useRefresh } from '../../../../use-refresh.ts'
+import { Changes } from '../../../../changes.tsx'
+import { auth } from '../../../../supabase.ts'
 
 const changes = (count: number) => (count === 1 ? '1 change' : `${count} changes`)
 
@@ -11,6 +12,7 @@ const changes = (count: number) => (count === 1 ? '1 change' : `${count} changes
 export default function More() {
   const state = useSyncExternalStore(auth!.subscribe, auth!.getState)
   const [leaving, setLeaving] = useState(false)
+  const router = useRouter()
 
   async function leave() {
     setLeaving(true)
@@ -42,6 +44,7 @@ export default function More() {
 
   return (
     <Screen title="more" refresh={useRefresh()}>
+      <Button label="recurring transactions" onPress={() => router.push('/more/recurring')} />
       <Changes />
       <Card heading="signed in as">
         <Txt>{state.status === 'signedIn' ? (state.session.email ?? 'someone with no email') : ''}</Txt>

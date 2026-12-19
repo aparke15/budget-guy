@@ -14,11 +14,12 @@ export default function AccountsStack() {
         headerStyle: { backgroundColor: colors.base },
         headerShadowVisible: false,
         headerTintColor: colors.ink,
-        headerBackTitle: 'accounts',
       }}
     >
-      <Stack.Screen name="index" options={{ headerShown: false }} />
+      {/* The title is what the back button on the next screen says. */}
+      <Stack.Screen name="index" options={{ headerShown: false, title: 'accounts' }} />
       <Stack.Screen name="[accountId]" options={{ title: '' }} />
+      <Stack.Screen name="recurring/[accountId]" options={{ title: 'recurring transactions' }} />
     </Stack>
   )
 }

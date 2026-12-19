@@ -1,6 +1,6 @@
 import { centsOf, describe } from '@kit/budget-core/accounts/describe'
 import { occurrenceKey } from '@kit/budget-core/data/commands'
-import { useLedger, useNames } from '@kit/budget-core/data/hooks'
+import { useLedger, useNames, useRules } from '@kit/budget-core/data/hooks'
 import type { Shown } from '@kit/budget-core/data/overlay'
 import type { Occurrence, Transaction } from '@kit/budget-core/data/rows'
 import { formatDate, todayIn } from '@kit/budget-core/dates'
@@ -17,8 +17,7 @@ interface Item {
   cents: number
   isMove: boolean
   waiting?: boolean | undefined
-  /** Opens it, if there's something to open it with yet. */
-  open?: (() => void) | undefined
+  open: () => void
 }
 
 /**
@@ -28,6 +27,7 @@ interface Item {
  */
 export function ComingUp({ accountId, pending, later }: { accountId?: string; pending: Occurrence[]; later: Shown<Transaction>[] }) {
   const names = useNames()
+  const { data: rules } = useRules()
   const today = todayIn(useLedger().time_zone)
   const open = useOpenSheet()
   const isMove = ({ kind }: Occurrence | Transaction) => accountId === undefined && kind === 'transfer'
@@ -41,6 +41,7 @@ export function ComingUp({ accountId, pending, later }: { accountId?: string; pe
       about: [about, occurrence.posting === 'auto' && 'added by itself'].filter(Boolean).join(' · '),
       cents,
       isMove: isMove(occurrence),
+      open: () => open({ sheet: 'occurrence', occurrence, rule: rules?.find(({ id }) => id === occurrence.rule_id) }),
     }
   })
   const entered = later.map((transaction): Item => {
