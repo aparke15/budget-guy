@@ -49,6 +49,8 @@ export function Select({
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityValue={{ text: picked?.label ?? placeholder }}
+        // As for `Input`: the label is in the text above it too.
+        testID={label}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.control, { backgroundColor: pressed ? colors.pressed : colors.base, borderColor: invalid ? colors.bad : colors.line }]}
       >

@@ -1,0 +1,32 @@
+# A category, an amount planned for it this month, and a theme.
+appId: dev.budgetguy.app.e2e
+env:
+  FAKE: http://127.0.0.1:54331
+---
+- runFlow: steps/sign-in.yaml
+
+- tapOn: more
+- tapOn: categories
+- tapOn: add category
+- tapOn:
+    id: name
+- inputText: groceries
+- scroll
+- tapOn: save
+- extendedWaitUntil:
+    visible: .*groceries.*
+    timeout: 15000
+
+- tapOn: plan
+- tapOn: .*groceries.*
+# The whole month's plan opens, on the category that was tapped.
+- extendedWaitUntil:
+    visible: left to plan.*
+    timeout: 10000
+- tapOn:
+    id: groceries
+- inputText: '400'
+- tapOn: save
+- extendedWaitUntil:
+    visible: .*of \$400\.00.*
+    timeout: 15000
