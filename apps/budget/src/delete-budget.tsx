@@ -7,8 +7,9 @@ import { Trouble } from '@kit/budget-core/data/server'
 
 const CONFIRM_WORD = 'delete'
 
+// No answer isn't a no: the server may have deleted it and the answer got lost on the way back.
 const WHY_NOT = {
-  unreachable: "the server can't be reached. try again once there's a connection.",
+  unreachable: "your budget may not be deleted. the server didn't answer, so this device can't tell. try again once there's a connection: trying again is safe.",
   'signed-out': 'sign in again first.',
   broken: "that didn't work. try again.",
 }
