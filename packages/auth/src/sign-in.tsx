@@ -1,6 +1,6 @@
 import { Button, Field, Sheet } from '@kit/ui'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { Auth, Held } from '@kit/auth-core'
+import { BAD_EMAIL, looksLikeEmail, type Auth, type Held } from '@kit/auth-core'
 import { popUpCanWork } from './google-support.ts'
 import { GoogleButton, GoogleLogo } from './google.tsx'
 import type { Result } from '@kit/auth-core'
@@ -19,7 +19,6 @@ export interface SignInOptions {
   privacyHref?: string | undefined
 }
 
-const looksLikeEmail = (text: string) => /^\S+@\S+\.\S+$/.test(text.trim())
 const changes = (count: number) => (count === 1 ? '1 change' : `${count} changes`)
 
 /** The whole app while nobody is signed in. Signing in and making an account are the same step. */
@@ -83,7 +82,7 @@ export function SignInScreen({
 
   const submitEmail = (event: FormEvent) => {
     event.preventDefault()
-    if (!looksLikeEmail(email)) return setProblem({ at: 'email', message: "that email address doesn't look right." })
+    if (!looksLikeEmail(email)) return setProblem({ at: 'email', message: BAD_EMAIL })
     void sendCode()
   }
 
@@ -268,6 +267,9 @@ function HeldChanges({ auth, held }: { auth: Auth; held: Held }) {
   const [problem, setProblem] = useState<string>()
   const who = held.email ?? 'the same account'
   const one = held.count === 1
+  // When they couldn't be counted, there may be some: it's said, and nothing is cleared unasked.
+  const what = held.count === null ? 'anything unsaved' : changes(held.count)
+  const it = held.count === null || one ? 'it' : 'them'
 
   async function discard() {
     setBusy(true)
@@ -279,26 +281,35 @@ function HeldChanges({ auth, held }: { auth: Auth; held: Held }) {
 
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-line bg-raised p-3 text-sm">
-      <p>
-        you were signed out with {changes(held.count)} on this device that {one ? "hasn't" : "haven't"} been saved yet.
-        sign in as <span className="font-semibold break-all">{who}</span> to keep {one ? 'it' : 'them'}. signing in as
-        anyone else discards {one ? 'it' : 'them'}.
-      </p>
+      {held.count === null ? (
+        <p>
+          you were signed out, and this device couldn&apos;t check whether everything you entered has been saved. sign
+          in as <span className="font-semibold break-all">{who}</span> to keep anything that hasn&apos;t. signing in as
+          anyone else discards it.
+        </p>
+      ) : (
+        <p>
+          you were signed out with {changes(held.count)} on this device that {one ? "hasn't" : "haven't"} been saved yet.
+          sign in as <span className="font-semibold break-all">{who}</span> to keep {it}. signing in as anyone else
+          discards {it}.
+        </p>
+      )}
       <Button size="sm" variant="danger" className="self-start" onClick={() => setAsking(true)}>
-        discard {one ? 'it' : 'them'}
+        {held.count === null ? 'discard anything unsaved' : `discard ${it}`}
       </Button>
       {asking && (
-        <Sheet title={`discard ${changes(held.count)}?`} onClose={() => setAsking(false)}>
+        <Sheet title={`discard ${what}?`} onClose={() => setAsking(false)}>
           <div className="flex flex-col gap-4">
             <p className="text-dim">
-              {one ? 'it was' : 'they were'} made on this device and never reached the server. this can't be undone.
+              {held.count === null ? 'anything made on this device that never reached the server goes.' : `${one ? 'it was' : 'they were'} made on this device and never reached the server.`}{' '}
+              this can&apos;t be undone.
             </p>
             {problem && <Notice>{problem}</Notice>}
             <Button variant="danger" disabled={busy} onClick={() => void discard()}>
-              discard {changes(held.count)}
+              discard {what}
             </Button>
             <Button data-autofocus disabled={busy} onClick={() => setAsking(false)}>
-              keep {one ? 'it' : 'them'}
+              keep {it}
             </Button>
           </div>
         </Sheet>

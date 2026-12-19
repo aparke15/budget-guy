@@ -1,5 +1,5 @@
 import { Button, showToast } from '@kit/ui'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useCommands, useLedger, useNames, usePending, useRules } from '@kit/budget-core/data/hooks'
 import type { Outcome } from '@kit/budget-core/data/outbox'
 import type { Account } from '@kit/budget-core/data/rows'
@@ -20,8 +20,10 @@ interface Props {
 export function ArchiveAccount({ account, busy, submit }: Props) {
   const { archiveAccount } = useCommands()
   const today = todayIn(useLedger().time_zone)
-  const rules = useRules().data?.filter((rule) => touches(rule, account.id) && nextOn(rule, addDays(today, 1)) !== null) ?? []
+  const { data: every } = useRules()
+  const rules = every?.filter((rule) => touches(rule, account.id) && nextOn(rule, addDays(today, 1)) !== null) ?? []
   const [asking, setAsking] = useState(false)
+  const why = useId()
   const isArchived = account.archived_at !== null
 
   const archive = async (ending: typeof rules) => {
@@ -32,6 +34,21 @@ export function ArchiveAccount({ account, busy, submit }: Props) {
     return outcome
   }
 
+  // Not knowing what still uses the account isn't the same as nothing using it: archiving then would
+  // leave recurring transactions running without having asked.
+  if (!isArchived && !every) {
+    return (
+      <div className="flex flex-col gap-2">
+        <Button disabled aria-describedby={why}>
+          archive this account
+        </Button>
+        <p id={why} className="text-sm text-dim">
+          this device hasn&apos;t loaded your recurring transactions yet, so the account can&apos;t be archived until it has. it will once there&apos;s a
+          connection.
+        </p>
+      </div>
+    )
+  }
   if (asking && rules.length > 0) {
     return <Question account={account} busy={busy} rules={rules} today={today} onArchive={(ending) => void submit(() => archive(ending))} onCancel={() => setAsking(false)} />
   }

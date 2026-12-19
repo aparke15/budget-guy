@@ -97,8 +97,10 @@ export function TransactionSheet({ transaction, accountId, onClose }: { transact
   const payeesId = useId()
   const at = (...path: (string | number)[]) => issueAt(issues, ...path)
   const lineFields = ['amount_cents', 'account_id', 'category_id', 'memo']
+  // A split that was started stays in the form while it's a transfer, out of sight, and says nothing then.
+  const parts = isTransfer ? null : values.parts
   // For a split, the account is asked for once, and every line would say that it's missing.
-  const shown = values.parts ? issues.filter((issue) => !(issue.path?.[2] === 'account_id' && issue.path[1] !== 0)) : issues
+  const shown = parts ? issues.filter((issue) => !(issue.path?.[2] === 'account_id' && issue.path[1] !== 0)) : issues
 
   return (
     <Sheet title={transaction ? TITLES[kind] : 'add transaction'} onClose={onClose}>
@@ -111,7 +113,7 @@ export function TransactionSheet({ transaction, accountId, onClose }: { transact
         }}
       >
         <Segmented label="which way the money went" value={values.side} options={SIDES_OF[kind]} onChange={pickSide} />
-        <Field label="amount" error={values.parts ? undefined : (at('lines', 0, 'amount_cents') ?? at('lines', 1, 'amount_cents'))}>
+        <Field label="amount" error={parts ? undefined : (at('lines', 0, 'amount_cents') ?? at('lines', 1, 'amount_cents'))}>
           {(control) => (
             <input
               {...control}
@@ -205,7 +207,7 @@ export function TransactionSheet({ transaction, accountId, onClose }: { transact
         <FormEnd
           busy={busy}
           issues={shown}
-          fields={['date', 'payee', 'memo', ...(values.parts ?? [0, 1]).flatMap((_, n) => lineFields.map((field) => `lines,${n},${field}`))]}
+          fields={['date', 'payee', 'memo', ...(parts ?? [0, 1]).flatMap((_, n) => lineFields.map((field) => `lines,${n},${field}`))]}
         />
         {transaction && (
           <Button variant="danger" disabled={busy} onClick={() => void submit(() => deleteTransaction(transaction))}>

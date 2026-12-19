@@ -18,7 +18,7 @@ test('deletes the budget in every tab and starts an empty one', async ({ page, c
   problems.expectSome()
   await person.trouble({ kind: 'lose-reply', path: '/rpc/delete_budget_data', times: 1 })
   await dialog.getByRole('button', { name: 'delete my budget' }).click()
-  await expect(dialog.getByText("the server can't be reached.")).toBeVisible()
+  await expect(dialog.getByText('your budget may not be deleted.')).toBeVisible()
   await dialog.getByRole('button', { name: 'delete my budget' }).click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'dashboard' })).toBeVisible()

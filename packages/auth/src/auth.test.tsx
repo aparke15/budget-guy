@@ -642,6 +642,12 @@ describe('being signed out by the server', () => {
     await onSignIn()
     expect(device.cleared).toBe(cleared)
     expect(localStorage.getItem('app-outbox')).toBe('some commands')
+    // Not knowing isn't the same as none, so whoever signs in next is told first.
+    expect(document.body.textContent).toContain(
+      `you were signed out, and this device couldn't check whether everything you entered has been saved. sign in as ${ANN} to keep anything that hasn't. signing in as anyone else discards it.`,
+    )
+    expect((screen.getByLabelText('email') as HTMLInputElement).value).toBe(ANN)
+    expect(screen.getByRole('button', { name: 'discard anything unsaved' })).toBeTruthy()
 
     // Still there for the same person.
     await signInWithCode(ANN)

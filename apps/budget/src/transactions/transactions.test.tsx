@@ -108,6 +108,19 @@ it('moves money between accounts', async () => {
   expect((await stored(savings))[0]?.slice(1).sort()).toEqual([-10_000, 10_000])
 })
 
+it('says what is wrong with a transfer that started as a split', async () => {
+  await openAccount()
+  await startAdding()
+  tap('split between categories')
+  tap('transfer')
+  tap('save')
+  // The split is out of sight, so what's wrong is said where the transfer can show it.
+  const amount = field('amount')
+  await waitFor(() => expect(amount.getAttribute('aria-invalid')).toBe('true'))
+  expect(document.getElementById(amount.getAttribute('aria-describedby')!)!.getAttribute('role')).toBe('alert')
+  expect(await stored(checking)).toEqual([])
+})
+
 it('never saves what the form stopped showing', async () => {
   await openAccount()
   await startAdding()

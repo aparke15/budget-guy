@@ -1,3 +1,4 @@
+import { BAD_EMAIL, looksLikeEmail } from '@kit/auth-core'
 import { Button, Field, Input, Txt, useTheme } from '@kit/ui-native'
 import { useState, useSyncExternalStore } from 'react'
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native'
@@ -25,23 +26,33 @@ export default function SignIn() {
     else setProblem(result.message)
   }
 
-  const sendCode = () =>
-    run(
+  const sendCode = () => {
+    // A slip, or a simulator that dropped what was typed, is said here and never sent.
+    if (!looksLikeEmail(email)) return setProblem(BAD_EMAIL)
+    return run(
       () => auth!.sendCode(email),
       () => {
         setSentTo(email.trim())
         setCode('')
       },
     )
+  }
   const verify = () => run(() => auth!.verifyCode(sentTo ?? '', code))
   const held = state.status === 'signedOut' ? state.held : undefined
+  // When they couldn't be counted, there may be some: it's said, and nothing is cleared unasked.
+  const isUnknown = held?.count === null
   const one = held?.count === 1
-  const heldChanges = one ? '1 change' : `${held?.count} changes`
+  const it = isUnknown || one ? 'it' : 'them'
+  const heldChanges = isUnknown ? 'anything unsaved' : one ? '1 change' : `${held?.count} changes`
   const discard = () =>
-    Alert.alert(`discard ${heldChanges}?`, `${one ? 'it was' : 'they were'} made on this phone and never reached the server. this can't be undone.`, [
-      { text: 'keep', style: 'cancel' },
-      { text: 'discard', style: 'destructive', onPress: () => void run(() => auth!.discardHeld()) },
-    ])
+    Alert.alert(
+      `discard ${heldChanges}?`,
+      `${isUnknown ? 'anything made on this phone that never reached the server goes.' : `${one ? 'it was' : 'they were'} made on this phone and never reached the server.`} this can't be undone.`,
+      [
+        { text: 'keep', style: 'cancel' },
+        { text: 'discard', style: 'destructive', onPress: () => void run(() => auth!.discardHeld()) },
+      ],
+    )
   const notice = state.status === 'signedOut' ? state.notice : undefined
 
   return (
@@ -53,12 +64,18 @@ export default function SignIn() {
 
         {held && (
           <View style={[styles.box, { borderColor: colors.line, backgroundColor: colors.panel }]}>
-            <Txt>
-              you were signed out with {heldChanges} on this phone that {one ? "hasn't" : "haven't"} been saved yet. sign in as{' '}
-              <Txt size="strong">{held.email ?? 'the same account'}</Txt> to keep {one ? 'it' : 'them'}. signing in as anyone else discards{' '}
-              {one ? 'it' : 'them'}.
-            </Txt>
-            <Button variant="danger" size="sm" label={one ? 'discard it' : 'discard them'} disabled={busy} onPress={discard} />
+            {isUnknown ? (
+              <Txt>
+                you were signed out, and this phone couldn&apos;t say whether everything has reached the server. sign in as{' '}
+                <Txt size="strong">{held.email ?? 'the same account'}</Txt> to keep anything that hasn&apos;t. signing in as anyone else discards it.
+              </Txt>
+            ) : (
+              <Txt>
+                you were signed out with {heldChanges} on this phone that {one ? "hasn't" : "haven't"} been saved yet. sign in as{' '}
+                <Txt size="strong">{held.email ?? 'the same account'}</Txt> to keep {it}. signing in as anyone else discards {it}.
+              </Txt>
+            )}
+            <Button variant="danger" size="sm" label={isUnknown ? 'discard anything unsaved' : `discard ${it}`} disabled={busy} onPress={discard} />
           </View>
         )}
         {notice && !held && <Txt tone="dim">{notice}</Txt>}

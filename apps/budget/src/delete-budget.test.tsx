@@ -84,13 +84,13 @@ it('can be changed your mind about', async () => {
   expect(server.ran).toEqual([])
 })
 
-it('deletes nothing without a connection, and says so', async () => {
+it("deletes nothing without a connection, and says it can't tell", async () => {
   await open('/more')
   const dialog = await sheet()
   server.fault = 'down'
   type(dialog, 'delete')
   confirm(dialog)
-  expect(await dialog.findByText("the server can't be reached. try again once there's a connection.")).toBeTruthy()
+  expect(await dialog.findByText("your budget may not be deleted. the server didn't answer, so this device can't tell. try again once there's a connection: trying again is safe.")).toBeTruthy()
   server.fault = null
   expect(await ledgerNow()).toBe(ledgerId)
   expect(await server.accounts(ledgerId)).toHaveLength(1)
@@ -102,7 +102,8 @@ it('can be sent again when the answer was lost, without deleting what came after
   server.fault = 'deaf'
   type(dialog, 'delete')
   confirm(dialog)
-  await dialog.findByText(/can't be reached/)
+  // It may have gone through, and the words say so.
+  await dialog.findByText(/^your budget may not be deleted\. .* trying again is safe\.$/)
   server.fault = null
   // Another device has already started on the new one.
   const next = await ledgerNow()
