@@ -13,7 +13,7 @@ const ANN = 'ann@example.test'
 const stops: (() => void)[] = []
 afterEach(() => stops.splice(0).forEach((stop) => stop()))
 
-function open(options: Partial<AuthOptions> & { store?: KeyValueStore; unsaved?: number } = {}) {
+function open(options: Partial<AuthOptions> & { store?: KeyValueStore; unsaved?: number | Error } = {}) {
   const server = fakeServer()
   const store = options.store ?? memoryStore()
   const key = sessionKey(FAKE_URL)
@@ -27,7 +27,10 @@ function open(options: Partial<AuthOptions> & { store?: KeyValueStore; unsaved?:
   })
   const device: DeviceData & { cleared: number } = {
     cleared: 0,
-    unsavedChanges: async () => options.unsaved ?? 0,
+    unsavedChanges: async () => {
+      if (options.unsaved instanceof Error) throw options.unsaved
+      return options.unsaved ?? 0
+    },
     clear: async () => void device.cleared++,
   }
   const reload = vi.fn()
@@ -118,6 +121,31 @@ it("keeps a signed-out person's unsaved changes for them", async () => {
 
   expect(await auth.discardHeld()).toEqual({ ok: true })
   expect(device.cleared).toBe(cleared + 1)
+})
+
+it("keeps the changes when it can't count them, and says it can't tell before someone else signs in", async () => {
+  let look = () => undefined as void
+  const { auth, store, device, server, status } = open({
+    unsaved: new Error('the database is blocked'),
+    watch: (heard) => {
+      look = heard
+      return () => undefined
+    },
+  })
+  await auth.sendCode(ANN)
+  await auth.verifyCode(ANN, server.code)
+  await vi.waitFor(() => expect(status()).toBe('signedIn'))
+  const cleared = device.cleared
+
+  // The session runs out while the device's storage can't be read.
+  store.removeItem(FAKE_SESSION_KEY)
+  look()
+  await vi.waitFor(() => expect(auth.getState()).toMatchObject({ status: 'signedOut', held: { email: ANN, count: null } }))
+  expect(device.cleared).toBe(cleared)
+
+  expect(await auth.discardHeld()).toEqual({ ok: true })
+  expect(device.cleared).toBe(cleared + 1)
+  expect(auth.getState()).toEqual({ status: 'signedOut' })
 })
 
 it("can't leave for google's page where there is nowhere to leave from", async () => {

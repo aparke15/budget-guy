@@ -13,8 +13,8 @@ export interface DeviceData {
 /** Someone the server signed out while this device still held changes of theirs. */
 export interface Held {
   email: string | undefined
-  /** How many changes are waiting. */
-  count: number
+  /** How many changes are waiting, or `null` when the device couldn't count them: there may be some. */
+  count: number | null
 }
 
 export type AuthState =
@@ -174,17 +174,20 @@ export function createAuth({
     }
     // The server ended the session, or it ran out. Changes that never reached the server stay,
     // for the same person to sign back in to. Nothing else does.
+    // Not knowing isn't the same as none: then there may be some, and the sign-in screen says so
+    // before anyone else signs in and clears them.
+    const count = await data()
+      .unsavedChanges()
+      .catch(() => null)
+    if (count !== 0) {
+      notice = undefined
+      return signedOut({ email: owner.email, count })
+    }
     try {
-      const count = await data().unsavedChanges()
-      if (count > 0) {
-        notice = undefined
-        return signedOut({ email: owner.email, count })
-      }
       await data().clear()
       mark.remove()
     } catch {
-      // It couldn't be cleared, or there's no telling whether that would lose something. It's still
-      // theirs, and still marked as theirs, so nobody else gets in until it has been cleared.
+      // It couldn't be cleared. It's still marked as theirs, so it's cleared before anyone else gets in.
     }
     notice ??= 'you were signed out. sign in again to carry on.'
     signedOut()
