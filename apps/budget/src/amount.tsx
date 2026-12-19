@@ -1,6 +1,6 @@
 import { cx } from '@kit/ui'
-import { useLedger } from './data/hooks.ts'
-import { formatCents } from './money.ts'
+import { useLedger } from '@kit/budget-core/data/hooks'
+import { formatCents } from '@kit/budget-core/money'
 
 /**
  * An amount of money in the ledger's currency. `change` is for money that moved: it gets a plus when

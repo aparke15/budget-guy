@@ -1,4 +1,4 @@
-import type { Supabase } from '@kit/auth'
+import type { Supabase } from '@kit/auth-core'
 import type { RecordTable } from './commands.ts'
 import type {
   Account,

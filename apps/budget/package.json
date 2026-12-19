@@ -14,11 +14,11 @@
   },
   "dependencies": {
     "@kit/auth": "workspace:*",
+    "@kit/budget-core": "workspace:*",
     "@kit/platform": "workspace:*",
     "@kit/theme": "workspace:*",
     "@kit/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.7",
-    "idb": "^8.0.4",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-router": "^8.5.4"

@@ -1,15 +1,15 @@
-import type { Supabase } from './supabase.ts'
+import type { Supabase } from '@kit/auth-core'
+import type { AccountType, Issue, Ledger } from '@kit/budget-core/data/rows'
 
 /*
  * The parts of `budget.dashboard()` this test app shows. The full shape is in supabase/README.md.
- * The real app will read through the shared data layer instead (apps/budget/src/data, once it's
- * moved into a package).
+ * The real app will read through the shared data layer instead (@kit/budget-core).
  */
 
 export interface DashboardAccount {
   id: string
   name: string
-  type: 'checking' | 'savings' | 'cash' | 'credit'
+  type: AccountType
   current_cents: number
   projected_cents: number
   low_cents: number
@@ -37,14 +37,6 @@ export interface Dashboard {
   accounts: DashboardAccount[]
   coming_up: { overdue: ComingItem[]; next: ComingItem[] }
 }
-
-export interface Ledger {
-  id: string
-  currency: string
-  time_zone: string
-}
-
-type Issue = { code: string; message: string }
 
 /** The person's ledger, made the first time, then its dashboard. */
 export async function loadDashboard(client: Supabase): Promise<{ ledger: Ledger; dashboard: Dashboard }> {

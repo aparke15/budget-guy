@@ -192,6 +192,18 @@ _Avoid_: revision, etag
 Said of an edit made from a version that is no longer the latest. It is refused.
 _Avoid_: conflict, outdated
 
+**Client**:
+An app a person uses their ledger through: the web app or the iPhone app. Both send the same commands.
+_Avoid_: frontend, platform
+
+**Outbox**:
+The commands a client has made that the server hasn't answered yet, kept on the device in the order they were made, and sent in that order.
+_Avoid_: queue, sync queue
+
+**Waiting**:
+Said of a command in the outbox that hasn't been answered. What it changes already shows, marked as waiting.
+_Avoid_: pending (that is an occurrence's word), unsynced, offline change
+
 **Export**:
 Every row of every ledger as one file, which can be restored into an empty database.
 _Avoid_: snapshot (the current app's synced copy), dump

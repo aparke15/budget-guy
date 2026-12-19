@@ -1,4 +1,4 @@
-import type { Server } from './data/server.ts'
+import type { Server } from './server.ts'
 
 /** For tests: a server that knows the person, and has nothing of theirs yet. */
 export const emptyServer = (): Server => ({

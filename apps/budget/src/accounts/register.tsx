@@ -1,16 +1,16 @@
 import { Button, cx } from '@kit/ui'
 import { useState } from 'react'
 import { Amount } from '../amount.tsx'
-import { useLedger, useNames, type Read } from '../data/hooks.ts'
-import type { ShownRegisterRow } from '../data/overlay.ts'
-import type { Transaction } from '../data/rows.ts'
-import { formatDate, todayIn } from '../dates.ts'
+import { useLedger, useNames, type Read } from '@kit/budget-core/data/hooks'
+import type { ShownRegisterRow } from '@kit/budget-core/data/overlay'
+import type { Transaction } from '@kit/budget-core/data/rows'
+import { formatDate, todayIn } from '@kit/budget-core/dates'
 import { Late } from '../freshness.tsx'
 import { Group } from '../list.tsx'
-import { formatCents } from '../money.ts'
+import { formatCents } from '@kit/budget-core/money'
 import { Empty } from '../screens/screen.tsx'
 import { TransactionSheet } from '../transactions/transaction-sheet.tsx'
-import { describe } from './describe.ts'
+import { describe } from '@kit/budget-core/accounts/describe'
 
 /**
  * An account's transactions up to today, newest first, under their dates. A tap opens one to edit.

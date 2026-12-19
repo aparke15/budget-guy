@@ -11,24 +11,13 @@ export interface Session {
   email: string | undefined
 }
 
-/**
- * The storage the session lives in, chosen the way supabase-js chooses it: localStorage if a write
- * to it works now, and memory if it's full or refused. The client and this package read the same
- * one, so they never disagree about who is signed in.
- */
-export function chooseStore(): KeyValueStore {
-  try {
-    const probe = `kit-auth-probe-${Math.random()}`
-    globalThis.localStorage.setItem(probe, probe)
-    globalThis.localStorage.removeItem(probe)
-    return globalThis.localStorage
-  } catch {
-    const memory = new Map<string, string>()
-    return {
-      getItem: (key) => memory.get(key) ?? null,
-      setItem: (key, value) => void memory.set(key, value),
-      removeItem: (key) => void memory.delete(key),
-    }
+/** A store that lasts as long as the app stays open, for where nothing better will take a write. */
+export function memoryStore(): KeyValueStore {
+  const memory = new Map<string, string>()
+  return {
+    getItem: (key) => memory.get(key) ?? null,
+    setItem: (key, value) => void memory.set(key, value),
+    removeItem: (key) => void memory.delete(key),
   }
 }
 

@@ -14,8 +14,11 @@ catalog:
   '@types/react': ^19.3.3
   '@types/react-dom': ^19.3.0
   jsdom: ^29.0.2
-  react: ^19.3.1
-  react-dom: ^19.3.1
+  # Exactly the React that the React Native in apps/budget-native is built for. The web apps use the
+  # same one, because the packages they share with it hold React code, and a page or an app with two
+  # copies of React doesn't work. Change it when React Native does.
+  react: 19.3.0
+  react-dom: 19.3.0
   # typescript-eslint supports TypeScript below 6.1, so not 7 yet.
   typescript: ~6.0.2
   vite: ^8.4.0

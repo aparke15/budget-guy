@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { emptyServer } from './empty-server.ts'
+import { emptyServer } from '@kit/budget-core/data/empty-server'
 import { openApp } from './screens/testing.tsx'
 
 afterEach(() => {

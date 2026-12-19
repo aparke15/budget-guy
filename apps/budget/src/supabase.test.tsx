@@ -3,7 +3,7 @@ import { FAKE_ANON_KEY, FAKE_URL } from '@kit/auth/testing'
 import { startTheme } from '@kit/theme'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { emptyServer } from './empty-server.ts'
+import { emptyServer } from '@kit/budget-core/data/empty-server'
 
 /* What a build's settings turn into. Each test loads the module afresh, as a new build would. */
 

@@ -1,14 +1,14 @@
 import { Field, Segmented, Sheet } from '@kit/ui'
 import { useState, type FormEvent } from 'react'
-import { useCommands, useLedger } from '../data/hooks.ts'
-import type { Outcome } from '../data/outbox.ts'
-import type { Account, AccountType, Issue } from '../data/rows.ts'
-import { todayIn } from '../dates.ts'
+import { useCommands, useLedger } from '@kit/budget-core/data/hooks'
+import type { Outcome } from '@kit/budget-core/data/outbox'
+import type { Account, AccountType, Issue } from '@kit/budget-core/data/rows'
+import { todayIn } from '@kit/budget-core/dates'
 import { FormEnd } from '../form-end.tsx'
-import { parseCents, typedCents } from '../money.ts'
+import { parseCents, typedCents } from '@kit/budget-core/money'
 import { issueAt, useSubmit } from '../submit.ts'
 import { ArchiveAccount } from './archive-account.tsx'
-import { ACCOUNT_TYPES, BALANCE_SIDES, type BalanceSide } from './types.ts'
+import { ACCOUNT_TYPES, BALANCE_SIDES, type BalanceSide } from '@kit/budget-core/accounts/types'
 
 const refused = (message: string, field: string): Outcome => ({ status: 'refused', issues: [{ code: 'invalid-input', message, path: [field] } satisfies Issue] })
 

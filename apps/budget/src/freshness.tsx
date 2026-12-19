@@ -1,5 +1,5 @@
-import type { Read } from './data/hooks.ts'
-import { formatTime } from './dates.ts'
+import type { Read } from '@kit/budget-core/data/hooks'
+import { formatTime } from '@kit/budget-core/dates'
 import { Empty } from './screens/screen.tsx'
 
 /** Says how old a screen is when it can't be brought up to date, or why there's nothing on it. */

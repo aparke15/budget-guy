@@ -14,9 +14,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@kit/ui": "workspace:*",
-    "@supabase/auth-js": "catalog:",
-    "@supabase/postgrest-js": "catalog:"
+    "@kit/auth-core": "workspace:*",
+    "@kit/ui": "workspace:*"
   },
   "peerDependencies": {
     "react": "catalog:",

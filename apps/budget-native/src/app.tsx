@@ -13,8 +13,9 @@ import {
   View,
 } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
-import { loadDashboard, type Dashboard, type Ledger } from './dashboard.ts'
-import { formatCents } from './money.ts'
+import type { Ledger } from '@kit/budget-core/data/rows'
+import { formatCents } from '@kit/budget-core/money'
+import { loadDashboard, type Dashboard } from './dashboard.ts'
 import { supabase } from './supabase.ts'
 import { useColors, type Colors } from './theme.ts'
 

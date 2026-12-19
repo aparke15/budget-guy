@@ -1,7 +1,7 @@
 import { Button, Field, Sheet } from '@kit/ui'
 import { useState, type FormEvent } from 'react'
 import { useSignedIn } from './signed-in.ts'
-import { LOGIN_NAME } from './name.ts'
+import { LOGIN_NAME } from '@kit/auth-core'
 
 const CONFIRM_WORD = 'delete'
 

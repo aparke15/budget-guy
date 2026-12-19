@@ -15,7 +15,7 @@ import {
   type Scheme,
   type ThemeChoice,
   type Tokens,
-} from './themes.ts'
+} from '@kit/palettes'
 
 type SwatchColors = Pick<Tokens, 'base' | 'panel' | 'ink' | 'accent'>
 

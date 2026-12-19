@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startTheme, type ThemeStore } from './apply.ts'
 import { ThemePicker } from './picker.tsx'
-import type { ThemeChoice } from './themes.ts'
+import type { ThemeChoice } from '@kit/palettes'
 
 let prefersLight: boolean
 let deviceChanged: (() => void) | undefined

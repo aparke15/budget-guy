@@ -1,5 +1,5 @@
-import { useLastBackup } from './data/hooks.ts'
-import { formatTime } from './dates.ts'
+import { useLastBackup } from '@kit/budget-core/data/hooks'
+import { formatTime } from '@kit/budget-core/dates'
 
 /** When everything was last backed up. */
 export function LastBackup() {

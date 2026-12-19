@@ -2,7 +2,7 @@ import { BottomNav, Toaster } from '@kit/ui'
 import { useState } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { ChangesStatus } from './changes.tsx'
-import { useOfflineCopies } from './data/hooks.ts'
+import { useOfflineCopies } from '@kit/budget-core/data/hooks'
 import { Icon, type IconName } from './icon.tsx'
 import { QuickAdd } from './quick-add.tsx'
 

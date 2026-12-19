@@ -10,8 +10,8 @@ import { looksRight } from './looks.ts'
  * whether each one's colors can be read.
  */
 
-// The themes are data in @kit/theme. Read here as data too, so a new theme is covered without an edit.
-const themes = JSON.parse(readFileSync(new URL('../../../packages/theme/src/themes.json', import.meta.url), 'utf8')) as { id: string }[]
+// The themes are data in @kit/palettes. Read here as data too, so a new theme is covered without an edit.
+const themes = JSON.parse(readFileSync(new URL('../../../packages/palettes/src/themes.json', import.meta.url), 'utf8')) as { id: string }[]
 
 type App = { open(path?: string): Promise<void>; goTo(name: string): Promise<void> }
 

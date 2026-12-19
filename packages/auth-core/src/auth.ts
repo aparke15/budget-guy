@@ -1,6 +1,5 @@
-import type { Supabase } from './client.ts'
+import type { Supabase } from './supabase.ts'
 import { explain, failed, ok, type Result } from './messages.ts'
-import { takeUnusedCode } from './redirect.ts'
 import { ownerMark, storedSession, type KeyValueStore, type Session } from './session-store.ts'
 
 /** What the app keeps on this device for the person signed in. */
@@ -62,12 +61,28 @@ export interface AuthOptions {
   sessionKey: string
   /** Something to say on the sign-in screen at once, such as why a sign-in link failed. */
   notice?: string
-  /** Where a sign-in link or Google's page comes back to. Defaults to this site. */
-  redirectTo?: string
-  /** Leaves the page for an address. */
-  navigate?: (url: string) => void
-  /** Starts the page again, dropping everything in memory. */
-  reload?: () => void
+  /** Where a sign-in link or Google's page comes back to. Without one, the project's own setting says. */
+  redirectTo?: string | undefined
+  /** Leaves for an address: Google's sign-in page. Without it, nobody can sign in that way. */
+  navigate?: ((url: string) => void) | undefined
+  /** Starts the app again, dropping everything in memory. */
+  reload: () => void
+  /**
+   * Runs a step while nothing else that shares the store runs one: another tab, in a browser, where
+   * two working out whose data is here would clear what the other had just fetched. Where nothing
+   * shares it, leave this out.
+   */
+  alone?: (<T>(name: string, step: () => Promise<T>) => Promise<T>) | undefined
+  /**
+   * Calls `look` whenever the stored session may have changed without the client saying so: the app
+   * came back to the front, or something else wrote to the store. Returns a function that stops it.
+   */
+  watch?: ((look: () => void) => () => void) | undefined
+  /**
+   * Takes a sign-in code that the client couldn't use out of wherever it arrived, and says whether
+   * there was one. Only where a sign-in link can open the app.
+   */
+  takeUnusedCode?: (() => boolean) | undefined
 }
 
 const BAD_EMAIL = "that email address doesn't look right."
@@ -92,9 +107,12 @@ export function createAuth({
   store,
   sessionKey,
   notice: firstNotice,
-  redirectTo = `${location.origin}/`,
-  navigate = (url) => location.assign(url),
-  reload = () => location.reload(),
+  redirectTo,
+  navigate,
+  reload,
+  alone = (_name, step) => step(),
+  watch = () => () => undefined,
+  takeUnusedCode = () => false,
 }: AuthOptions): Auth {
   const mark = ownerMark(store, `${sessionKey}-device-owner`)
   const stored = () => storedSession(store, sessionKey)
@@ -118,25 +136,10 @@ export function createAuth({
     return deviceData
   }
 
-  // One step at a time in this tab, and one tab at a time on the device: two tabs working out
-  // whose data is here would otherwise clear what the other had just fetched.
+  // One step at a time here, and one at a time among whatever else shares the store.
   let last: Promise<unknown> = Promise.resolve()
   function run<T>(step: () => Promise<T>): Promise<T> {
-    const locks = globalThis.navigator?.locks
-    const next = last.then(async () => {
-      if (!locks) return step()
-      let started = false
-      try {
-        return await locks.request(`${sessionKey}-device`, () => {
-          started = true
-          return step()
-        })
-      } catch (error) {
-        // The browser refused the lock itself, as some do in private windows. Go without it.
-        if (started) throw error
-        return step()
-      }
-    })
+    const next = last.then(() => alone(`${sessionKey}-device`, step))
     last = next.catch(() => undefined)
     return next
   }
@@ -230,15 +233,7 @@ export function createAuth({
       deviceData = device
       // The callback only asks for another look. supabase-js mustn't be called from inside it.
       const { data: sub } = client.auth.onAuthStateChange(() => void look())
-      // What supabase-js can't tell a tab: one that was frozen, or whose storage another tab changed.
-      const onStorage = (event: StorageEvent) => {
-        if (event.key === null || event.key.startsWith(sessionKey)) void look()
-      }
-      const onVisible = () => {
-        if (document.visibilityState === 'visible') void look()
-      }
-      globalThis.addEventListener?.('storage', onStorage)
-      globalThis.document?.addEventListener('visibilitychange', onVisible)
+      const stopWatching = watch(() => void look())
 
       void client.auth.initialize().then(({ error }) => {
         // A sign-in code still in the address is one the client couldn't use.
@@ -248,8 +243,7 @@ export function createAuth({
       })
       return () => {
         sub.subscription.unsubscribe()
-        globalThis.removeEventListener?.('storage', onStorage)
-        globalThis.document?.removeEventListener('visibilitychange', onVisible)
+        stopWatching()
       }
     },
 
@@ -259,7 +253,7 @@ export function createAuth({
         () =>
           client.auth.signInWithOtp({
             email: email.trim(),
-            options: { shouldCreateUser: true, emailRedirectTo: redirectTo, ...(captchaToken ? { captchaToken } : {}) },
+            options: { shouldCreateUser: true, ...(redirectTo ? { emailRedirectTo: redirectTo } : {}), ...(captchaToken ? { captchaToken } : {}) },
           }),
         { validation_failed: BAD_EMAIL, email_address_invalid: BAD_EMAIL },
       ),
@@ -276,9 +270,10 @@ export function createAuth({
 
     signInWithGoogleRedirect: () =>
       attempt("couldn't open google's sign-in page. try again.", async () => {
+        if (!navigate) return { error: new Error('there is nowhere to open a sign-in page from.') }
         const { data: oauth, error } = await client.auth.signInWithOAuth({
           provider: 'google',
-          options: { redirectTo, skipBrowserRedirect: true },
+          options: { ...(redirectTo ? { redirectTo } : {}), skipBrowserRedirect: true },
         })
         if (oauth?.url) navigate(oauth.url)
         return { error }
