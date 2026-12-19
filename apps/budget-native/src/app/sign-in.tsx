@@ -1,3 +1,4 @@
+import { BAD_EMAIL, looksLikeEmail } from '@kit/auth-core'
 import { Button, Field, Input, Txt, useTheme } from '@kit/ui-native'
 import { useState, useSyncExternalStore } from 'react'
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native'
@@ -25,14 +26,17 @@ export default function SignIn() {
     else setProblem(result.message)
   }
 
-  const sendCode = () =>
-    run(
+  const sendCode = () => {
+    // A slip, or a simulator that dropped what was typed, is said here and never sent.
+    if (!looksLikeEmail(email)) return setProblem(BAD_EMAIL)
+    return run(
       () => auth!.sendCode(email),
       () => {
         setSentTo(email.trim())
         setCode('')
       },
     )
+  }
   const verify = () => run(() => auth!.verifyCode(sentTo ?? '', code))
   const held = state.status === 'signedOut' ? state.held : undefined
   // When they couldn't be counted, there may be some: it's said, and nothing is cleared unasked.

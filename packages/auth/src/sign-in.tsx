@@ -1,6 +1,6 @@
 import { Button, Field, Sheet } from '@kit/ui'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { Auth, Held } from '@kit/auth-core'
+import { BAD_EMAIL, looksLikeEmail, type Auth, type Held } from '@kit/auth-core'
 import { popUpCanWork } from './google-support.ts'
 import { GoogleButton, GoogleLogo } from './google.tsx'
 import type { Result } from '@kit/auth-core'
@@ -19,7 +19,6 @@ export interface SignInOptions {
   privacyHref?: string | undefined
 }
 
-const looksLikeEmail = (text: string) => /^\S+@\S+\.\S+$/.test(text.trim())
 const changes = (count: number) => (count === 1 ? '1 change' : `${count} changes`)
 
 /** The whole app while nobody is signed in. Signing in and making an account are the same step. */
@@ -83,7 +82,7 @@ export function SignInScreen({
 
   const submitEmail = (event: FormEvent) => {
     event.preventDefault()
-    if (!looksLikeEmail(email)) return setProblem({ at: 'email', message: "that email address doesn't look right." })
+    if (!looksLikeEmail(email)) return setProblem({ at: 'email', message: BAD_EMAIL })
     void sendCode()
   }
 

@@ -1,4 +1,5 @@
 import type { Supabase } from './supabase.ts'
+import { BAD_EMAIL } from './email.ts'
 import { explain, failed, ok, type Result } from './messages.ts'
 import { ownerMark, storedSession, type KeyValueStore, type Session } from './session-store.ts'
 
@@ -85,7 +86,6 @@ export interface AuthOptions {
   takeUnusedCode?: (() => boolean) | undefined
 }
 
-const BAD_EMAIL = "that email address doesn't look right."
 const CLEAR_FAILED = "couldn't clear this device, so you're still signed in. try again."
 const NOT_STARTED = 'auth.start() has to be called first'
 const WRONG_BROWSER =
