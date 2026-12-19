@@ -115,8 +115,15 @@ it('skips one, undoes it, and brings one back later', async () => {
 
   fireEvent.click(screen.getByRole('link', { name: 'recurring transactions (1)' }))
   fireEvent.click(await screen.findByRole('button', { name: /^rent/ }))
+  type('amount', '950')
   fireEvent.click(await screen.findByText('skipped (1)'))
   tap('bring back today')
+  // The sheet stays open, with the amount that wasn't saved yet.
+  expect(await screen.findByText('rent, today is back.')).toBeTruthy()
+  await waitFor(() => expect(screen.queryByText('skipped (1)')).toBeNull())
+  expect(within(screen.getByRole('dialog')).getByLabelText<HTMLInputElement>('amount').value).toBe('950')
+  await until(async () => (await person.server.skips(person.ledgerId)).length === 0)
+  fireEvent.click(screen.getByTestId('sheet-backdrop'))
   await closed()
   fireEvent.click(screen.getByRole('link', { name: 'back to checking' }))
   await screen.findByRole('region', { name: 'coming up' })

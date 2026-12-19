@@ -163,7 +163,7 @@ export function RuleSheet({ rule, accountId = '', onClose }: { rule?: RecurringR
             ...['day_of_month', 'day_of_week'],
           ]}
         />
-        {rule && <Skipped rule={rule} today={today} busy={busy} submit={submit} />}
+        {rule && <Skipped rule={rule} today={today} busy={busy} />}
         {rule && <EndRule rule={rule} today={today} busy={busy} submit={submit} />}
       </form>
     </Sheet>
@@ -177,9 +177,14 @@ interface PartProps {
   submit: (send: () => Promise<Outcome>) => Promise<void>
 }
 
-/** The dates that were skipped, each with a way back. */
-function Skipped({ rule, today, busy, submit }: PartProps) {
+/**
+ * The dates that were skipped, each with a way back. Bringing one back is sent on its own, so the
+ * sheet stays open, with whatever else was changed in it and not yet saved.
+ */
+function Skipped({ rule, today, busy: formBusy }: Omit<PartProps, 'submit'>) {
   const { unskipOccurrence } = useCommands()
+  const { submit, busy: ownBusy, issues } = useSubmit(() => undefined)
+  const busy = formBusy || ownBusy
   const { data = [] } = useSkips()
   // A date it no longer falls on wouldn't come back.
   const skips = data.filter((skip) => skip.rule_id === rule.id && nextOn(rule, skip.occurrence_date) === skip.occurrence_date)
@@ -211,6 +216,13 @@ function Skipped({ rule, today, busy, submit }: PartProps) {
           )
         })}
       </ul>
+      {issues.length > 0 && (
+        <div role="alert" className="text-sm text-bad">
+          {issues.map((issue, i) => (
+            <p key={i}>{issue.message}</p>
+          ))}
+        </div>
+      )}
     </details>
   )
 }
