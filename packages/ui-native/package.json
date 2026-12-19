@@ -1,0 +1,30 @@
+{
+  "name": "@kit/ui-native",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kit/palettes": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-native": "*",
+    "react-native-safe-area-context": ">=5.4.0"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

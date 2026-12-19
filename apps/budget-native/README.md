@@ -1,8 +1,8 @@
-# budget guy for iPhone (test app)
+# budget guy for iPhone
 
-An Expo test app, not the real app yet. It signs in with an emailed code against the shared Supabase project and shows what `budget.dashboard()` says: net worth now and in 30 days, each account, and the next 14 days. Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
+The iPhone app, being built up screen by screen beside the web app. So far it's the shell: sign-in with an emailed code, the four tabs (dashboard, accounts, plan, more), the accounts with their balances, and signing out. The dashboard and plan tabs are placeholders. Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
 
-Its Supabase clients, money formatting and colors come from the packages the web app uses: `@kit/auth-core`, `@kit/budget-core` and `@kit/palettes`.
+It runs on the same data layer as the web app (`@kit/budget-core`): the same reads, kept on the phone so the app opens offline, and the same outbox for changes made without a connection. On a phone those are kept in SQLite (`packages/budget-core/src/sqlite`), one file per person. The session is kept in the keychain. Screens are in `src/app` (Expo Router), built from `@kit/ui-native`.
 
 iPhone only. Expo SDK 58, React Native 0.88, React 19.3.0.
 
@@ -20,16 +20,20 @@ iPhone only. Expo SDK 58, React Native 0.88, React 19.3.0.
    If the phone isn't on the same Wi-Fi as the computer, or Windows' firewall blocks port 8081, use `pnpm --filter @app/budget-native start --tunnel`.
 4. Scan the QR code with the iPhone's Camera app. It opens in Expo Go.
 
-Everything this app uses (expo-sqlite, safe areas, the URL polyfill) is in Expo Go, so it doesn't need a build.
+Everything this app uses (Expo Router, expo-sqlite, the keychain, the network's state) is in Expo Go, so it doesn't need a build.
 
 ## What to check on the phone
 
 - [ ] The email code arrives, and iOS offers it above the keyboard.
-- [ ] Signing in shows the dashboard, with the same numbers as the web app.
-- [ ] Pull to refresh works.
-- [ ] Force-quit and reopen: still signed in (the session is kept in SQLite).
-- [ ] Light and dark mode follow the phone (paper and midnight from `@kit/palettes`).
-- [ ] Amounts show with their sign (`-$4.50`): Hermes' `Intl` formats currency.
+- [ ] Signing in shows the four tabs, on iOS' own tab bar, with the right one lit.
+- [ ] The accounts tab lists the same accounts and balances as the web app, without the archived ones.
+- [ ] Pull to refresh works on each tab.
+- [ ] Force-quit and reopen: still signed in (the session is in the keychain), with no flash of the sign-in screen.
+- [ ] Airplane mode, force-quit and reopen: the accounts still show, from what the phone last read.
+- [ ] Sign out returns to the sign-in screen. Signing in again shows the accounts again.
+- [ ] Light and dark mode follow the phone (paper and midnight from `@kit/palettes`), tab bar included.
+- [ ] Nothing sits under the notch or the home bar, and the keyboard doesn't cover the sign-in button.
+- [ ] Amounts show with their sign (`-$4.50`).
 
 ## Install it from a Mac
 

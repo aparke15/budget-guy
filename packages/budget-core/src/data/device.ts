@@ -101,6 +101,12 @@ export interface Platform {
   storage: Storage
   connectivity: Connectivity
   lifecycle: Lifecycle
+  /**
+   * True where TanStack Query has been told about the device's connection and focus (its
+   * `onlineManager` and `focusManager`). Reads then wait for a connection instead of failing, and
+   * each budget's reads have to be listening for it to come back, and for the app to return.
+   */
+  pausesReads?: boolean
 }
 
 /** Whether a change still exists only on this device. */

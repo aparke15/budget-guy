@@ -5,5 +5,5 @@
   "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"] },
   "include": ["src"],
   // These are checked by tsconfig.test.json.
-  "exclude": ["src/**/*.test.ts", "src/data/testing.ts"]
+  "exclude": ["src/**/*.test.ts", "src/data/testing.ts", "src/sqlite/testing.ts"]
 }
