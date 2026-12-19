@@ -17,8 +17,8 @@ import type { Shown } from '@kit/budget-core/data/overlay'
 import type { Account, Balance, Projection, Transaction } from '@kit/budget-core/data/rows'
 import { formatDate, formatMonth, formatTime, monthOf, todayIn } from '@kit/budget-core/dates'
 import { formatCents } from '@kit/budget-core/money'
-import { describe as describeProgress, planRows, totals, type Amounts, type PlanRow } from '@kit/budget-core/plan/month'
-import { Button, FirstFew, Group, Late, Meter, Screen, Txt, useTheme } from '@kit/ui-native'
+import { planRows, totals, type PlanRow } from '@kit/budget-core/plan/month'
+import { Button, FirstFew, Group, Late, Screen, Txt, useTheme } from '@kit/ui-native'
 import { useRouter } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 import { AccountRow } from '../../../account-row.tsx'
@@ -27,6 +27,7 @@ import { ChangesStatus } from '../../../changes.tsx'
 import { ComingUp } from '../../../coming-up.tsx'
 import { EntryRow } from '../../../entry-row.tsx'
 import { Freshness } from '../../../freshness.tsx'
+import { Progress } from '../../../plan/progress.tsx'
 import { useOpenSheet } from '../../../sheets.ts'
 import { useRefresh } from '../../../use-refresh.ts'
 
@@ -148,31 +149,6 @@ function Totals({ accounts, balances, projections }: { accounts: Account[]; bala
   )
 }
 
-/** How an amount that was planned is going: what's left of it, a bar, and the figures. */
-function Progress({ name, note, ...amounts }: Amounts & { name: string; note?: string | false }) {
-  const { currency } = useLedger()
-  const { progress, rest, isOver } = describeProgress(amounts, currency, false)
-  return (
-    <View style={styles.progress}>
-      <View style={styles.progressHead}>
-        <Txt size="strong" style={styles.progressName}>
-          {name}
-        </Txt>
-        {rest !== '' && (
-          <Txt tone={isOver ? 'negative' : 'dim'} style={isOver && styles.bad}>
-            {rest}
-          </Txt>
-        )}
-      </View>
-      {amounts.planned > 0 && <Meter part={amounts.actual / amounts.planned} isOver={isOver} />}
-      <Txt size="small" tone="dim">
-        {progress}
-      </Txt>
-      {note && <Late>{note}</Late>}
-    </View>
-  )
-}
-
 /** How the month is going against its plan, and which categories went over it, the furthest first. */
 function Month({ name, rows, outdated, onOpen }: { name: string; rows: PlanRow[]; outdated: boolean; onOpen: () => void }) {
   const { spent, toSpend, earned, toEarn } = totals(rows)
@@ -189,7 +165,7 @@ function Month({ name, rows, outdated, onOpen }: { name: string; rows: PlanRow[]
   return (
     <FirstFew title={`plan for ${name}`}>
       {[...all, ...over].map(({ key, ...item }, i) => (
-        <Progress key={key} {...item} note={outdated && i === 0 && 'missing your latest changes'} />
+        <Progress key={key} {...item} note={outdated && i === 0 && 'missing your latest changes'} onPress={onOpen} />
       ))}
     </FirstFew>
   )
@@ -226,7 +202,4 @@ const styles = StyleSheet.create({
   figure: { flex: 1, gap: 2 },
   net: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
   bad: { fontWeight: '600' },
-  progress: { minHeight: 60, justifyContent: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10 },
-  progressHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12 },
-  progressName: { flexShrink: 1 },
 })
