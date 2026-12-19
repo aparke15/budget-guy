@@ -21,11 +21,14 @@ export function Screen({
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: colors.base }]}>
+    // With no navigation bar, the scroll view starts under the status bar. iOS only makes room for
+    // that itself in some places (a tab's own screen, but not one in a stack), so it isn't left to iOS.
+    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: colors.base }, title !== undefined && { paddingTop: insets.top }]}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.page, title !== undefined && { paddingTop: insets.top + 16 }, { paddingBottom: 32 }]}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.page, { paddingBottom: 32 }]}
         refreshControl={refresh && <RefreshControl refreshing={refresh.busy} onRefresh={refresh.run} tintColor={colors.dim} />}
       >
         {title !== undefined && (
