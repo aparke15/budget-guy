@@ -138,3 +138,20 @@ it('works offline, and sends all of it later', async () => {
   await until(isArchived)
   expect(await ends()).toEqual({ streaming: day(0) })
 })
+
+it("doesn't archive before it knows what still uses the account", async () => {
+  await weekly('streaming')
+  // Recurring transactions never arrive, and nothing is kept on the device.
+  person.server.rules = () => new Promise(() => undefined)
+  person.server.ran = []
+  await openApp(person, `/accounts/${visa}`)
+  fireEvent.click(await screen.findByRole('button', { name: 'edit' }))
+  const archive = await screen.findByRole('button', { name: 'archive this account' })
+  expect(archive.hasAttribute('disabled')).toBe(true)
+  expect(archive.getAttribute('aria-describedby')).toBeTruthy()
+  expect(document.getElementById(archive.getAttribute('aria-describedby')!)!.textContent).toMatch(/^this device hasn't loaded your recurring transactions yet/)
+  fireEvent.click(archive)
+  expect(screen.queryByRole('group', { name: 'archive visa?' })).toBeNull()
+  expect(person.server.ran).toEqual([])
+  expect(await isArchived()).toBe(false)
+})
