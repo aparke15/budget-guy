@@ -1,0 +1,27 @@
+import { useTheme } from '@kit/ui-native'
+import DateTimePicker from '@react-native-community/datetimepicker'
+import { StyleSheet, View } from 'react-native'
+import { dateOf, dayOf } from './day.ts'
+
+/** Picks a day, with iOS' own calendar. */
+export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (day: string) => void }) {
+  const { colors, scheme } = useTheme()
+  return (
+    <View style={styles.box}>
+      <DateTimePicker
+        accessibilityLabel={label}
+        mode="date"
+        display="compact"
+        value={dateOf(value)}
+        onChange={(_, date) => date && onChange(dayOf(date))}
+        themeVariant={scheme}
+        accentColor={colors.accent}
+      />
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  // The picker is as wide as its text, and sits where a field's text would start.
+  box: { minHeight: 50, flexDirection: 'row', alignItems: 'center' },
+})
