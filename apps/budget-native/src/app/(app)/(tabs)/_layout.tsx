@@ -1,5 +1,5 @@
 import { useTheme } from '@kit/ui-native'
-import { useRouter } from 'expo-router'
+import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router'
 import { NativeTabs } from 'expo-router/native-tabs'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -13,6 +13,9 @@ export default function Tabs() {
   const { colors } = useTheme()
   const router = useRouter()
   const { bottom } = useSafeAreaInsets()
+  // From an account's page, a new transaction starts on that account.
+  const { accountId } = useGlobalSearchParams<{ accountId?: string }>()
+  const onAccount = usePathname().startsWith('/accounts/') ? accountId : undefined
   return (
     <View style={styles.fill}>
       <NativeTabs tintColor={colors.accent}>
@@ -36,7 +39,7 @@ export default function Tabs() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="add transaction"
-        onPress={() => router.push('/add')}
+        onPress={() => router.push(onAccount ? { pathname: '/add', params: { accountId: onAccount } } : '/add')}
         style={({ pressed }) => [styles.add, { bottom: bottom + ADD_BUTTON_LIFT, backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 }]}
       >
         <Text style={[styles.plus, { color: colors['on-accent'] }]}>+</Text>
