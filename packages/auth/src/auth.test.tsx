@@ -144,7 +144,8 @@ describe('signing in with a code from an email', () => {
     press('email me a code')
 
     const code = await screen.findByLabelText('code from the email')
-    expect(document.activeElement).toBe(code)
+    // The cursor moves there a moment after the field appears, not in the same instant.
+    await waitFor(() => expect(document.activeElement).toBe(code))
     // What lets an iPhone offer the code straight from the email.
     expect(code.getAttribute('autocomplete')).toBe('one-time-code')
     expect(code.getAttribute('inputmode')).toBe('numeric')
