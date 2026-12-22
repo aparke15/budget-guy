@@ -3,7 +3,7 @@ import { useDeleteBudget, useLastBackup } from '@kit/budget-core/data/hooks'
 import { newId } from '@kit/budget-core/data/ids'
 import { Trouble } from '@kit/budget-core/data/server'
 import { formatTime } from '@kit/budget-core/dates'
-import { Button, Card, Group, Row, Screen, showToast, Txt } from '@kit/ui-native'
+import { Button, Card, Group, Row, Screen, showToast, Txt, useTheme } from '@kit/ui-native'
 import { useRouter } from 'expo-router'
 import { useState, useSyncExternalStore } from 'react'
 import { Alert, StyleSheet, View } from 'react-native'
@@ -21,6 +21,7 @@ export default function More() {
   // One at a time: signing out and deleting the login both end with this screen gone.
   const [leaving, setLeaving] = useState<'signOut' | 'delete'>()
   const router = useRouter()
+  const { colors } = useTheme()
 
   async function leave() {
     setLeaving('signOut')
@@ -93,6 +94,15 @@ export default function More() {
       <Card heading="signed in as">
         <Txt>{state.status === 'signedIn' ? (state.session.email ?? 'someone with no email') : ''}</Txt>
         <Button variant="danger" label="sign out" busy={leaving === 'signOut'} disabled={leaving === 'delete'} onPress={() => void signOut()} />
+      </Card>
+      {/* Last and set apart, because it's the one thing here that takes everything with it. */}
+      <Card heading="danger zone" style={{ borderWidth: 1, borderColor: colors['bad-line'] }}>
+        <View style={styles.about}>
+          <Txt size="strong">delete your {LOGIN_NAME}</Txt>
+          <Txt size="small" tone="dim">
+            this deletes your sign-in and everything kept under it, in this app and any other you sign in to the same way. it can&apos;t be undone.
+          </Txt>
+        </View>
         <Button variant="danger" label={`delete ${LOGIN_NAME}`} busy={leaving === 'delete'} disabled={leaving === 'signOut'} style={styles.start} onPress={askToDeleteLogin} />
       </Card>
     </Screen>
@@ -164,5 +174,6 @@ function DeleteBudget() {
 
 const styles = StyleSheet.create({
   section: { gap: 8 },
+  about: { gap: 4 },
   start: { alignSelf: 'flex-start' },
 })

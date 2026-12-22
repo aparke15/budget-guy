@@ -12,6 +12,7 @@ env:
     direction: DOWN
 # It can be in view and still under the tab bar. The end of the page is clear of it.
 - scroll
+- assertVisible: danger zone
 - tapOn: delete account
 # iOS' own box, with the cursor in its field.
 - extendedWaitUntil:
@@ -24,8 +25,7 @@ env:
     timeout: 10000
 - tapOn: OK
 
-# The page moves as the keyboard goes, and can leave the button under the tab bar.
-- scroll
+# The page is where it was before the keyboard opened, with the button clear of the tab bar.
 - tapOn: delete account
 - extendedWaitUntil:
     visible: delete your account\?
