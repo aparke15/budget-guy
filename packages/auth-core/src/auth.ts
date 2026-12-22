@@ -122,8 +122,9 @@ export function createAuth({
 
   // Known at once, with no request: a signed-in device opens straight into the app, offline too.
   const first = stored()
+  const firstOwner = mark.get()
   let state: AuthState =
-    first && mark.get()?.userId === first.userId ? { status: 'signedIn', session: first } : { status: 'loading' }
+    first && firstOwner?.userId === first.userId && !firstOwner.isDeleted ? { status: 'signedIn', session: first } : { status: 'loading' }
 
   const set = (next: AuthState) => {
     state = next
@@ -207,7 +208,11 @@ export function createAuth({
   const look = () =>
     run(async () => {
       const session = stored()
-      await (session ? enter(session) : left())
+      const owner = mark.get()
+      // The app closed after deleting a login and before its session went. It isn't a way back in.
+      const isDeleted = owner?.isDeleted && owner.userId === session?.userId
+      if (isDeleted) await forget()
+      await (session && !isDeleted ? enter(session) : left())
     }).catch(() => {
       // Clearing failed. The app stays closed, as it must until the device is known to be clean.
       if (state.status !== 'loading') return

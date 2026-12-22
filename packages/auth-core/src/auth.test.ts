@@ -189,6 +189,25 @@ it("clears what a deleted login left behind as soon as the device lets it, and n
   expect(again.store.getItem(`${FAKE_SESSION_KEY}-device-owner`)).toBeNull()
 })
 
+it("never opens the app for a deleted login whose session was still there when the app closed", async () => {
+  const first = open()
+  await first.auth.sendCode(ANN)
+  await first.auth.verifyCode(ANN, first.server.code)
+  await vi.waitFor(() => expect(first.status()).toBe('signedIn'))
+  // As it is when the device couldn't be cleared, and the app was closed right after.
+  const store = memoryStore()
+  store.setItem(FAKE_SESSION_KEY, first.store.getItem(FAKE_SESSION_KEY)!)
+  store.setItem(`${FAKE_SESSION_KEY}-device-owner`, JSON.stringify({ userId: 'user-1', isDeleted: true }))
+
+  const again = open({ store, unsaved: 2 })
+  again.server.offline = true
+  expect(again.status()).toBe('loading')
+  await vi.waitFor(() => expect(again.auth.getState()).toEqual({ status: 'signedOut' }))
+  expect(again.device.cleared).toBe(1)
+  expect(store.getItem(FAKE_SESSION_KEY)).toBeNull()
+  expect(store.getItem(`${FAKE_SESSION_KEY}-device-owner`)).toBeNull()
+})
+
 it("can't leave for google's page where there is nowhere to leave from", async () => {
   const { auth } = open()
   expect(await auth.signInWithGoogleRedirect()).toMatchObject({ ok: false })
