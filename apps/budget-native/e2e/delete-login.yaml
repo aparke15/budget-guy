@@ -10,7 +10,8 @@ env:
 - scrollUntilVisible:
     element: delete account
     direction: DOWN
-    centerElement: true
+# It can be in view and still under the tab bar. The end of the page is clear of it.
+- scroll
 - tapOn: delete account
 # iOS' own box, with the cursor in its field.
 - extendedWaitUntil:

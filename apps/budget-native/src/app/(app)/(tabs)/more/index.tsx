@@ -93,7 +93,7 @@ export default function More() {
       <Card heading="signed in as">
         <Txt>{state.status === 'signedIn' ? (state.session.email ?? 'someone with no email') : ''}</Txt>
         <Button variant="danger" label="sign out" busy={leaving === 'signOut'} disabled={leaving === 'delete'} onPress={() => void signOut()} />
-        <Button variant="danger" label={`delete ${LOGIN_NAME}`} busy={leaving === 'delete'} disabled={leaving === 'signOut'} onPress={askToDeleteLogin} />
+        <Button variant="danger" label={`delete ${LOGIN_NAME}`} busy={leaving === 'delete'} disabled={leaving === 'signOut'} style={styles.start} onPress={askToDeleteLogin} />
       </Card>
     </Screen>
   )
