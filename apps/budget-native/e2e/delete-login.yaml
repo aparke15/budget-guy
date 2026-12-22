@@ -24,6 +24,8 @@ env:
     timeout: 10000
 - tapOn: OK
 
+# The page moves as the keyboard goes, and can leave the button under the tab bar.
+- scroll
 - tapOn: delete account
 - extendedWaitUntil:
     visible: delete your account\?
