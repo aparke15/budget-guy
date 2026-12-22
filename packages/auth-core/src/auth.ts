@@ -167,7 +167,17 @@ export function createAuth({
 
   async function left() {
     const owner = mark.get()
-    if (!owner) {
+    if (owner?.isDeleted) {
+      // Their login is deleted and the device couldn't be cleared then. Nobody can come back for
+      // what's left, so it isn't held for them: clearing it is tried again on every look.
+      try {
+        await data().clear()
+        mark.remove()
+      } catch {
+        // Next time.
+      }
+    }
+    if (!owner || owner.isDeleted) {
       // Nobody's data is here: a new device, or another tab signed out and cleared it.
       if (state.status === 'signedIn') return startAgain()
       return signedOut()
@@ -315,11 +325,14 @@ export function createAuth({
         })
         if (!deleted.ok) return deleted
         set({ status: 'leaving' })
-        // The account is gone whatever happens here, and the next person in gets a cleared device.
-        await data()
-          .clear()
-          .catch(() => undefined)
-        mark.remove()
+        // The account is gone whatever happens here. What can't be cleared now is marked, so it's
+        // cleared later, and before anyone else gets in.
+        try {
+          await data().clear()
+          mark.remove()
+        } catch {
+          mark.set({ userId, email: undefined, isDeleted: true })
+        }
         await forget()
         notice = 'your account and everything in it has been deleted.'
         signedOut()

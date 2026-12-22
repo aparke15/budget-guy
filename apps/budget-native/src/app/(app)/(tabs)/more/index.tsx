@@ -1,3 +1,4 @@
+import { LOGIN_NAME } from '@kit/auth-core'
 import { useDeleteBudget, useLastBackup } from '@kit/budget-core/data/hooks'
 import { newId } from '@kit/budget-core/data/ids'
 import { Trouble } from '@kit/budget-core/data/server'
@@ -6,6 +7,7 @@ import { Button, Card, Group, Row, Screen, showToast, Txt } from '@kit/ui-native
 import { useRouter } from 'expo-router'
 import { useState, useSyncExternalStore } from 'react'
 import { Alert, StyleSheet, View } from 'react-native'
+import { askToDelete } from '../../../../ask-to-delete.ts'
 import { Changes } from '../../../../changes.tsx'
 import { auth } from '../../../../supabase.ts'
 import { ThemePicker } from '../../../../theme-picker.tsx'
@@ -16,18 +18,42 @@ const changes = (count: number) => (count === 1 ? '1 change' : `${count} changes
 /** Everything that isn't a tab of its own: categories, recurring transactions, the theme, the budget and who is signed in. */
 export default function More() {
   const state = useSyncExternalStore(auth!.subscribe, auth!.getState)
-  const [leaving, setLeaving] = useState(false)
+  // One at a time: signing out and deleting the login both end with this screen gone.
+  const [leaving, setLeaving] = useState<'signOut' | 'delete'>()
   const router = useRouter()
 
   async function leave() {
-    setLeaving(true)
+    setLeaving('signOut')
     const result = await auth!.signOut()
     // Signed out, this screen is gone. It's only still here if that didn't work.
     if (!result.ok) {
-      setLeaving(false)
+      setLeaving(undefined)
       showToast(result.message)
     }
   }
+
+  async function deleteLogin() {
+    setLeaving('delete')
+    const result = await auth!.deleteAccount()
+    // Deleted, the sign-in screen says so.
+    if (result.ok) return
+    setLeaving(undefined)
+    // No answer isn't a no: the server may have deleted it and the answer got lost on the way back.
+    Alert.alert(
+      `your ${LOGIN_NAME} may not be deleted`,
+      "the server didn't say that it was, so this phone can't tell. check your connection and try again: trying again is safe.",
+    )
+  }
+
+  // It asks what the web app asks (packages/auth/src/account.tsx).
+  const askToDeleteLogin = () =>
+    askToDelete({
+      title: `delete your ${LOGIN_NAME}?`,
+      message: `this deletes your ${LOGIN_NAME} and everything kept under it, for good: everything in this app, and everything in any other app you sign in to the same way. it can't be undone.`,
+      keep: `keep my ${LOGIN_NAME}`,
+      confirm: 'delete everything',
+      onConfirm: () => void deleteLogin(),
+    })
 
   async function signOut() {
     if (leaving) return
@@ -66,7 +92,8 @@ export default function More() {
       </Card>
       <Card heading="signed in as">
         <Txt>{state.status === 'signedIn' ? (state.session.email ?? 'someone with no email') : ''}</Txt>
-        <Button variant="danger" label="sign out" busy={leaving} onPress={() => void signOut()} />
+        <Button variant="danger" label="sign out" busy={leaving === 'signOut'} disabled={leaving === 'delete'} onPress={() => void signOut()} />
+        <Button variant="danger" label={`delete ${LOGIN_NAME}`} busy={leaving === 'delete'} disabled={leaving === 'signOut'} onPress={askToDeleteLogin} />
       </Card>
     </Screen>
   )
@@ -93,8 +120,6 @@ function LastBackup() {
   )
 }
 
-const CONFIRM_WORD = 'delete'
-
 // No answer isn't a no: the server may have deleted it and the answer got lost on the way back.
 const WHY_NOT = {
   unreachable: { title: 'your budget may not be deleted', message: "the server didn't answer, so this phone can't tell. try again once there's a connection: trying again is safe." },
@@ -112,8 +137,7 @@ function DeleteBudget() {
   const [commandId] = useState(newId)
   const [busy, setBusy] = useState(false)
 
-  async function go(typed: string | undefined) {
-    if (typed?.trim().toLowerCase() !== CONFIRM_WORD) return Alert.alert('nothing was deleted', `that wasn't the word "${CONFIRM_WORD}".`)
+  async function go() {
     setBusy(true)
     try {
       await deleteBudget(commandId)
@@ -127,15 +151,14 @@ function DeleteBudget() {
   }
 
   const ask = () =>
-    Alert.prompt(
-      'delete your budget?',
-      `this deletes your accounts, categories, transactions, plans and recurring transactions, for good, on every device. you stay signed in, with an empty budget.\n\ntype ${CONFIRM_WORD} to go ahead.`,
-      [
-        { text: 'keep my budget', style: 'cancel' },
-        { text: 'delete my budget', style: 'destructive', onPress: (typed) => void go(typed) },
-      ],
-      'plain-text',
-    )
+    askToDelete({
+      title: 'delete your budget?',
+      message:
+        'this deletes your accounts, categories, transactions, plans and recurring transactions, for good, on every device. you stay signed in, with an empty budget.',
+      keep: 'keep my budget',
+      confirm: 'delete my budget',
+      onConfirm: () => void go(),
+    })
   return <Button variant="danger" label="delete budget" busy={busy} style={styles.start} onPress={ask} />
 }
 
