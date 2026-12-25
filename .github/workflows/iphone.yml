@@ -3,6 +3,11 @@ name: iphone
 # Builds the iPhone app for a simulator and has Maestro use it, against the fake Supabase
 # (apps/budget-native/e2e). It needs a Mac, takes a while, and isn't a required check, so it only
 # runs when something the iPhone app is made of changes.
+#
+# Compiling the native part (React Native, Expo and their modules) takes most of the time, and it only
+# changes with the files in the cache's key below. So it's kept between runs, without the app's own
+# code, which every run puts in fresh (apps/budget-native/e2e/embed-js.sh). A pull request can read
+# what main kept but not what another pull request did, so main builds the native part when it changes.
 on:
   pull_request:
     paths:
@@ -12,6 +17,17 @@ on:
       - packages/palettes/**
       - packages/testing/**
       - packages/ui-native/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/iphone.yml
+  # The files in the cache's key. Nothing is tested here.
+  push:
+    branches: [main]
+    paths:
+      - apps/budget-native/app.config.ts
+      - apps/budget-native/app.json
+      - apps/budget-native/assets/**
+      - apps/budget-native/package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - .github/workflows/iphone.yml
@@ -27,6 +43,9 @@ permissions:
 env:
   PNPM_VERSION: 12.29.0
   SUPABASE_URL: http://127.0.0.1:54331
+  # A name and an id of its own. See app.config.ts.
+  E2E: 1
+  EXPO_NO_TELEMETRY: 1
 
 jobs:
   maestro:
@@ -44,39 +63,66 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # A release build, with the app's code inside it, so nothing has to serve it. It's for the
-      # simulator, which needs no Apple account. Xcode signs it for this Mac only, and it has to: an
-      # app that isn't signed at all is refused by the keychain, where the session is. The address of the fake Supabase
-      # is built in.
-      - name: build the app for the simulator
+      # A change of Xcode, which comes with the runner's image, needs a new build too.
+      - name: find out which Xcode this is
+        id: xcode
+        run: echo "version=$(xcodebuild -version | tr -cd '[:alnum:].')" >> "$GITHUB_OUTPUT"
+      - name: get the native part from an earlier run
+        id: native
+        uses: actions/cache/restore@v6
+        with:
+          path: apps/budget-native/native-build
+          key: iphone-native-${{ steps.xcode.outputs.version }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'apps/budget-native/package.json', 'apps/budget-native/app.json', 'apps/budget-native/app.config.ts', 'apps/budget-native/assets/**', '.github/workflows/iphone.yml') }}
+          # On main it only has to be there.
+          lookup-only: ${{ github.event_name == 'push' }}
+
+      # A release build, so nothing has to serve the app's code. It's for the simulator, which needs
+      # no Apple account. Xcode signs it for this Mac only, and it has to: an app that isn't signed at
+      # all is refused by the keychain, where the session is.
+      - name: build the native part for the simulator
+        if: ${{ steps.native.outputs.cache-hit != 'true' }}
         working-directory: apps/budget-native
-        env:
-          EXPO_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
-          EXPO_PUBLIC_SUPABASE_ANON_KEY: fake-anon-key
-          # A name and an id of its own. See app.config.ts.
-          E2E: 1
-          EXPO_NO_TELEMETRY: 1
         run: |
           pnpm exec expo prebuild --platform ios
           workspace=$(ls -d ios/*.xcworkspace)
           scheme=$(basename "$workspace" .xcworkspace)
           xcodebuild -quiet -workspace "$workspace" -scheme "$scheme" -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath ios/build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES
+            -derivedDataPath ios/build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES SKIP_BUNDLING=1
+          mkdir native-build
+          cp -R ios/build/Build/Products/Release-iphonesimulator/*.app native-build/
+      # Right after the build, so a run whose tests fail keeps it too.
+      - name: keep the native part
+        if: ${{ steps.native.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: apps/budget-native/native-build
+          key: ${{ steps.native.outputs.cache-primary-key }}
+
+      # The address of the fake Supabase is built in.
+      - name: put the app's code in
+        if: ${{ github.event_name != 'push' }}
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: fake-anon-key
+        run: bash apps/budget-native/e2e/embed-js.sh apps/budget-native/native-build
 
       - name: install Maestro
+        if: ${{ github.event_name != 'push' }}
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: start a simulator with the app on it
+        if: ${{ github.event_name != 'push' }}
         run: |
           device=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" apps/budget-native/ios/build/Build/Products/Release-iphonesimulator/*.app
+          xcrun simctl install "$device" apps/budget-native/native-build/*.app
 
       - name: run the tests
+        if: ${{ github.event_name != 'push' }}
         env:
           MAESTRO_CLI_NO_ANALYTICS: 1
           MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
