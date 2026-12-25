@@ -8,8 +8,12 @@
  * Nothing here needs a build step, so a script run with plain `node` can import it too.
  */
 import { PGlite, type Transaction } from '@electric-sql/pglite'
-import { readdirSync, readFileSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
+import manifest from '../package.json' with { type: 'json' }
 import { ROLE_LAYOUT, SUPABASE_STAND_IN } from './supabase-stand-in.ts'
 
 export type { PGlite, Transaction }
@@ -23,8 +27,28 @@ export type StartOptions = {
   before?: (pg: PGlite) => Promise<void>
 }
 
-/** A fresh database with every migration applied. The connection is left as the superuser. */
+/**
+ * A fresh database with every migration applied. The connection is left as the superuser.
+ *
+ * Starting Postgres from nothing and running every migration takes several times as long as opening
+ * a copy, and every test file asks for its own database. So the first one is kept as a file in the
+ * system's temporary folder, and the rest are copies of it.
+ */
 export async function startDatabase({ migrations = REPO_MIGRATIONS, before }: StartOptions = {}): Promise<PGlite> {
+  // What `before` does can't be told from the outside, so nothing is kept.
+  if (before) return build(migrations, before)
+  const file = join(SNAPSHOTS, `${snapshotKey(migrations)}.tar`)
+  if (!existsSync(file)) {
+    const pg = await build(migrations)
+    const snapshot = Buffer.from(await (await pg.dumpDataDir('none')).arrayBuffer())
+    await pg.close()
+    keep(file, snapshot)
+    return open(snapshot)
+  }
+  return open(readFileSync(file))
+}
+
+async function build(migrations: URL, before?: StartOptions['before']): Promise<PGlite> {
   const pg = new PGlite()
   for (const statement of ROLE_LAYOUT) await pg.exec(statement)
   await pg.exec(SUPABASE_STAND_IN)
@@ -33,12 +57,54 @@ export async function startDatabase({ migrations = REPO_MIGRATIONS, before }: St
   return pg
 }
 
-/** Applies every migration in the folder, as the role Supabase runs them with. */
-export async function migrate(pg: PGlite, migrations: URL = REPO_MIGRATIONS): Promise<void> {
-  const files = readdirSync(migrations)
+/** A copy. It connects as the superuser, which ROLE_LAYOUT renamed. */
+async function open(snapshot: Buffer<ArrayBuffer>): Promise<PGlite> {
+  return PGlite.create({ loadDataDir: new Blob([snapshot]), username: 'supabase_admin' })
+}
+
+const SNAPSHOTS = join(tmpdir(), 'kit-testing-databases')
+const WEEK = 7 * 86_400_000
+
+/** Changes with everything a snapshot is made from, so an old one is never used for new migrations. */
+function snapshotKey(migrations: URL): string {
+  const parts = [
+    // Count this up when build() starts doing something else.
+    'build 1',
+    manifest.dependencies['@electric-sql/pglite'],
+    // Postgres takes its time zone from the machine when it's first set up.
+    String(new Date().getTimezoneOffset()),
+    ...ROLE_LAYOUT,
+    SUPABASE_STAND_IN,
+    ...migrationFiles(migrations).flatMap((name) => [name, readFileSync(new URL(name, migrations), 'utf8')]),
+  ]
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 32)
+}
+
+/** Best effort: without the file, the next database is only slower to start. */
+function keep(file: string, snapshot: Buffer): void {
+  const unfinished = `${file}.${randomUUID()}`
+  try {
+    mkdirSync(SNAPSHOTS, { recursive: true })
+    // Under its own name first, because other test files may be doing the same or reading it.
+    writeFileSync(unfinished, snapshot)
+    renameSync(unfinished, file)
+    for (const name of readdirSync(SNAPSHOTS)) {
+      const old = join(SNAPSHOTS, name)
+      if (Date.now() - statSync(old).mtimeMs > WEEK) rmSync(old, { force: true })
+    }
+  } catch {
+    rmSync(unfinished, { force: true })
+  }
+}
+
+const migrationFiles = (folder: URL): string[] =>
+  readdirSync(folder)
     .filter((name) => name.endsWith('.sql'))
     .sort()
-  for (const file of files) {
+
+/** Applies every migration in the folder, as the role Supabase runs them with. */
+export async function migrate(pg: PGlite, migrations: URL = REPO_MIGRATIONS): Promise<void> {
+  for (const file of migrationFiles(migrations)) {
     try {
       await asOwner(pg, readFileSync(new URL(file, migrations), 'utf8'))
     } catch (error) {
