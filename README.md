@@ -68,7 +68,7 @@ pnpm --filter @app/budget e2e --ui                                   # watch a t
 
 WebKit also needs system libraries, which `playwright install-deps webkit` installs with the system's package manager. Without them, run Chromium here and leave WebKit to CI. A failed test leaves a trace and a screenshot in `apps/budget/test-results/`; from CI, they're in the run's `browser-test-results` artifact. Open a trace with `playwright show-trace`.
 
-The tests start two servers and stop them afterwards: the app on port 4183 and the fake Supabase on 4184. `E2E_PORT=5000` moves them to 5000 and 5001. A server that's already on those ports is used as it is, so stop a stale one before testing a new build.
+The tests start two servers and stop them afterwards: the app on port 4183 and the fake Supabase on 4184. `E2E_PORT=5000` moves them to 5000 and 5001. A server that's already on those ports is used as it is, so stop a stale one before testing a new build. At most six tests run at once; `--workers=2` leaves more of the machine to other work.
 
 ### Writing one
 
