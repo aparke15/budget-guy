@@ -49,6 +49,8 @@ catalogs:
 overrides:
   '@react-native/metro-config': 0.88.2
 
+packageExtensionsChecksum: sha256-BV2aRevB6maQNjbCgKJvxikaq7xBlVYhFkzelBjghSI=
+
 importers:
 
   .:
@@ -73,7 +75,7 @@ importers:
         version: 19.2.5(react@19.2.5)
       react-router-dom:
         specifier: ^7.14.1
-        version: 7.14.1(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 7.14.1(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       zod:
         specifier: ^4.3.6
         version: 4.3.6
@@ -252,7 +254,7 @@ importers:
         version: link:../../packages/ui-native
       '@react-native-community/datetimepicker':
         specifier: 9.2.1
-        version: 9.2.1(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
+        version: 9.2.1(@types/react@19.3.3)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       '@react-native-community/netinfo':
         specifier: 12.0.1
         version: 12.0.1(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
@@ -2353,11 +2355,14 @@ packages:
   '@react-native-community/datetimepicker@9.2.1':
     resolution: {integrity: sha512-P2dir8EcPYuS6g7N/E4jImugB99h2+e1kzNX6Ihg+2T2v5IZ5dB+4afLisG6rdua4YZ1mADYCZ2iqI34sPjIKA==}
     peerDependencies:
+      '@types/react': '*'
       expo: '>=52.0.0'
       react: '*'
       react-native: '*'
       react-native-windows: '*'
     peerDependenciesMeta:
+      '@types/react':
+        optional: true
       expo:
         optional: true
       react-native-windows:
@@ -4084,6 +4089,7 @@ packages:
       '@expo/ui': ^58.2.0
       '@react-native-masked-view/masked-view': ^0.3.2
       '@testing-library/react-native': '>= 14.0.0'
+      '@types/react': '*'
       expo: '*'
       expo-constants: ^58.0.16
       expo-linking: ^58.0.17
@@ -4104,6 +4110,8 @@ packages:
       '@react-native-masked-view/masked-view':
         optional: true
       '@testing-library/react-native':
+        optional: true
+      '@types/react':
         optional: true
       expo-symbols:
         optional: true
@@ -5434,16 +5442,23 @@ packages:
     resolution: {integrity: sha512-ZkrQuwwhGibjQLqH1eCdyiZyLWglPxzxdl5tgwgKEyCSGC76vmAjleGocRe3J/MLfzMUIKwaFJWpFVJhK3d2xA==}
     engines: {node: '>=20.0.0'}
     peerDependencies:
+      '@types/react': '*'
       react: '>=18'
       react-dom: '>=18'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   react-router@7.14.1:
     resolution: {integrity: sha512-5BCvFskyAAVumqhEKh/iPhLOIkfxcEUz8WqFIARCkMg8hZZzDYX9CtwxXA0e+qT8zAxmMC0x3Ckb9iMONwc5jg==}
     engines: {node: '>=20.0.0'}
     peerDependencies:
+      '@types/react': '*'
       react: '>=18'
       react-dom: '>=18'
     peerDependenciesMeta:
+      '@types/react':
+        optional: true
       react-dom:
         optional: true
 
@@ -8464,12 +8479,13 @@ snapshots:
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
 
-  '@react-native-community/datetimepicker@9.2.1(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
+  '@react-native-community/datetimepicker@9.2.1(@types/react@19.3.3)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
     dependencies:
       invariant: 2.2.4
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2)
     optionalDependencies:
+      '@types/react': 19.3.3
       expo: 58.1.4(@babel/core@7.29.0(supports-color@10.2.2))(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@6.0.3)
 
   '@react-native-community/netinfo@12.0.1(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)':
@@ -10282,12 +10298,12 @@ snapshots:
       sf-symbols-typescript: 2.2.0
       standard-navigation: 0.0.5
     optionalDependencies:
+      '@types/react': 19.3.3
       react-dom: 19.3.0(react@19.3.0)
       react-native-gesture-handler: 3.5.1(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       react-native-reanimated: 4.8.1(react-native-worklets@0.14.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       react-native-worklets: 0.14.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)
     transitivePeerDependencies:
-      - '@types/react'
       - '@types/react-dom'
 
   expo-secure-store@58.0.4(expo@58.1.4):
@@ -11796,18 +11812,21 @@ snapshots:
 
   react-refresh@0.14.2: {}
 
-  react-router-dom@7.14.1(react-dom@19.2.5(react@19.2.5))(react@19.2.5):
+  react-router-dom@7.14.1(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5):
     dependencies:
       react: 19.2.5
       react-dom: 19.2.5(react@19.2.5)
-      react-router: 7.14.1(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      react-router: 7.14.1(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+    optionalDependencies:
+      '@types/react': 19.2.14
 
-  react-router@7.14.1(react-dom@19.2.5(react@19.2.5))(react@19.2.5):
+  react-router@7.14.1(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5):
     dependencies:
       cookie: 1.1.1
       react: 19.2.5
       set-cookie-parser: 2.7.2
     optionalDependencies:
+      '@types/react': 19.2.14
       react-dom: 19.2.5(react@19.2.5)
 
   react-router@8.5.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
