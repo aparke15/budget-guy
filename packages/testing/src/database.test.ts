@@ -32,6 +32,27 @@ it('is on the Postgres version Supabase runs', async () => {
   expect((await pg.query('show server_version')).rows).toEqual([{ server_version: expect.stringMatching(/^17\./) }])
 })
 
+it('gives everyone a database of their own, and new migrations a new one', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'migrations-'))
+  const migrations = pathToFileURL(`${folder}/`)
+  writeFileSync(join(folder, '1_first.sql'), 'create table public.first (id int)')
+  const tables = async (db: PGlite) => (await db.query<{ name: string }>(`select tablename as name from pg_tables where schemaname = 'public' order by 1`)).rows.map((r) => r.name)
+
+  const made = await startDatabase({ migrations })
+  await made.exec('create table public.mine (id int)')
+  const copy = await startDatabase({ migrations })
+  expect(await tables(made)).toEqual(['first', 'mine'])
+  expect(await tables(copy)).toEqual(['first'])
+  expect(await asService(copy, whoAmI)).toEqual({ role: 'service_role', id: null })
+  expect((await copy.query(`select session_user::text as name, current_setting('is_superuser') as super`)).rows).toEqual([{ name: 'supabase_admin', super: 'on' }])
+
+  writeFileSync(join(folder, '2_second.sql'), 'create table public.second (id int)')
+  const newer = await startDatabase({ migrations })
+  expect(await tables(newer)).toEqual(['first', 'second'])
+  await Promise.all([made, copy, newer].map((db) => db.close()))
+  rmSync(folder, { recursive: true })
+})
+
 it('names the migration that failed', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'migrations-'))
   writeFileSync(join(folder, '1_fine.sql'), 'create table public.fine (id int)')
