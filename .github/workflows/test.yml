@@ -3,6 +3,10 @@ name: test
 # Typecheck, lint, unit tests and build, for the old app (at the root, in a check that branch
 # protection knows as "current app") and for every workspace package, and browser tests for the app.
 # No branch filter, so a pull request stacked on another one is checked too.
+#
+# In a pull request, "current app" and "browser tests" stop early when nothing it changes can affect
+# them. The job still runs and passes, because branch protection waits for it. Each lists the paths
+# that can't affect it, so anything new is checked until someone says otherwise. main checks it all.
 on:
   pull_request:
   push:
@@ -33,18 +37,35 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+        with:
+          fetch-depth: 2
+      - name: see whether this can affect the old app
+        id: affected
+        run: |
+          if sh scripts/only-changes.sh apps packages supabase docs '*.md' .github/workflows/iphone.yml; then
+            echo "::notice::Skipped: nothing here can affect the old app."
+          else
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: ${{ steps.affected.outputs.yes }}
+        uses: pnpm/action-setup@v6
         with:
           version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v7
+      - if: ${{ steps.affected.outputs.yes }}
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test:run
-      - run: pnpm build
+      - if: ${{ steps.affected.outputs.yes }}
+        run: pnpm install --frozen-lockfile
+      - if: ${{ steps.affected.outputs.yes }}
+        run: pnpm typecheck
+      - if: ${{ steps.affected.outputs.yes }}
+        run: pnpm lint
+      - if: ${{ steps.affected.outputs.yes }}
+        run: pnpm test:run
+      - if: ${{ steps.affected.outputs.yes }}
+        run: pnpm build
 
   workspace:
     name: workspace
@@ -86,19 +107,34 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+        with:
+          fetch-depth: 2
+      - name: see whether this can affect the app in a browser
+        id: affected
+        run: |
+          if sh scripts/only-changes.sh apps/budget-native packages/ui-native apps/backup src public index.html docs '*.md' .github/workflows/iphone.yml; then
+            echo "::notice::Skipped: nothing here can affect the app in a browser."
+          else
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: ${{ steps.affected.outputs.yes }}
+        uses: pnpm/action-setup@v6
         with:
           version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v7
+      - if: ${{ steps.affected.outputs.yes }}
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - if: ${{ steps.affected.outputs.yes }}
+        run: pnpm install --frozen-lockfile
       # The browsers Playwright drives, and the system libraries they need.
-      - run: pnpm --filter @app/budget exec playwright install --with-deps chromium webkit
+      - if: ${{ steps.affected.outputs.yes }}
+        run: pnpm --filter @app/budget exec playwright install --with-deps chromium webkit
       # Builds the app, serves it the way Cloudflare does, and starts the fake Supabase
       # (apps/budget/playwright.config.ts). Nothing here reaches a real project.
-      - run: pnpm --filter @app/budget e2e --repeat-each=${{ inputs.repeat || 1 }}
+      - if: ${{ steps.affected.outputs.yes }}
+        run: pnpm --filter @app/budget e2e --repeat-each=${{ inputs.repeat || 1 }}
       # What a failed test left behind: a trace and a screenshot each, and the report.
       - if: ${{ failure() }}
         uses: actions/upload-artifact@v7
