@@ -7,6 +7,8 @@ import type { Server } from '@kit/budget-core/data/server'
 import { createRoutes } from '../routes.tsx'
 
 configure({ asyncUtilTimeout: 8000 })
+// A test that opens several screens needs more than Vitest's five seconds on a busy machine.
+vi.setConfig({ testTimeout: 60_000 })
 
 /** Opens the app at an address as someone who is signed in. Needs jsdom and fake-indexeddb. */
 export async function openApp(person: { userId: string; server: Server }, path = '/') {
