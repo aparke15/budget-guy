@@ -6,8 +6,6 @@ Run `node scripts/check.mjs` instead of `pnpm -r run typecheck`, `lint` and `tes
 
 `npx -y pnpm@12.29.0` takes about three seconds to start, every time. It's only needed for `install`, `add` and anything else that writes the lockfile. To run a script or a tool, use the `pnpm` on the PATH, whatever its version.
 
-On Windows, the `@app/backup` worker test and two of the old app's test files fail on main too. CI runs them on Linux.
-
 ## Agent skills
 
 ### Issue tracker
