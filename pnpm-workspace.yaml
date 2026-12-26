@@ -19,8 +19,9 @@ catalog:
   # copies of React doesn't work. Change it when React Native does.
   react: 19.3.0
   react-dom: 19.3.0
-  # typescript-eslint supports TypeScript below 6.1, so not 7 yet.
-  typescript: ~6.0.2
+  # The native compiler, which is several times faster. The root keeps TypeScript 6, because
+  # typescript-eslint supports versions below 6.1.
+  typescript: ~7.1.2
   vite: ^8.4.0
   vitest: ^4.1.12
 
