@@ -34,3 +34,34 @@ allowBuilds:
 # React Native asks for this one loosely, and pnpm would bring the newest. It has to match React Native.
 overrides:
   '@react-native/metro-config': 0.88.2
+
+# Every worktree links to one copy of each dependency, kept in pnpm's store, so installing in a new one
+# takes seconds. The workflows turn it off: a CI runner has no other worktree to share with.
+enableGlobalVirtualStore: true
+
+# These use React's types without saying so. In a shared store a package only sees what it asks for.
+packageExtensions:
+  '@react-native-community/datetimepicker':
+    peerDependencies:
+      '@types/react': '*'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+  expo-router:
+    peerDependencies:
+      '@types/react': '*'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+  react-router-dom:
+    peerDependencies:
+      '@types/react': '*'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+  react-router@7:
+    peerDependencies:
+      '@types/react': '*'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
