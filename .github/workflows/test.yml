@@ -5,8 +5,8 @@ name: test
 # No branch filter, so a pull request stacked on another one is checked too.
 #
 # In a pull request, "current app" and "browser tests" stop early when nothing it changes can affect
-# them. The job still runs and passes, because branch protection waits for it. Each lists the paths
-# that can't affect it, so anything new is checked until someone says otherwise. main checks it all.
+# them (scripts/can-skip.mjs). The job still runs and passes, because branch protection waits for it.
+# main checks it all.
 on:
   pull_request:
   push:
@@ -44,11 +44,9 @@ jobs:
       - name: see whether this can affect the old app
         id: affected
         run: |
-          if sh scripts/only-changes.sh apps packages supabase docs '*.md' .github/workflows/iphone.yml; then
-            echo "::notice::Skipped: nothing here can affect the old app."
-          else
-            echo "yes=true" >> "$GITHUB_OUTPUT"
-          fi
+          answer=$(node scripts/can-skip.mjs old-app) || answer='run: could not tell'
+          echo "::notice::$answer"
+          [ "$answer" = skip ] || echo "yes=true" >> "$GITHUB_OUTPUT"
       - if: ${{ steps.affected.outputs.yes }}
         uses: pnpm/action-setup@v6
         with:
@@ -114,11 +112,9 @@ jobs:
       - name: see whether this can affect the app in a browser
         id: affected
         run: |
-          if sh scripts/only-changes.sh apps/budget-native packages/ui-native apps/backup src public index.html docs '*.md' .github/workflows/iphone.yml; then
-            echo "::notice::Skipped: nothing here can affect the app in a browser."
-          else
-            echo "yes=true" >> "$GITHUB_OUTPUT"
-          fi
+          answer=$(node scripts/can-skip.mjs apps/budget) || answer='run: could not tell'
+          echo "::notice::$answer"
+          [ "$answer" = skip ] || echo "yes=true" >> "$GITHUB_OUTPUT"
       - if: ${{ steps.affected.outputs.yes }}
         uses: pnpm/action-setup@v6
         with:
