@@ -26,6 +26,8 @@ permissions:
 
 env:
   PNPM_VERSION: 12.29.0
+  # See enableGlobalVirtualStore in pnpm-workspace.yaml.
+  pnpm_config_enable_global_virtual_store: false
   SUPABASE_URL: http://127.0.0.1:54331
 
 jobs:
