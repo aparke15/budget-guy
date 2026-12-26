@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
+import { fileURLToPath } from 'node:url'
 
 import { addUser, startDatabase, type PGlite } from '@kit/testing'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
@@ -32,7 +33,7 @@ beforeAll(async () => {
   mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: [moduleFrom('src/index.ts'), moduleFrom('src/backup.ts')],
-      modulesRoot: new URL('..', import.meta.url).pathname,
+      modulesRoot: fileURLToPath(new URL('..', import.meta.url)),
       compatibilityDate: '2026-12-01',
       r2Buckets: ['BACKUPS'],
       bindings: { SUPABASE_URL: PROJECT_URL, SUPABASE_SECRET_KEY: SECRET, HEARTBEAT_URL: HEARTBEAT },

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -44,5 +45,9 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    // Made by the PWA plugin, with no file behind it, which Vitest cannot load on Windows.
+    alias: {
+      'virtual:pwa-register/react': fileURLToPath(new URL('./src/app/pwa/pwa-register.stub.ts', import.meta.url)),
+    },
   },
 })
