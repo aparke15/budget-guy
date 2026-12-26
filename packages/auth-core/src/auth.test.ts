@@ -148,6 +148,66 @@ it("keeps the changes when it can't count them, and says it can't tell before so
   expect(auth.getState()).toEqual({ status: 'signedOut' })
 })
 
+it('deletes the login, and leaves nothing of it on the device', async () => {
+  // Changes that were never sent go too: there is nobody left to send them for.
+  const { auth, device, server, store, status } = open({ unsaved: 2 })
+  await auth.sendCode(ANN)
+  await auth.verifyCode(ANN, server.code)
+  await vi.waitFor(() => expect(status()).toBe('signedIn'))
+  const cleared = device.cleared
+
+  server.offline = true
+  expect(await auth.deleteAccount()).toMatchObject({ ok: false })
+  expect(status()).toBe('signedIn')
+  expect(device.cleared).toBe(cleared)
+
+  server.offline = false
+  expect(await auth.deleteAccount()).toEqual({ ok: true })
+  expect(server.deletedUsers).toEqual(['user-1'])
+  expect(auth.getState()).toEqual({ status: 'signedOut', notice: 'your account and everything in it has been deleted.' })
+  expect(device.cleared).toBe(cleared + 1)
+  expect(store.getItem(FAKE_SESSION_KEY)).toBeNull()
+  expect(store.getItem(`${FAKE_SESSION_KEY}-device-owner`)).toBeNull()
+})
+
+it("clears what a deleted login left behind as soon as the device lets it, and never holds it for them", async () => {
+  const first = open({ unsaved: 2 })
+  await first.auth.sendCode(ANN)
+  await first.auth.verifyCode(ANN, first.server.code)
+  await vi.waitFor(() => expect(first.status()).toBe('signedIn'))
+
+  first.device.clear = () => Promise.reject(new Error('the database is blocked'))
+  expect(await first.auth.deleteAccount()).toEqual({ ok: true })
+  expect(first.auth.getState()).toEqual({ status: 'signedOut', notice: 'your account and everything in it has been deleted.' })
+  expect(first.store.getItem(FAKE_SESSION_KEY)).toBeNull()
+  expect(first.store.getItem(`${FAKE_SESSION_KEY}-device-owner`)).not.toContain(ANN)
+
+  // The app, opened again.
+  const again = open({ store: first.store, unsaved: 2 })
+  await vi.waitFor(() => expect(again.auth.getState()).toEqual({ status: 'signedOut' }))
+  expect(again.device.cleared).toBe(1)
+  expect(again.store.getItem(`${FAKE_SESSION_KEY}-device-owner`)).toBeNull()
+})
+
+it("never opens the app for a deleted login whose session was still there when the app closed", async () => {
+  const first = open()
+  await first.auth.sendCode(ANN)
+  await first.auth.verifyCode(ANN, first.server.code)
+  await vi.waitFor(() => expect(first.status()).toBe('signedIn'))
+  // As it is when the device couldn't be cleared, and the app was closed right after.
+  const store = memoryStore()
+  store.setItem(FAKE_SESSION_KEY, first.store.getItem(FAKE_SESSION_KEY)!)
+  store.setItem(`${FAKE_SESSION_KEY}-device-owner`, JSON.stringify({ userId: 'user-1', isDeleted: true }))
+
+  const again = open({ store, unsaved: 2 })
+  again.server.offline = true
+  expect(again.status()).toBe('loading')
+  await vi.waitFor(() => expect(again.auth.getState()).toEqual({ status: 'signedOut' }))
+  expect(again.device.cleared).toBe(1)
+  expect(store.getItem(FAKE_SESSION_KEY)).toBeNull()
+  expect(store.getItem(`${FAKE_SESSION_KEY}-device-owner`)).toBeNull()
+})
+
 it("can't leave for google's page where there is nowhere to leave from", async () => {
   const { auth } = open()
   expect(await auth.signInWithGoogleRedirect()).toMatchObject({ ok: false })

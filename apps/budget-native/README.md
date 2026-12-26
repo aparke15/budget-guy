@@ -1,6 +1,6 @@
 # budget guy for iPhone
 
-The iPhone app, being built up screen by screen beside the web app. So far: sign-in with an emailed code, the dashboard, accounts and their registers, everything about transactions (adding, editing, deleting, splits, transfers), recurring transactions (adding and editing them, and posting or skipping each date they fall on), the plan for each month, categories, themes, and deleting the budget. It all works offline and is sent later, except deleting the budget, which needs a connection. Not here yet: making a theme of your own (one made in the web app isn't carried over), and deleting the login itself, which the web app does. Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
+The iPhone app, being built up screen by screen beside the web app. So far: sign-in with an emailed code, the dashboard, accounts and their registers, everything about transactions (adding, editing, deleting, splits, transfers), recurring transactions (adding and editing them, and posting or skipping each date they fall on), the plan for each month, categories, themes, and deleting the budget or the login itself. It all works offline and is sent later, except those two, which need a connection. Not here yet: making a theme of your own (one made in the web app isn't carried over). Why there's an iPhone app, and how it shares code with the web app, is in [ADR 0008](../../docs/adr/0008-a-native-client-beside-the-web-app.md).
 
 It runs on the same data layer as the web app (`@kit/budget-core`): the same reads, kept on the phone so the app opens offline, and the same outbox for changes made without a connection. On a phone those are kept in SQLite (`packages/budget-core/src/sqlite`), one file per person. The session is kept in the keychain. Screens are in `src/app` (Expo Router), built from `@kit/ui-native`.
 
@@ -24,7 +24,7 @@ Everything this app uses (Expo Router, expo-sqlite, the keychain, the network's 
 
 ## Tests that use the app
 
-[Maestro](https://maestro.dev) opens the app in an iPhone simulator and uses it the way a person would: it signs in with an emailed code, adds an account and a transaction, adds a category, and plans a month. The flows are in `e2e/`, one YAML file each, and every one starts as someone new with an empty budget.
+[Maestro](https://maestro.dev) opens the app in an iPhone simulator and uses it the way a person would: it signs in with an emailed code, adds an account and a transaction, adds a category, plans a month, and deletes a login. The flows are in `e2e/`, one YAML file each, and every one starts as someone new with an empty budget.
 
 They run against the fake Supabase from `@kit/testing`, the one the web app's browser tests use, so nothing reaches a real project. The app is built with the fake's address in it, which is why this needs a build of its own and can't use Expo Go. A build for the simulator needs Xcode, and no Apple account.
 
@@ -149,3 +149,4 @@ Themes and the budget:
 - [ ] `system` follows light and dark mode again.
 - [ ] `budget` says when it was last backed up, the same as the web app's settings.
 - [ ] `delete budget` asks for the word `delete`. A wrong word deletes nothing. The right one empties everything and says so, still signed in. In airplane mode it says that the server can't be reached, and nothing is deleted. Try this on a budget you can lose.
+- [ ] `delete account` is at the end of `more`, in a red-edged `danger zone`, and asks for the word `delete` too. A wrong word deletes nothing, and the button is still in view, not behind the tab bar. The right one goes to the sign-in screen, which says that it's deleted, and signing in with the same email starts an empty budget. In airplane mode it says that the phone can't tell, and you stay signed in. Try this with a login you can lose: it goes from every app that uses it.
