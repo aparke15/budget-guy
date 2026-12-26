@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { availableParallelism } from 'node:os'
 
 import { FAKE_ANON_KEY } from '@kit/testing/control'
 
@@ -15,6 +16,10 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
   fullyParallel: true,
+  // Playwright would take half of the machine's cores. All the browsers share one app and one fake
+  // Supabase, so past six they mostly wait for each other: on 32 cores, 16 took as long as 6 and
+  // WebKit's tests timed out. CI's runners are small enough to leave alone.
+  ...(CI ? {} : { workers: Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2))) }),
   forbidOnly: CI,
   // No retries: a test that only passes the second time is a test to fix.
   retries: 0,
