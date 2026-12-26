@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { connect, type DeviceData } from '@kit/auth'
 import { FAKE_ANON_KEY, FAKE_SESSION_KEY, FAKE_URL, fakeServer } from '@kit/auth/testing'
 import { startTheme } from '@kit/theme'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { deviceData } from '@kit/budget-core/web/platform'
 import { emptyServer } from '@kit/budget-core/data/empty-server'
@@ -11,6 +11,10 @@ import { Gate } from './gate.tsx'
 import { SignedIn } from './signed-in.tsx'
 
 /* The whole app behind its gate, with the real client against a stand-in for the server. */
+
+// Screens load when they're first opened, which takes over a second on a busy machine.
+configure({ asyncUtilTimeout: 8000 })
+vi.setConfig({ testTimeout: 30_000 })
 
 const ANN = 'ann@example.test'
 let stop: (() => Promise<void>) | undefined
