@@ -1,5 +1,13 @@
 # budget-guy
 
+## Checking a change
+
+Run `node scripts/check.mjs` instead of `pnpm -r run typecheck`, `lint` and `test`. It works out which packages the branch can have broken, runs all three side by side in one call, and prints only failures. `--no-test` is quicker while you're still editing. The app's browser tests are separate: see the README.
+
+`npx -y pnpm@12.29.0` takes about three seconds to start, every time. It's only needed for `install`, `add` and anything else that writes the lockfile. To run a script or a tool, use the `pnpm` on the PATH, whatever its version.
+
+On Windows, the `@app/backup` worker test and two of the old app's test files fail on main too. CI runs them on Linux.
+
 ## Agent skills
 
 ### Issue tracker

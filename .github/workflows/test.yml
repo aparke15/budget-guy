@@ -25,6 +25,8 @@ env:
   # Not in package.json's packageManager field: the host that builds the live site would switch to
   # that version too.
   PNPM_VERSION: 12.29.0
+  # See enableGlobalVirtualStore in pnpm-workspace.yaml.
+  pnpm_config_enable_global_virtual_store: false
 
 jobs:
   current-app:
