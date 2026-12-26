@@ -28,6 +28,13 @@ env:
 - tapOn:
     id: paid to
 - inputText: corner shop
+# The return key closes the keyboard. Left open, it comes back with the transaction, over the save
+# button, and Maestro taps the keyboard instead: it takes what is under one to be in view.
+- pressKey: Enter
+- extendedWaitUntil:
+    notVisible:
+      id: Return
+    timeout: 10000
 - tapOn:
     id: category
 # Not in the list yet: the list offers to add it, over the transaction.
