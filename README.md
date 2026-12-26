@@ -22,6 +22,8 @@ The old app stays here, and CI still checks it, until it's clear that nobody nee
 | Test | `pnpm test:run` | `pnpm -r run test` |
 | Build | `pnpm build` | `pnpm -r --if-present run build` |
 
+`node scripts/check.mjs` typechecks, lints and tests only what your branch can have broken, side by side, and prints only what failed. `--all` checks everything, `--no-test` skips the tests, and naming packages checks just those. CI runs the commands above.
+
 For one package: `pnpm --filter @kit/theme test`. The app also has [browser tests](#browser-tests).
 
 To work on the app, run `pnpm dev` in `apps/budget`. `pnpm preview` there builds it and serves it the way Cloudflare does, with its headers, redirects and 404s.
