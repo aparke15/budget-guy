@@ -18,3 +18,4 @@ export default {
     if (env.HEARTBEAT_URL) await ping(env.HEARTBEAT_URL)
   },
 } satisfies ExportedHandler<Env>
+// temporary: proves the skip in CI
