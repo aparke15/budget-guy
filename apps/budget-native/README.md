@@ -28,7 +28,7 @@ Everything this app uses (Expo Router, expo-sqlite, the keychain, the network's 
 
 They run against the fake Supabase from `@kit/testing`, the one the web app's browser tests use, so nothing reaches a real project. The app is built with the fake's address in it, which is why this needs a build of its own and can't use Expo Go. A build for the simulator needs Xcode, and no Apple account.
 
-CI runs them on a Mac (`.github/workflows/iphone.yml`) when the iPhone app or what it's made of changes. To run them yourself, on a Mac with Xcode and [Maestro installed](https://docs.maestro.dev/getting-started/installing-maestro):
+CI runs them on a Mac (`.github/workflows/iphone.yml`) when the iPhone app or what it's made of changes. It keeps the compiled native part between runs and puts the app's own code in each time (`e2e/embed-js.sh`), so only a change to `pnpm-lock.yaml`, `app.json` and the like compiles everything again. To run them yourself, on a Mac with Xcode and [Maestro installed](https://docs.maestro.dev/getting-started/installing-maestro):
 
 ```sh
 cd apps/budget-native

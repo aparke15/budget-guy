@@ -42,3 +42,6 @@ maestro-output/
 # generated native folders
 /ios
 /android
+
+# the native part of the app, built for the tests in CI
+/native-build
