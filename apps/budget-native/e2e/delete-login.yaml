@@ -1,0 +1,45 @@
+# Deleting the login: a wrong word deletes nothing, the right one deletes it and signs out for good.
+# The login is this flow's own, made by the sign-in steps.
+appId: dev.budgetguy.app.e2e
+env:
+  FAKE: http://127.0.0.1:54331
+---
+- runFlow: steps/sign-in.yaml
+
+- tapOn: more
+- scrollUntilVisible:
+    element: delete account
+    direction: DOWN
+# It can be in view and still under the tab bar. The end of the page is clear of it.
+- scroll
+- assertVisible: danger zone
+- tapOn: delete account
+# iOS' own box, with the cursor in its field.
+- extendedWaitUntil:
+    visible: delete your account\?
+    timeout: 10000
+- inputText: keep
+- tapOn: delete everything
+- extendedWaitUntil:
+    visible: nothing was deleted
+    timeout: 10000
+- tapOn: OK
+
+# The page is where it was before the keyboard opened, with the button clear of the tab bar.
+- tapOn: delete account
+- extendedWaitUntil:
+    visible: delete your account\?
+    timeout: 10000
+- inputText: delete
+- tapOn: delete everything
+- extendedWaitUntil:
+    visible: your account and everything in it has been deleted.
+    timeout: 15000
+- assertVisible: email me a code
+
+# Nothing of it is left to open the app with.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: email me a code
+    timeout: 20000

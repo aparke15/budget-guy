@@ -43,6 +43,11 @@ export function storedSession(store: KeyValueStore, key: string): Session | null
   return { userId: user.id, email: typeof user.email === 'string' ? user.email : undefined }
 }
 
+/** Whose data is on this device. `isDeleted` once their login is gone and only their data here is left to clear. */
+export interface Owner extends Session {
+  isDeleted?: boolean
+}
+
 /**
  * Whose data is on this device. It is written before the app first renders for someone and removed
  * once their data has been cleared, so anything on the device always belongs to the owner named
@@ -50,12 +55,12 @@ export function storedSession(store: KeyValueStore, key: string): Session | null
  */
 export function ownerMark(store: KeyValueStore, key: string) {
   return {
-    get(): Session | null {
-      const mark = parse(store.getItem(key)) as { userId?: unknown; email?: unknown } | null
+    get(): Owner | null {
+      const mark = parse(store.getItem(key)) as { userId?: unknown; email?: unknown; isDeleted?: unknown } | null
       if (typeof mark?.userId !== 'string') return null
-      return { userId: mark.userId, email: typeof mark.email === 'string' ? mark.email : undefined }
+      return { userId: mark.userId, email: typeof mark.email === 'string' ? mark.email : undefined, isDeleted: mark.isDeleted === true }
     },
-    set: (owner: Session) => store.setItem(key, JSON.stringify(owner)),
+    set: (owner: Owner) => store.setItem(key, JSON.stringify(owner)),
     remove: () => store.removeItem(key),
   }
 }
